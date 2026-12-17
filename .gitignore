@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+.agents/
+.pytest_cache/
+.ruff_cache/
+PROJECT.md

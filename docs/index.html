@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quant Desk Mission Control</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header & Dual Clock Bar -->
+    <header class="top-header">
+      <div class="header-row">
+        <div class="brand-group">
+          <h1 class="brand-title">
+            <span class="brand-dot" aria-hidden="true"></span>
+            Quant Desk Mission Control
+          </h1>
+          <span id="mode-badge" class="badge badge-demo">DEMO MODE</span>
+          <span id="market-status-badge" class="badge badge-closed">MARKET —</span>
+        </div>
+
+        <div class="clock-group" aria-label="Dual market clocks">
+          <span class="clock-chip">
+            <span class="clock-label">TR</span>
+            <span id="clock-tr" class="mono">--:--:--</span>
+          </span>
+          <span class="clock-chip">
+            <span class="clock-label">NY</span>
+            <span id="clock-ny" class="mono">--:--:--</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="header-row">
+        <div class="controls-bar">
+          <label for="refresh-interval" class="muted" style="font-size:0.78rem;">Refresh:</label>
+          <select id="refresh-interval" class="select-control" aria-label="Auto-refresh interval">
+            <option value="5000">5s</option>
+            <option value="10000" selected>10s</option>
+            <option value="15000">15s</option>
+            <option value="0">Off</option>
+          </select>
+          <button id="btn-refresh" type="button" class="btn">Refresh Now</button>
+          <span id="last-sync" class="card-meta mono">Sync: —</span>
+        </div>
+
+        <div class="controls-bar">
+          <button id="btn-connect-keys" type="button" class="btn btn-primary">Connect Alpaca Keys</button>
+          <button id="btn-control-toggle" type="button" class="btn" aria-pressed="false">
+            🔒 Read-Only
+          </button>
+          <button id="btn-flatten-all" type="button" class="btn btn-danger hidden">
+            Emergency Flatten All
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Status / Alert Banner -->
+    <div id="status-banner" class="status-banner is-info hidden" role="status" aria-live="polite">
+      <span id="status-banner-text"></span>
+      <button id="btn-dismiss-banner" type="button" class="btn btn-xs">Dismiss</button>
+    </div>
+
+    <!-- Top KPI Strip -->
+    <section class="kpi-strip" aria-label="Portfolio key metrics">
+      <article class="kpi-card">
+        <span class="kpi-label">Total Equity</span>
+        <span id="kpi-equity" class="kpi-value num">—</span>
+        <span id="kpi-account-meta" class="kpi-sub mono">Paper Account</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Day P&amp;L</span>
+        <span id="kpi-day-pnl" class="kpi-value num">—</span>
+        <span id="kpi-day-pnl-pct" class="kpi-sub num">—</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Buying Power</span>
+        <span id="kpi-buying-power" class="kpi-value num">—</span>
+        <span class="kpi-sub">Intraday / Reg T</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Cash</span>
+        <span id="kpi-cash" class="kpi-value num">—</span>
+        <span class="kpi-sub">Settled + Available</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Open Positions</span>
+        <span id="kpi-positions" class="kpi-value num">0</span>
+        <span id="kpi-positions-sub" class="kpi-sub">Multi-Bot Ledger</span>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Sleeve Split</span>
+        <span id="kpi-sleeve" class="kpi-value num" style="font-size:1.05rem;">60% / 40%</span>
+        <span class="kpi-sub">60% Donchian · 40% MeanRev</span>
+      </article>
+    </section>
+
+    <!-- Simultaneous Positions, Live Order Stream, and Equity Curve -->
+    <main class="command-grid">
+      <!-- Simultaneous Open Positions Panel -->
+      <section class="card" aria-labelledby="heading-positions">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-positions" class="card-title">Simultaneous Open Positions</h2>
+            <span id="positions-count" class="badge badge-neutral">0</span>
+          </div>
+          <span class="card-meta">Bot attribution reconstructed from order history</span>
+        </div>
+        <div class="card-body">
+          <div id="positions-container" class="table-wrap">
+            <div class="empty-state">Loading open positions...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Simultaneous Trade / Order Stream -->
+      <section class="card" aria-labelledby="heading-orders">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-orders" class="card-title">Live Trade &amp; Order Stream</h2>
+            <span id="orders-count" class="badge badge-neutral">0</span>
+          </div>
+          <div id="order-filters" class="pill-bar" role="group" aria-label="Filter orders by bot">
+            <button type="button" class="pill-btn active" data-filter="all">ALL</button>
+            <button type="button" class="pill-btn" data-filter="donchian">DONCHIAN</button>
+            <button type="button" class="pill-btn" data-filter="mean_reversion">MEANREV</button>
+            <button type="button" class="pill-btn" data-filter="manual">MANUAL</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="orders-container" class="table-wrap">
+            <div class="empty-state">Loading orders...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Portfolio Equity Curve Card -->
+      <section class="card equity-span" aria-labelledby="heading-equity-curve">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-equity-curve" class="card-title">Portfolio Equity Curve</h2>
+          </div>
+          <div id="chart-period-tabs" class="pill-bar" role="group" aria-label="Equity curve timeframe">
+            <button type="button" class="pill-btn" data-period="1D">1D</button>
+            <button type="button" class="pill-btn" data-period="1W">1W</button>
+            <button type="button" class="pill-btn active" data-period="1M">1M</button>
+            <button type="button" class="pill-btn" data-period="3M">3M</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="chart-stats" class="chart-stats-row"></div>
+          <div id="equity-chart-container" class="equity-chart-box">
+            <div class="empty-state">Loading equity curve...</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 3 Simultaneous Bot Cards (Public Snapshot Plane) -->
+    <section id="bot-cards-grid" class="bot-cards-grid" aria-label="Simultaneous strategy bots">
+      <!-- 1. Donchian 20/10 Trend Radar -->
+      <article class="card" aria-labelledby="heading-donchian">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-donchian" class="card-title">Donchian 20/10 Trend Radar</h2>
+            <span class="badge badge-donchian">60% SLEEVE</span>
+          </div>
+          <span id="donchian-updated" class="card-meta mono">—</span>
+        </div>
+        <div class="card-body">
+          <div id="donchian-summary" class="summary-pills"></div>
+          <div class="radar-toolbar">
+            <input
+              id="donchian-search"
+              type="search"
+              class="input-control"
+              placeholder="Filter ticker (e.g. SPY, AMZN)..."
+              aria-label="Filter Donchian tickers"
+            />
+            <select id="donchian-sort" class="select-control" aria-label="Sort Donchian radar">
+              <option value="signal">Sort: Signal Priority</option>
+              <option value="dist">Sort: Closest to 20H</option>
+              <option value="symbol">Sort: Symbol (A-Z)</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th class="num">Close</th>
+                  <th class="num">200 SMA</th>
+                  <th class="num">20H</th>
+                  <th class="num">10L</th>
+                  <th class="num">Dist 20H%</th>
+                  <th class="num">ATR Stop</th>
+                  <th>Signal</th>
+                </tr>
+              </thead>
+              <tbody id="donchian-table-body">
+                <tr><td colspan="8" class="empty-state">Loading Donchian radar...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. Connors RSI(2) + IBS Mean-Reversion Radar -->
+      <article class="card" aria-labelledby="heading-meanrev">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-meanrev" class="card-title">Connors RSI(2) + IBS Radar</h2>
+            <span class="badge badge-meanrev">40% SLEEVE</span>
+          </div>
+          <span id="meanrev-updated" class="card-meta mono">—</span>
+        </div>
+        <div class="card-body">
+          <div id="meanrev-summary" class="summary-pills"></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th class="num">Close</th>
+                  <th class="num">200 SMA</th>
+                  <th class="num">SMA 5</th>
+                  <th class="num">RSI(2)</th>
+                  <th class="num">IBS</th>
+                  <th class="num">ATR Stop</th>
+                  <th>Signal</th>
+                </tr>
+              </thead>
+              <tbody id="meanrev-table-body">
+                <tr><td colspan="8" class="empty-state">Loading Mean-Reversion radar...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. VIX Regime & Market Briefing Card -->
+      <article class="card" aria-labelledby="heading-briefing">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-briefing" class="card-title">VIX Regime &amp; Market Briefing</h2>
+          </div>
+          <span id="briefing-updated" class="card-meta mono">—</span>
+        </div>
+        <div class="card-body">
+          <div id="briefing-vix"></div>
+          <div id="briefing-indices" class="indices-grid"></div>
+          <div id="briefing-breadth"></div>
+          <div id="briefing-headlines"></div>
+        </div>
+      </article>
+    </section>
+
+    <footer class="app-footer">
+      Quant Desk Mission Control · Static GitHub Pages SPA · Paper API keys remain strictly in your browser localStorage.
+    </footer>
+  </div>
+
+  <!-- Connect Alpaca Paper Keys Modal -->
+  <div id="modal-keys" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-keys-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-keys-title" class="modal-title">Connect Alpaca Paper API Keys</h3>
+        <button id="btn-close-keys-modal" type="button" class="btn btn-xs" aria-label="Close modal">✕</button>
+      </div>
+      <form id="form-keys" class="modal-body" autocomplete="off">
+        <div class="privacy-note">
+          <strong>Privacy Guarantee:</strong> Keys are saved <strong>ONLY</strong> in your browser's
+          <code>localStorage</code> and sent directly from your browser to
+          <code>paper-api.alpaca.markets</code> — never sent to GitHub.
+        </div>
+        <div class="form-field">
+          <label for="input-key-id">APCA-API-KEY-ID (Paper)</label>
+          <input id="input-key-id" type="text" class="input-control mono" placeholder="PK..." required />
+        </div>
+        <div class="form-field">
+          <label for="input-secret-key">APCA-API-SECRET-KEY (Paper)</label>
+          <input id="input-secret-key" type="password" class="input-control mono" placeholder="Enter Paper Secret Key" required />
+        </div>
+        <div id="keys-error" class="modal-error hidden" role="alert"></div>
+        <div class="modal-actions" style="padding: 8px 0 0; border-top: none;">
+          <button id="btn-demo-mode" type="button" class="btn">Switch to Demo Mode</button>
+          <button id="btn-clear-keys" type="button" class="btn btn-danger">Clear Saved Keys</button>
+          <button id="btn-validate-keys" type="submit" class="btn btn-primary">Validate &amp; Connect</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Safety-Locked Control Mode Confirmation Modal -->
+  <div id="modal-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="confirm-title" class="modal-title">Confirm Control Action</h3>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message" style="margin:0;"></p>
+        <div id="confirm-details" class="confirm-details mono"></div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-confirm-cancel" type="button" class="btn">Cancel</button>
+        <button id="btn-confirm-proceed" type="button" class="btn btn-danger">Confirm &amp; Execute</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

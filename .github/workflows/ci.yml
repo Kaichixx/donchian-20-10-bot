@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt pytest ruff
+
+      - name: Lint with ruff
+        run: ruff check bot/ tests/
+
+      - name: Run Python unit tests
+        run: pytest -v
+
+  panel-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Mission Control panel tests
+        run: |
+          if [ -f tests/panel.test.mjs ]; then
+            node --test tests/panel.test.mjs
+          else
+            echo "tests/panel.test.mjs not present yet; skipping."
+          fi

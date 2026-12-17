@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "bot_id": "briefing",
+  "name": "VIX & Market Briefing",
+  "type": "briefing",
+  "updated_at": "2026-12-17T17:00:00Z",
+  "vix": {
+    "value": null,
+    "change_pct": 0.0,
+    "regime": "READY",
+    "description": "Awaiting first scheduled GitHub Actions briefing run."
+  },
+  "indices": [],
+  "breadth": {
+    "above_sma200": 0,
+    "total": 17,
+    "pct": 0.0
+  },
+  "headlines": []
+}

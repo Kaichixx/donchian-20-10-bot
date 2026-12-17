@@ -1,23 +1,63 @@
 """
-Automated 5-Asset Donchian 20/10 + 200 SMA Paper Trading Bot (Alpaca Paper API).
+Automated 17-Asset Donchian 20/10 + 200 SMA Paper Trading Bot (Alpaca Paper API).
 
 Rules (Daily, Long-Only):
-- Universe: SPY, QQQ, AAPL, MSFT, NVDA (full available cash split across active signals by default)
+- Universe: 17 US stocks/ETFs (SPY, QQQ, IWM, AAPL, MSFT, NVDA, AMZN, META, GOOGL,
+  GLD, SLV, XLE, USO, TLT, XLU, XLP, XLV)
+- Capital Sleeve: 60% of account equity by default (env: DONCHIAN_ALLOC_PCT=0.60),
+  with up to 25% of sleeve per single position.
+- Isolation: All orders tagged with `donchian_` client_order_id; exits liquidate ONLY
+  Donchian-owned shares and cancel ONLY `donchian_` open orders.
 - Entry: Previous daily Close > 200 SMA AND Previous daily Close > Prior 20-day High
 - Exit:  Previous daily Close < Prior 10-day Low, OR protective 2.5x ATR Stop Loss
+- Publishes public signal JSON to `docs/data/bots/donchian.json` + `docs/data/manifest.json`
+  (never includes private account balances, keys, or fills).
 - Runs in DRY-RUN mode automatically if ALPACA_API_KEY / ALPACA_SECRET_KEY are unset.
 """
 
+from __future__ import annotations
+
 import math
 import os
+import sys
 import time
 from datetime import datetime
+from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
-import requests
 import yfinance as yf
+
+# Support both `python bot/donchian_bot.py` and `import bot.donchian_bot`
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from bot.common import (
+    DOCS_DATA_DIR,
+    SCHEMA_VERSION,
+    AlpacaClient,
+    compute_bot_budget,
+    compute_bot_owned_shares,
+    compute_bot_positions_value,
+    drop_partial_intraday_bar,
+    fmt_money,
+    get_sleeve_alloc_pct,
+    make_client_order_id,
+    send_notification,
+    should_skip_scheduled_run,
+    submit_bot_exit,
+    update_manifest,
+    utc_now_iso,
+    write_bot_snapshot,
+)
+
+BOT_ID = "donchian"
+BOT_NAME = "Donchian 20/10 Trend"
+BOT_TYPE = "trend"
+BOT_PREFIX = "donchian_"
 
 SYMBOLS = [
     # US Indices
@@ -34,188 +74,46 @@ EXIT_LEN = 10
 TREND_LEN = 200
 ATR_LEN = 14
 SL_ATR_MULT = 2.5
-USE_FULL_BALANCE = True   # Deploy available cash across active signals (up to MAX_SINGLE_POS_PCT each)
-MAX_SINGLE_POS_PCT = 0.25 # Max 25% of equity (~$25k) per position -> up to 4 full positions
-USE_REGT_MARGIN = False   # Keep False by default (no 2x overnight margin leverage unless opted in)
-PAPER_BASE_URL = "https://paper-api.alpaca.markets"
+DEFAULT_ALLOC_PCT = 0.60
+USE_FULL_BALANCE = True
+MAX_SINGLE_POS_PCT = 0.25  # Max 25% of Donchian sleeve per position
+USE_REGT_MARGIN = False
 
 
-def _fmt_money(val) -> str:
-    try:
-        return f"${float(val):,.2f}"
-    except (TypeError, ValueError):
-        return "-"
-
-
-def already_ran_scheduled_today(now_ny: datetime) -> bool:
-    token = os.getenv("GITHUB_TOKEN", "").strip()
-    repo = os.getenv("GITHUB_REPOSITORY", "").strip()
-    current_run_id = os.getenv("GITHUB_RUN_ID", "").strip()
-    if not token or not repo:
-        return False
-    try:
-        r = requests.get(
-            f"https://api.github.com/repos/{repo}/actions/workflows/daily_trade.yml/runs?event=schedule&per_page=10",
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/vnd.github+json",
-            },
-            timeout=10,
-        )
-        r.raise_for_status()
-        for run in r.json().get("workflow_runs", []):
-            if str(run.get("id", "")) == current_run_id:
-                continue
-            if run.get("status") != "completed" or run.get("conclusion") != "success":
-                continue
-            created_at = run.get("created_at", "")
-            if not created_at:
-                continue
-            run_ny = datetime.fromisoformat(created_at.replace("Z", "+00:00")).astimezone(ZoneInfo("America/New_York"))
-            if run_ny.date() == now_ny.date() and (run_ny.hour * 60 + run_ny.minute) >= (9 * 60 + 35):
-                return True
-    except Exception as e:
-        print(f"[WARN] Failed to check prior scheduled runs: {e}")
-    return False
-
-
-def get_alpaca_headers():
-    key = os.getenv("ALPACA_API_KEY", "").strip()
-    secret = os.getenv("ALPACA_SECRET_KEY", "").strip()
-    if not key or not secret:
-        return None
-    return {
-        "APCA-API-KEY-ID": key,
-        "APCA-API-SECRET-KEY": secret,
-        "Content-Type": "application/json",
-    }
-
-
-def _raise_alpaca_error(r: requests.Response, method: str, path: str):
-    raise RuntimeError(f"Alpaca {method} {path} failed ({r.status_code}): {r.text}")
-
-
-def alpaca_get(path, headers):
-    r = requests.get(f"{PAPER_BASE_URL}{path}", headers=headers, timeout=15)
-    if not r.ok:
-        _raise_alpaca_error(r, "GET", path)
-    return r.json()
-
-
-def alpaca_post(path, payload, headers):
-    r = requests.post(f"{PAPER_BASE_URL}{path}", json=payload, headers=headers, timeout=15)
-    if not r.ok:
-        _raise_alpaca_error(r, "POST", path)
-    return r.json()
-
-
-def alpaca_delete(path, headers):
-    r = requests.delete(f"{PAPER_BASE_URL}{path}", headers=headers, timeout=15)
-    if r.status_code == 404:
-        return
-    if not r.ok:
-        _raise_alpaca_error(r, "DELETE", path)
-
-
-def wait_for_order_fill(order_id: str, headers: dict, timeout_sec: int = 30) -> dict:
-    terminal_statuses = ("filled", "canceled", "expired", "rejected", "replaced")
-    order = {}
-    attempts = max(1, timeout_sec // 2)
-    for _ in range(attempts):
-        time.sleep(2)
-        order = alpaca_get(f"/v2/orders/{order_id}", headers)
-        if order.get("status") in terminal_statuses:
-            return order
-    return order
-
-
-def send_notification(title: str, body: str):
-    """Send daily trade/status notification to ntfy, Telegram, and/or Discord if configured."""
-    configured = False
-
-    ntfy_topic = os.getenv("NTFY_TOPIC", "").strip()
-    if ntfy_topic:
-        configured = True
-        try:
-            r = requests.post(
-                f"https://ntfy.sh/{ntfy_topic}",
-                data=body.encode("utf-8"),
-                headers={"Title": title},
-                timeout=10,
-            )
-            r.raise_for_status()
-            print(f"[NOTIFY] Sent to ntfy topic: {ntfy_topic}")
-        except Exception as e:
-            resp = getattr(e, "response", None)
-            detail = f" ({resp.status_code}): {resp.text}" if resp is not None else f": {e}"
-            print(f"[NOTIFY WARN] ntfy failed{detail}")
-
-    tg_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    tg_chat = os.getenv("TELEGRAM_CHAT_ID", "").strip()
-    if tg_token and tg_chat:
-        configured = True
-        try:
-            r = requests.post(
-                f"https://api.telegram.org/bot{tg_token}/sendMessage",
-                json={"chat_id": tg_chat, "text": f"{title}\n\n{body}"},
-                timeout=10,
-            )
-            r.raise_for_status()
-            print("[NOTIFY] Sent to Telegram")
-        except Exception as e:
-            resp = getattr(e, "response", None)
-            detail = f" ({resp.status_code}): {resp.text}" if resp is not None else f": {e}"
-            print(f"[NOTIFY WARN] Telegram failed{detail}")
-
-    discord_url = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
-    if discord_url:
-        configured = True
-        try:
-            r = requests.post(
-                discord_url,
-                json={"content": f"**{title}**\n```\n{body}\n```"},
-                timeout=10,
-            )
-            r.raise_for_status()
-            print("[NOTIFY] Sent to Discord")
-        except Exception as e:
-            resp = getattr(e, "response", None)
-            detail = f" ({resp.status_code}): {resp.text}" if resp is not None else f": {e}"
-            print(f"[NOTIFY WARN] Discord failed{detail}")
-
-    if not configured:
-        print("[NOTIFY] No notification channel configured (set NTFY_TOPIC, TELEGRAM_*, or DISCORD_WEBHOOK_URL in GitHub Secrets).")
-
-
-def fetch_signals(symbol: str) -> dict:
-    df = yf.download(symbol, period="18mo", interval="1d", auto_adjust=True, progress=False)
+def compute_signals_from_df(
+    symbol: str,
+    df: pd.DataFrame,
+    now_ny: datetime | None = None,
+) -> dict[str, Any]:
+    """Compute Donchian 20/10 + 200 SMA + 14-day Wilder ATR signals from an OHLCV DataFrame."""
     if df is None or len(df) == 0:
         raise ValueError(f"No daily data returned for {symbol}")
-    if isinstance(df.columns, pd.MultiIndex):
-        df.columns = df.columns.get_level_values(0)
-    df = df.dropna(subset=["Open", "High", "Low", "Close"]).copy()
-    df = df[~df.index.duplicated(keep="last")]
 
-    # Use last fully completed daily bar (exclude today's partial candle if market is open)
-    now_ny = datetime.now(ZoneInfo("America/New_York"))
-    if len(df) > 0 and df.index[-1].date() == now_ny.date() and now_ny.hour < 16:
-        df = df.iloc[:-1]
+    work = df.copy()
+    if isinstance(work.columns, pd.MultiIndex):
+        work.columns = work.columns.get_level_values(0)
+    work = work.dropna(subset=["Open", "High", "Low", "Close"]).copy()
+    work = work[~work.index.duplicated(keep="last")]
+    work = drop_partial_intraday_bar(work, now_ny=now_ny)
 
-    if len(df) < TREND_LEN + 2:
-        raise ValueError(f"Insufficient daily data for {symbol} ({len(df)} bars)")
+    if len(work) < TREND_LEN + 2:
+        raise ValueError(f"Insufficient daily data for {symbol} ({len(work)} bars)")
 
-    df["SMA200"] = df["Close"].rolling(TREND_LEN).mean()
-    df["High20"] = df["High"].rolling(ENTRY_LEN).max().shift(1)
-    df["Low10"] = df["Low"].rolling(EXIT_LEN).min().shift(1)
+    work["SMA200"] = work["Close"].rolling(TREND_LEN).mean()
+    work["High20"] = work["High"].rolling(ENTRY_LEN).max().shift(1)
+    work["Low10"] = work["Low"].rolling(EXIT_LEN).min().shift(1)
 
-    tr = pd.concat([
-        df["High"] - df["Low"],
-        (df["High"] - df["Close"].shift(1)).abs(),
-        (df["Low"] - df["Close"].shift(1)).abs(),
-    ], axis=1).max(axis=1)
-    df["ATR"] = tr.ewm(alpha=1 / ATR_LEN, adjust=False).mean()
+    tr = pd.concat(
+        [
+            work["High"] - work["Low"],
+            (work["High"] - work["Close"].shift(1)).abs(),
+            (work["Low"] - work["Close"].shift(1)).abs(),
+        ],
+        axis=1,
+    ).max(axis=1)
+    work["ATR"] = tr.ewm(alpha=1 / ATR_LEN, adjust=False).mean()
 
-    last = df.iloc[-1]
+    last = work.iloc[-1]
     close = float(last["Close"])
     sma200 = float(last["SMA200"])
     hi20 = float(last["High20"])
@@ -225,45 +123,143 @@ def fetch_signals(symbol: str) -> dict:
     if any(np.isnan(v) for v in (close, sma200, hi20, lo10, atr)):
         raise ValueError(f"NaN indicator values computed for {symbol}")
 
+    bull_regime = close > sma200
+    buy_signal = bull_regime and close > hi20
+    exit_signal = close < lo10
+    dist_to_hi20_pct = round(((close - hi20) / hi20) * 100.0, 2) if hi20 > 0 else 0.0
+
+    if buy_signal:
+        public_action = "BUY"
+    elif exit_signal:
+        public_action = "EXIT"
+    elif bull_regime:
+        public_action = "WAIT BREAKOUT"
+    else:
+        public_action = "CASH (<200 SMA)"
+
     return {
         "symbol": symbol,
-        "date": str(df.index[-1].date()),
-        "close": close,
-        "sma200": sma200,
-        "hi20": hi20,
-        "lo10": lo10,
-        "atr": atr,
+        "date": str(work.index[-1].date()),
+        "close": round(close, 2),
+        "sma200": round(sma200, 2),
+        "hi20": round(hi20, 2),
+        "lo10": round(lo10, 2),
+        "atr": round(atr, 2),
         "stop_px": round(max(0.01, close - atr * SL_ATR_MULT), 2),
-        "buy_signal": close > sma200 and close > hi20,
-        "exit_signal": close < lo10,
-        "bull_regime": close > sma200,
+        "bull_regime": bull_regime,
+        "buy_signal": buy_signal,
+        "exit_signal": exit_signal,
+        "action": public_action,
+        "dist_to_hi20_pct": dist_to_hi20_pct,
     }
 
 
-def run_test_order(test_mode: str, headers: dict):
+def fetch_signals(symbol: str, now_ny: datetime | None = None) -> dict[str, Any]:
+    """Download 18mo daily OHLCV via yfinance and compute Donchian 20/10 signals."""
+    df = yf.download(symbol, period="18mo", interval="1d", auto_adjust=True, progress=False)
+    return compute_signals_from_df(symbol, df, now_ny=now_ny)
+
+
+def build_public_snapshot(
+    signals: list[dict[str, Any]],
+    alloc_pct: float,
+    last_run_mode: str,
+    updated_at: str | None = None,
+) -> dict[str, Any]:
+    """Construct the public-safe JSON payload matching PROJECT.md § Interface Contracts."""
+    ts = updated_at or utc_now_iso()
+    public_signals = [
+        {
+            "symbol": s["symbol"],
+            "date": s["date"],
+            "close": round(float(s["close"]), 2),
+            "sma200": round(float(s["sma200"]), 2),
+            "hi20": round(float(s["hi20"]), 2),
+            "lo10": round(float(s["lo10"]), 2),
+            "atr": round(float(s["atr"]), 2),
+            "stop_px": round(float(s["stop_px"]), 2),
+            "bull_regime": bool(s["bull_regime"]),
+            "buy_signal": bool(s["buy_signal"]),
+            "exit_signal": bool(s["exit_signal"]),
+            "action": str(s["action"]),
+            "dist_to_hi20_pct": round(float(s["dist_to_hi20_pct"]), 2),
+        }
+        for s in signals
+    ]
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "bot_id": BOT_ID,
+        "name": BOT_NAME,
+        "type": BOT_TYPE,
+        "allocation_pct": round(alloc_pct * 100),
+        "updated_at": ts,
+        "last_run_mode": last_run_mode,
+        "summary": {
+            "total_tickers": len(public_signals),
+            "bull_regime_count": sum(1 for s in public_signals if s["bull_regime"]),
+            "buy_signals": sum(1 for s in public_signals if s["buy_signal"]),
+            "exit_signals": sum(1 for s in public_signals if s["exit_signal"]),
+        },
+        "signals": public_signals,
+    }
+
+
+def publish_snapshot(
+    signals: list[dict[str, Any]],
+    alloc_pct: float,
+    last_run_mode: str,
+    status: str = "ok",
+    data_dir: Path | None = None,
+    updated_at: str | None = None,
+) -> Path:
+    """Write `docs/data/bots/donchian.json` and update `docs/data/manifest.json`."""
+    ts = updated_at or utc_now_iso()
+    payload = build_public_snapshot(signals, alloc_pct, last_run_mode, updated_at=ts)
+    snap_path = write_bot_snapshot(BOT_ID, payload, data_dir=data_dir)
+    update_manifest(
+        {
+            "id": BOT_ID,
+            "name": BOT_NAME,
+            "type": BOT_TYPE,
+            "allocation_pct": round(alloc_pct * 100),
+            "prefix": BOT_PREFIX,
+            "data_file": f"data/bots/{BOT_ID}.json",
+            "status": status,
+            "last_run_at": ts,
+        },
+        data_dir=data_dir,
+        updated_at=ts,
+    )
+    return snap_path
+
+
+def run_test_order(test_mode: str, client: AlpacaClient) -> None:
+    """Execute manual workflow_dispatch test modes."""
     if test_mode == "crypto_50_btc":
         print("Placing $50 BTC/USD paper test buy (24/7 instant fill)...")
-        order = alpaca_post("/v2/orders", {
+        order = client.submit_order({
             "symbol": "BTC/USD",
             "notional": "50",
             "side": "buy",
             "type": "market",
             "time_in_force": "gtc",
-        }, headers)
+            "client_order_id": make_client_order_id(BOT_PREFIX, "test", "BTCUSD"),
+        })
         print(f"TEST ORDER ACCEPTED | ID: {order['id']} | Symbol: {order['symbol']} | Status: {order['status']}")
     elif test_mode == "crypto_10k_btc_tp":
         print("Placing $10,000 BTC/USD paper market buy...")
-        order = alpaca_post("/v2/orders", {
+        order = client.submit_order({
             "symbol": "BTC/USD",
             "notional": "10000",
             "side": "buy",
             "type": "market",
             "time_in_force": "gtc",
-        }, headers)
+            "client_order_id": make_client_order_id(BOT_PREFIX, "test", "BTCUSD"),
+        })
         oid = order["id"]
         print(f"BUY ORDER SUBMITTED | ID: {oid} | Status: {order['status']}")
 
-        filled = wait_for_order_fill(oid, headers, timeout_sec=12)
+        filled = client.wait_for_order_fill(oid, timeout_sec=12)
         if filled.get("status") != "filled":
             print(f"Order not yet filled (status={filled.get('status')}). Check Alpaca dashboard.")
             return
@@ -274,51 +270,60 @@ def run_test_order(test_mode: str, headers: dict):
 
         sell_qty = fill_qty
         try:
-            pos = alpaca_get("/v2/positions/BTCUSD", headers)
+            pos = client.get_position("BTCUSD")
             avail = float(pos.get("qty_available", pos.get("qty", fill_qty)))
             sell_qty = min(fill_qty, avail)
-        except Exception:
-            pass
+        except (RuntimeError, ValueError, KeyError, TypeError, OSError) as exc:
+            print(f"[WARN] Could not query BTCUSD position qty_available: {exc}")
 
         sell_qty_floored = math.floor(sell_qty * 1_000_000) / 1_000_000
         sell_qty_str = f"{sell_qty_floored:.6f}".rstrip("0").rstrip(".")
-        tp_order = alpaca_post("/v2/orders", {
+        tp_order = client.submit_order({
             "symbol": "BTC/USD",
             "qty": sell_qty_str,
             "side": "sell",
             "type": "limit",
             "limit_price": str(tp_px),
             "time_in_force": "gtc",
-        }, headers)
+            "client_order_id": make_client_order_id(BOT_PREFIX, "tp", "BTCUSD"),
+        })
         print(f"FILLED BUY  | Qty: {fill_qty:.6f} BTC @ ${fill_px:,.2f}")
         print(f"TP SELL SET | Qty: {sell_qty_str} BTC @ ${tp_px:,.2f} (+0.5% target) | ID: {tp_order['id']}")
     elif test_mode == "stock_1_aapl":
         print("Placing 1-share AAPL paper test buy (queues for 09:30 NY open)...")
-        order = alpaca_post("/v2/orders", {
+        order = client.submit_order({
             "symbol": "AAPL",
             "qty": "1",
             "side": "buy",
             "type": "market",
             "time_in_force": "day",
-        }, headers)
+            "client_order_id": make_client_order_id(BOT_PREFIX, "test", "AAPL"),
+        })
         print(f"TEST ORDER ACCEPTED | ID: {order['id']} | Symbol: {order['symbol']} | Status: {order['status']}")
     elif test_mode == "check_status":
-        acct = alpaca_get("/v2/account", headers)
+        acct = client.get_account()
         print(f"Account #: {acct.get('account_number', '-')} | Status: {acct.get('status', '-')} | Multiplier: {acct.get('multiplier', '-')}x")
-        print(f"Equity: {_fmt_money(acct.get('equity'))} | Cash: {_fmt_money(acct.get('cash'))}")
-        print(f"Buying Power: {_fmt_money(acct.get('buying_power'))}")
-        print(f"Reg T BP (2x Overnight): {_fmt_money(acct.get('regt_buying_power'))}")
-        print(f"Day-Trading BP (4x Intraday): {_fmt_money(acct.get('daytrading_buying_power'))}")
-        print(f"Non-Marginable BP: {_fmt_money(acct.get('non_marginable_buying_power'))}")
-        positions = alpaca_get("/v2/positions", headers)
+        print(f"Equity: {fmt_money(acct.get('equity'))} | Cash: {fmt_money(acct.get('cash'))}")
+        print(f"Buying Power: {fmt_money(acct.get('buying_power'))}")
+        print(f"Reg T BP (2x Overnight): {fmt_money(acct.get('regt_buying_power'))}")
+        print(f"Day-Trading BP (4x Intraday): {fmt_money(acct.get('daytrading_buying_power'))}")
+        print(f"Non-Marginable BP: {fmt_money(acct.get('non_marginable_buying_power'))}")
+        positions = client.get_positions()
         print(f"\nOpen Positions ({len(positions)}):")
         for p in positions:
-            print(f"  {p['symbol']} | Qty: {p['qty']} | Avg: {_fmt_money(p.get('avg_entry_price'))} | Cur: {_fmt_money(p.get('current_price'))} | P/L: {_fmt_money(p.get('unrealized_pl'))}")
-        orders = alpaca_get("/v2/orders?status=all&limit=5", headers)
+            print(
+                f"  {p['symbol']} | Qty: {p['qty']} | Avg: {fmt_money(p.get('avg_entry_price'))} | "
+                f"Cur: {fmt_money(p.get('current_price'))} | P/L: {fmt_money(p.get('unrealized_pl'))}"
+            )
+        orders = client.get_orders(status="all", limit=5)
         print(f"\nRecent Orders ({len(orders)}):")
         for o in orders:
             fp = o.get("filled_avg_price") or "-"
-            print(f"  {o['created_at'][:19]} | {o['symbol']} | {o['side'].upper()} {o['type']} | Status: {o['status']} | FillPx: {fp} | Limit: {o.get('limit_price') or '-'}")
+            cid = o.get("client_order_id") or "-"
+            print(
+                f"  {o['created_at'][:19]} | {o['symbol']} | {o['side'].upper()} {o['type']} | "
+                f"Status: {o['status']} | FillPx: {fp} | Limit: {o.get('limit_price') or '-'} | CID: {cid}"
+            )
     elif test_mode == "test_notify":
         now_tr = datetime.now(ZoneInfo("Europe/Istanbul")).strftime("%Y-%m-%d %H:%M TR")
         send_notification("Donchian 20/10 Test Alert", f"Test notification successful at {now_tr}.")
@@ -326,32 +331,32 @@ def run_test_order(test_mode: str, headers: dict):
         print(f"[WARN] Unknown TEST_ORDER mode: {test_mode}")
 
 
-def main():
-    now_ny = datetime.now(ZoneInfo("America/New_York"))
+def run_bot(
+    client: AlpacaClient | None = None,
+    data_dir: Path | None = None,
+    now_ny: datetime | None = None,
+    signal_fetcher=fetch_signals,
+) -> dict[str, Any]:
+    """Run one complete Donchian 20/10 scan, optional isolated execution, and public JSON publish."""
+    dt_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
     is_scheduled = os.getenv("GITHUB_EVENT_NAME", "") == "schedule"
     cron_schedule = os.getenv("CRON_SCHEDULE", "").strip()
     test_mode = os.getenv("TEST_ORDER", "none").strip()
+    alloc_pct = get_sleeve_alloc_pct("DONCHIAN_ALLOC_PCT", DEFAULT_ALLOC_PCT)
 
-    # Prevent duplicate execution across DST primary + backup crons and absorb GitHub Actions cron delays
     if is_scheduled:
-        is_edt = now_ny.utcoffset().total_seconds() == -4 * 3600
-        primary_cron = "37 13 * * 1-5" if is_edt else "37 14 * * 1-5"
-        backup_cron = "37 14 * * 1-5" if is_edt else "07 15 * * 1-5"
-        if cron_schedule and cron_schedule not in (primary_cron, backup_cron):
-            print(f"Skipping cron '{cron_schedule}' (active NY schedule is primary='{primary_cron}', backup='{backup_cron}' for {now_ny.tzname()}).")
-            return
-        if cron_schedule == backup_cron and already_ran_scheduled_today(now_ny):
-            print("Primary scheduled run already completed today; skipping backup run.")
-            return
+        skip, reason = should_skip_scheduled_run(dt_ny, cron_schedule)
+        if skip:
+            print(reason)
+            return {"skipped": True, "reason": reason}
 
-        mins = now_ny.hour * 60 + now_ny.minute
-        if not (9 * 60 + 30 <= mins <= 15 * 60 + 45):
-            print(f"Outside scheduled NY market window ({now_ny.strftime('%H:%M %Z')}). Skipping.")
-            return
-
-    headers = get_alpaca_headers()
-    dry_run = headers is None
-    print(f"=== Donchian 20/10 Bot | {now_ny.strftime('%Y-%m-%d %H:%M %Z')} | Mode: {'DRY-RUN' if dry_run else 'ALPACA PAPER'} ===")
+    alpaca = client or AlpacaClient()
+    dry_run = alpaca.is_dry_run
+    mode_label = "dry_run" if dry_run else "paper"
+    print(
+        f"=== Donchian 20/10 Bot | {dt_ny.strftime('%Y-%m-%d %H:%M %Z')} | "
+        f"Mode: {'DRY-RUN' if dry_run else 'ALPACA PAPER'} | Sleeve: {round(alloc_pct * 100)}% ==="
+    )
 
     if not is_scheduled and test_mode != "none":
         if dry_run:
@@ -360,163 +365,224 @@ def main():
                 send_notification("Donchian 20/10 Test Alert", f"Test notification successful at {now_tr}.")
             else:
                 print("[DRY-RUN] Cannot place test order without Alpaca API keys.")
-            return
-        run_test_order(test_mode, headers)
-        return
+            return {"test_mode": test_mode, "dry_run": True}
+        run_test_order(test_mode, alpaca)
+        return {"test_mode": test_mode, "dry_run": False}
 
-    open_positions = {}
-    equity = 25000.0
-    cash = 25000.0
+    bot_owned: dict[str, float] = {}
+    all_positions: list[dict[str, Any]] = []
+    acct: dict[str, Any] = {"equity": 100000.0, "cash": 100000.0}
     market_open = False
 
     if not dry_run:
-        clock = alpaca_get("/v2/clock", headers)
+        clock = alpaca.get_clock()
         market_open = bool(clock.get("is_open", False))
         if is_scheduled and not market_open:
             print("US market is closed today (holiday/weekend). Exiting cleanly.")
-            return
-        acct = alpaca_get("/v2/account", headers)
+            return {"skipped": True, "reason": "market_closed"}
+        acct = alpaca.get_account()
         equity = float(acct["equity"])
         cash = float(acct["cash"])
         print(
             f"Account Equity: ${equity:,.2f} | Cash: ${cash:,.2f} | "
-            f"Buying Power: {_fmt_money(acct.get('buying_power'))} | "
-            f"Reg T BP: {_fmt_money(acct.get('regt_buying_power'))} | Market Open: {market_open}"
+            f"Buying Power: {fmt_money(acct.get('buying_power'))} | "
+            f"Reg T BP: {fmt_money(acct.get('regt_buying_power'))} | Market Open: {market_open}"
         )
 
-        for p in alpaca_get("/v2/positions", headers):
-            open_positions[p["symbol"]] = {
-                "qty": float(p["qty"]),
-                "avg_entry": float(p["avg_entry_price"]),
-            }
+        all_positions = alpaca.get_positions()
+        all_orders = alpaca.get_orders(status="all", limit=500)
+        bot_owned = compute_bot_owned_shares(all_orders, all_positions, BOT_PREFIX)
 
-    signals = []
+    signals: list[dict[str, Any]] = []
     for sym in SYMBOLS:
         try:
-            sig = fetch_signals(sym)
+            sig = signal_fetcher(sym)
             signals.append(sig)
-        except Exception as e:
-            print(f"[WARN] {sym}: {e}")
+        except (RuntimeError, ValueError, KeyError, TypeError, OSError) as exc:
+            print(f"[WARN] {sym}: {exc}")
 
-    print("\n--- Daily Signal Scan ---")
-    scan_lines = []
+    print("\n--- Daily Signal Scan (Donchian 20/10) ---")
+    scan_lines: list[str] = []
     for s in signals:
         sym = s["symbol"]
-        held = sym in open_positions
+        held_qty = bot_owned.get(sym, 0.0)
+        held = held_qty > 0
         if held and s["exit_signal"]:
-            action = "EXIT (10D Low)"
+            display_action = f"EXIT {held_qty:g}sh (10D Low)"
         elif held:
-            action = "HOLD"
+            display_action = f"HOLD ({held_qty:g}sh)"
         elif s["buy_signal"]:
-            action = f"BUY (SL ~${s['stop_px']:.2f})"
+            display_action = f"BUY (SL ~${s['stop_px']:.2f})"
         elif s["bull_regime"]:
-            action = "WAIT BREAKOUT"
+            display_action = "WAIT BREAKOUT"
         else:
-            action = "CASH (<200 SMA)"
-        line = f"{sym:5s} | Close: ${s['close']:7.2f} | 200SMA: ${s['sma200']:7.2f} | 20H: ${s['hi20']:7.2f} | 10L: ${s['lo10']:7.2f} | -> {action}"
+            display_action = "CASH (<200 SMA)"
+        line = (
+            f"{sym:5s} | Close: ${s['close']:7.2f} | 200SMA: ${s['sma200']:7.2f} | "
+            f"20H: ${s['hi20']:7.2f} | 10L: ${s['lo10']:7.2f} | -> {display_action}"
+        )
         print(line)
-        scan_lines.append(f"{sym}: ${s['close']:.2f} -> {action}")
+        scan_lines.append(f"{sym}: ${s['close']:.2f} -> {display_action}")
+
+    # Publish public-only strategy signals snapshot (protect prior valid snapshot on total outage)
+    base_dir = Path(data_dir) if data_dir is not None else DOCS_DATA_DIR
+    existing_snap = base_dir / "bots" / f"{BOT_ID}.json"
+    if not signals and existing_snap.exists():
+        ts = utc_now_iso()
+        update_manifest(
+            {
+                "id": BOT_ID,
+                "name": BOT_NAME,
+                "type": BOT_TYPE,
+                "allocation_pct": round(alloc_pct * 100),
+                "prefix": BOT_PREFIX,
+                "data_file": f"data/bots/{BOT_ID}.json",
+                "status": "error",
+                "last_run_at": ts,
+            },
+            data_dir=data_dir,
+            updated_at=ts,
+        )
+        print(
+            f"\n[WARN] Zero signals fetched; preserved existing snapshot at {existing_snap} "
+            "and marked manifest status='error'."
+        )
+    else:
+        snap_path = publish_snapshot(
+            signals=signals,
+            alloc_pct=alloc_pct,
+            last_run_mode=mode_label,
+            status="ok" if signals else "error",
+            data_dir=data_dir,
+        )
+        print(f"\n[SNAPSHOT] Published public signals to {snap_path}")
 
     if dry_run:
         print("\n[DRY-RUN] Set ALPACA_API_KEY and ALPACA_SECRET_KEY in GitHub Secrets to enable live Paper Trading orders.")
-        return
+        return {"mode": mode_label, "signals": signals, "executed": []}
 
     if not market_open:
         print("\n[INFO] US market is currently closed; skipping stock order execution.")
         now_tr = datetime.now(ZoneInfo("Europe/Istanbul")).strftime("%Y-%m-%d %H:%M TR")
         body_parts = [
             f"Time: {now_tr}",
-            f"Equity: ${equity:,.2f} | Cash: ${cash:,.2f}",
+            f"Equity: ${float(acct['equity']):,.2f} | Cash: ${float(acct['cash']):,.2f}",
             "Trades: None (US market closed)",
             "",
             "Signals:",
             *scan_lines,
         ]
         send_notification("Donchian 20/10 Scan (Market Closed)", "\n".join(body_parts))
-        return
+        return {"mode": mode_label, "signals": signals, "executed": [], "market_open": False}
 
-    executed = []
-    any_exited = False
+    executed: list[str] = []
+    exited_symbols: set[str] = set()
+    open_orders = alpaca.get_orders(status="open", limit=500)
 
-    # 1) Process exits first (atomic cancel + liquidate)
+    # 1) Process exits first — ONLY Donchian-owned shares & ONLY donchian_ open stops!
     for s in signals:
         sym = s["symbol"]
-        if sym in open_positions and s["exit_signal"]:
-            print(f"Closing {sym} (10-day low exit)...")
+        owned_qty = bot_owned.get(sym, 0.0)
+        if owned_qty > 0 and s["exit_signal"]:
+            print(f"Closing Donchian-owned {owned_qty:g} shares of {sym} (10-day low exit)...")
             try:
-                alpaca_delete(f"/v2/positions/{sym}?cancel_orders=true", headers)
-                open_positions.pop(sym, None)
-                executed.append(f"EXIT {sym} (10D Low)")
-                any_exited = True
-            except Exception as e:
-                print(f"[ERROR] Failed to close {sym}: {e}")
+                submit_bot_exit(alpaca, sym, owned_qty, BOT_PREFIX, open_orders=open_orders)
+                bot_owned.pop(sym, None)
+                exited_symbols.add(sym)
+                executed.append(f"EXIT {owned_qty:g} {sym} (10D Low)")
+            except (RuntimeError, ValueError, KeyError, TypeError, OSError) as exc:
+                print(f"[ERROR] Failed to close Donchian shares for {sym}: {exc}")
 
-    if any_exited:
+    if exited_symbols:
         time.sleep(3)
 
-    # Refresh cash & open orders after exits
-    acct = alpaca_get("/v2/account", headers)
-    equity = float(acct["equity"])
-    cash = float(acct["cash"])
-    open_orders = alpaca_get("/v2/orders?status=open", headers)
-    pending_buys = {o["symbol"] for o in open_orders if o.get("side") == "buy"}
+    # Refresh account, positions, and open orders after exits
+    acct = alpaca.get_account()
+    all_positions = alpaca.get_positions()
+    open_orders = alpaca.get_orders(status="open", limit=500)
+    pending_bot_buys = {
+        o["symbol"]
+        for o in open_orders
+        if o.get("side") == "buy"
+        and str(o.get("client_order_id") or "").strip().lower().startswith(BOT_PREFIX)
+    }
 
-    # 2) Process new entries: deploy available budget across active buy candidates
+    # 2) Process new entries using 60% Donchian capital sleeve
     buy_candidates = [
         s for s in signals
-        if s["symbol"] not in open_positions and s["symbol"] not in pending_buys and s["buy_signal"]
+        if bot_owned.get(s["symbol"], 0.0) <= 0
+        and s["symbol"] not in pending_bot_buys
+        and s["symbol"] not in exited_symbols
+        and s["buy_signal"]
     ]
     if buy_candidates:
-        avail_budget = max(0.0, (float(acct.get("regt_buying_power", cash)) if USE_REGT_MARGIN else cash) * 0.98)
-        max_slot = equity * MAX_SINGLE_POS_PCT
-        per_trade_alloc = min(avail_budget / len(buy_candidates), max_slot) if USE_FULL_BALANCE else min(avail_budget, equity / len(SYMBOLS))
-        print(f"\nAllocating budget ${avail_budget:,.2f} across {len(buy_candidates)} signal(s) (up to ${per_trade_alloc:,.2f}/trade)...")
+        bot_pos_val = compute_bot_positions_value(bot_owned, all_positions)
+        budget = compute_bot_budget(
+            account=acct,
+            bot_positions_value=bot_pos_val,
+            alloc_pct=alloc_pct,
+            max_single_pos_pct=MAX_SINGLE_POS_PCT,
+            use_regt_margin=USE_REGT_MARGIN,
+        )
+        avail_budget = budget["available_budget"]
+        max_slot = budget["max_slot"]
+        per_trade_alloc = (
+            min(avail_budget / len(buy_candidates), max_slot)
+            if USE_FULL_BALANCE
+            else min(avail_budget, budget["sleeve_target"] / len(SYMBOLS))
+        )
+        print(
+            f"\nAllocating Donchian sleeve budget ${avail_budget:,.2f} "
+            f"(sleeve target ${budget['sleeve_target']:,.2f}, deployed ${bot_pos_val:,.2f}) "
+            f"across {len(buy_candidates)} signal(s) (up to ${per_trade_alloc:,.2f}/trade)..."
+        )
 
         for s in buy_candidates:
             sym = s["symbol"]
             alloc = min(avail_budget, per_trade_alloc)
             qty = int(alloc // s["close"])
             if qty <= 0:
-                print(f"Skipping {sym}: insufficient budget (${avail_budget:,.2f}) for 1 share.")
+                print(f"Skipping {sym}: insufficient sleeve budget (${avail_budget:,.2f}) for 1 share.")
                 continue
-            print(f"Buying {qty} shares of {sym} (market day)...")
+            print(f"Buying {qty} shares of {sym} (market day, tagged {BOT_PREFIX})...")
             try:
-                buy_order = alpaca_post("/v2/orders", {
+                buy_order = alpaca.submit_order({
                     "symbol": sym,
                     "qty": str(qty),
                     "side": "buy",
                     "type": "market",
                     "time_in_force": "day",
-                }, headers)
-                filled = wait_for_order_fill(buy_order["id"], headers, timeout_sec=30)
+                    "client_order_id": make_client_order_id(BOT_PREFIX, "entry", sym),
+                })
+                filled = alpaca.wait_for_order_fill(buy_order["id"], timeout_sec=30)
                 if filled.get("status") == "filled":
                     fill_px = float(filled["filled_avg_price"])
                     fill_qty = str(filled["filled_qty"])
                     stop_px = round(max(0.01, fill_px - s["atr"] * SL_ATR_MULT), 2)
                     print(f"Filled {fill_qty} {sym} @ ${fill_px:,.2f}; placing GTC stop @ ${stop_px:.2f}...")
-                    alpaca_post("/v2/orders", {
+                    alpaca.submit_order({
                         "symbol": sym,
                         "qty": fill_qty,
                         "side": "sell",
                         "type": "stop",
                         "stop_price": str(stop_px),
                         "time_in_force": "gtc",
-                    }, headers)
+                        "client_order_id": make_client_order_id(BOT_PREFIX, "stop", sym),
+                    })
                     avail_budget = max(0.0, avail_budget - float(fill_qty) * fill_px)
                     executed.append(f"BUY {fill_qty} {sym} @ ${fill_px:.2f} (SL ${stop_px:.2f})")
                 else:
                     status = filled.get("status", "unknown")
                     print(f"[WARN] {sym} buy not filled within 30s (status={status}); skipping stop order.")
                     executed.append(f"PENDING BUY {qty} {sym} (status={status})")
-            except Exception as e:
-                print(f"[ERROR] Failed entry/stop for {sym}: {e}")
+            except (RuntimeError, ValueError, KeyError, TypeError, OSError) as exc:
+                print(f"[ERROR] Failed entry/stop for {sym}: {exc}")
 
     # Refresh account balances once more for exact post-trade notification
-    acct = alpaca_get("/v2/account", headers)
+    acct = alpaca.get_account()
     equity = float(acct["equity"])
     cash = float(acct["cash"])
 
-    # 3) Send daily phone/chat notification
     now_tr = datetime.now(ZoneInfo("Europe/Istanbul")).strftime("%Y-%m-%d %H:%M TR")
     title = f"Donchian 20/10 Report ({len(executed)} trades)"
     body_parts = [
@@ -528,6 +594,11 @@ def main():
         *scan_lines,
     ]
     send_notification(title, "\n".join(body_parts))
+    return {"mode": mode_label, "signals": signals, "executed": executed}
+
+
+def main() -> None:
+    run_bot()
 
 
 if __name__ == "__main__":

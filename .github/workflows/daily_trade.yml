@@ -1,8 +1,8 @@
-name: Daily Donchian 20/10 Paper Trade
+name: Daily Quant Desk Multi-Bot Paper Trade
 
 on:
   schedule:
-    # Off-peak primary + backup crons (DST handled automatically in donchian_bot.py):
+    # Off-peak primary + backup crons (DST handled automatically in bot/common.py):
     # - EDT (summer): 13:37 UTC primary (09:37 EDT / 16:37 TR), 14:37 UTC backup
     # - EST (winter): 14:37 UTC primary (09:37 EST / 17:37 TR), 15:07 UTC backup
     - cron: '37 13 * * 1-5'
@@ -10,6 +10,16 @@ on:
     - cron: '07 15 * * 1-5'
   workflow_dispatch:
     inputs:
+      bot:
+        description: 'Which bot(s) to run'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - donchian
+          - mean_reversion
+          - briefing
       test_order:
         description: 'Optional manual test order (never runs on schedule)'
         required: false
@@ -25,7 +35,9 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: donchian-daily-trade
@@ -36,20 +48,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Donchian 20/10 Bot
+      - name: Run Donchian 20/10 Trend Bot (60% sleeve)
+        if: >-
+          (github.event_name == 'schedule') ||
+          (github.event.inputs.test_order != '' && github.event.inputs.test_order != 'none') ||
+          (github.event.inputs.bot == 'all') ||
+          (github.event.inputs.bot == 'donchian')
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          DONCHIAN_ALLOC_PCT: ${{ vars.DONCHIAN_ALLOC_PCT || '0.60' }}
           TEST_ORDER: ${{ github.event.inputs.test_order || 'none' }}
           CRON_SCHEDULE: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,3 +76,64 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python bot/donchian_bot.py
+
+      - name: Run Mean-Reversion Bot (Connors RSI(2)+IBS, 40% sleeve)
+        if: >-
+          (github.event_name == 'schedule') ||
+          ((github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
+           (github.event.inputs.bot == 'all' || github.event.inputs.bot == 'mean_reversion'))
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          MEANREV_ALLOC_PCT: ${{ vars.MEANREV_ALLOC_PCT || '0.40' }}
+          CRON_SCHEDULE: ${{ github.event.schedule }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python bot/mean_reversion_bot.py
+
+      - name: Run VIX & Market Briefing Bot (Read-Only)
+        if: >-
+          (github.event_name == 'schedule') ||
+          ((github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
+           (github.event.inputs.bot == 'all' || github.event.inputs.bot == 'briefing'))
+        env:
+          CRON_SCHEDULE: ${{ github.event.schedule }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python bot/briefing_bot.py
+
+      - name: Commit updated public JSON snapshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/
+          if ! git diff --staged --quiet; then
+            git commit -m "chore(data): update public bot signal snapshots [skip ci]"
+            git push origin HEAD:main
+          else
+            echo "No changes in docs/data/ to commit."
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: trade
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

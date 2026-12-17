@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "updated_at": "2026-12-17T17:10:22Z",
+  "bots": [
+    {
+      "id": "donchian",
+      "name": "Donchian 20/10 Trend",
+      "type": "trend",
+      "allocation_pct": 60,
+      "prefix": "donchian_",
+      "data_file": "data/bots/donchian.json",
+      "status": "ok",
+      "last_run_at": "2026-12-17T17:10:22Z"
+    },
+    {
+      "id": "mean_reversion",
+      "name": "Connors RSI(2) + IBS",
+      "type": "mean_reversion",
+      "allocation_pct": 40,
+      "prefix": "meanrev_",
+      "data_file": "data/bots/mean_reversion.json",
+      "status": "ready",
+      "last_run_at": "2026-12-17T17:00:00Z"
+    },
+    {
+      "id": "briefing",
+      "name": "VIX & Market Briefing",
+      "type": "briefing",
+      "allocation_pct": 0,
+      "prefix": null,
+      "data_file": "data/bots/briefing.json",
+      "status": "ready",
+      "last_run_at": "2026-12-17T17:00:00Z"
+    }
+  ]
+}
