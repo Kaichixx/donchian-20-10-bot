@@ -51,6 +51,7 @@ CRYPTO_PAIRS: list[tuple[str, str]] = [
 
 CRYPTO_ALLOC_PCT = float(os.getenv("CRYPTO_ALLOC_PCT", "0.95"))
 MAX_SINGLE_POS_PCT = float(os.getenv("CRYPTO_MAX_SINGLE_POS_PCT", "0.22"))
+MAX_ORDER_NOTIONAL_DOLLARS = 195_000.0  # Alpaca hard cap is $200,000 per crypto order
 MIN_ORDER_DOLLARS = 25.0
 ENTRY_KALMAN_THRESHOLD = 0.50
 EXIT_KALMAN_THRESHOLD = 0.45
@@ -395,7 +396,7 @@ def run_bot(
             if owned_by_sym.get(sym, 0.0) > 0 or sym in pending_buy_syms:
                 continue
 
-            notional = min(available_budget, max_slot_dollars)
+            notional = min(available_budget, max_slot_dollars, MAX_ORDER_NOTIONAL_DOLLARS)
             if notional < MIN_ORDER_DOLLARS:
                 trace_entries.append(
                     quant_engine.make_trace_entry(
