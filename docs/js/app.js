@@ -30,11 +30,13 @@ import {
   renderPositionsHtml,
 } from "./ui.js";
 import {
+  renderActivityMatrixHtml,
   renderCryptoRadarRowsHtml,
   renderDecisionTraceHtml,
   renderEnsembleGaugeHtml,
   renderInventoryBarHtml,
   renderKalmanChartSvg,
+  renderTickerTapeHtml,
   renderTurnoverRankerHtml,
 } from "./quant_ui.js";
 
@@ -370,6 +372,16 @@ function renderQuantTelemetryPanels() {
   const traceEl = el("decision-trace-container");
   if (traceEl) {
     traceEl.innerHTML = renderDecisionTraceHtml(tel, filter);
+  }
+
+  const matrixEl = el("activity-matrix-container");
+  if (matrixEl) {
+    matrixEl.innerHTML = renderActivityMatrixHtml(tel);
+  }
+
+  const tickerEl = el("hud-ticker-container");
+  if (tickerEl) {
+    tickerEl.innerHTML = renderTickerTapeHtml(tel, state.publicData.briefing);
   }
 }
 

@@ -120,7 +120,24 @@ export function renderEnsembleGaugeHtml(telemetry, preferredBot = "turbo_margin"
   const radius = 44;
   const circumference = 2 * Math.PI * radius;
   const upArc = Math.max(0, Math.min(circumference, circumference * pUp));
-  const ringColor = pUp >= 0.56 ? "#22c55e" : pUp <= 0.45 ? "#ef4444" : "#f59e0b";
+  const ringColor = pUp >= 0.56 ? "#22c55e" : pUp <= 0.45 ? "#f43f5e" : "#f59e0b";
+
+  // Build 36 radial decision spokes around the JARVIS core (proportional to p_Up vs p_Down)
+  const spokeCount = 36;
+  const upSpokes = Math.round(spokeCount * pUp);
+  const spokesSvg = Array.from({ length: spokeCount }, (_, i) => {
+    const angle = (i / spokeCount) * Math.PI * 2 - Math.PI / 2;
+    const isUpSpoke = i < upSpokes;
+    const innerR = 52;
+    const outerR = isUpSpoke ? 64 : 59;
+    const x1 = (70 + Math.cos(angle) * innerR).toFixed(1);
+    const y1 = (70 + Math.sin(angle) * innerR).toFixed(1);
+    const x2 = (70 + Math.cos(angle) * outerR).toFixed(1);
+    const y2 = (70 + Math.sin(angle) * outerR).toFixed(1);
+    const stroke = isUpSpoke ? "#22c55e" : "#f43f5e";
+    const opacity = isUpSpoke ? "0.9" : "0.55";
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="2" stroke-linecap="round" opacity="${opacity}" />`;
+  }).join("");
 
   const factors = Array.isArray(ens.factors) ? ens.factors : [];
   const factorRows = factors
@@ -144,19 +161,26 @@ export function renderEnsembleGaugeHtml(telemetry, preferredBot = "turbo_margin"
   return `
     <div class="ensemble-layout">
       <div class="ensemble-ring-wrap">
-        <svg viewBox="0 0 110 110" class="ensemble-ring-svg" role="img" aria-label="Ensemble consensus ${pUpPct}% up">
-          <circle cx="55" cy="55" r="${radius}" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="10"></circle>
+        <svg viewBox="0 0 140 140" class="ensemble-ring-svg" role="img" aria-label="Ensemble consensus ${pUpPct}% up">
+          <g class="jarvis-orbit-slow">
+            <circle cx="70" cy="70" r="67" fill="none" stroke="rgba(56,189,248,0.28)" stroke-width="1" stroke-dasharray="6 4" />
+            ${spokesSvg}
+          </g>
+          <g class="jarvis-orbit-rev">
+            <circle cx="70" cy="70" r="35" fill="none" stroke="rgba(103,232,249,0.25)" stroke-width="1" stroke-dasharray="3 5" />
+          </g>
+          <circle cx="70" cy="70" r="${radius}" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="7"></circle>
           <circle
-            cx="55" cy="55" r="${radius}"
+            cx="70" cy="70" r="${radius}"
             fill="none"
             stroke="${ringColor}"
-            stroke-width="10"
+            stroke-width="7"
             stroke-linecap="round"
             stroke-dasharray="${upArc.toFixed(1)} ${circumference.toFixed(1)}"
-            transform="rotate(-90 55 55)"
+            transform="rotate(-90 70 70)"
           ></circle>
-          <text x="55" y="51" text-anchor="middle" fill="#e2e8f0" font-size="16" font-weight="700" class="mono">${pUpPct}%</text>
-          <text x="55" y="67" text-anchor="middle" fill="#94a3b8" font-size="9" class="mono">p_Up</text>
+          <text x="70" y="67" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="700" class="mono">${pUpPct}%</text>
+          <text x="70" y="82" text-anchor="middle" fill="#67e8f9" font-size="8.5" class="mono">p_Up CORE</text>
         </svg>
         <div class="ensemble-meta">
           <div class="mono"><strong>${escapeHtml(String(ens.symbol || "—"))}</strong> ${renderBotBadge(ens.bot)}</div>
@@ -184,6 +208,7 @@ export function renderKalmanChartSvg(telemetry, preferredBot = "crypto_turnover"
   const byBot = telemetry?.kalman_by_bot || {};
   const series =
     byBot[preferredBot] ||
+    byBot.turbo_margin ||
     byBot.crypto_turnover ||
     byBot.donchian ||
     byBot.mean_reversion ||
@@ -194,10 +219,10 @@ export function renderKalmanChartSvg(telemetry, preferredBot = "crypto_turnover"
   }
 
   const w = 520;
-  const h = 150;
+  const h = 154;
   const padL = 36;
   const padR = 14;
-  const padT = 14;
+  const padT = 16;
   const padB = 22;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
@@ -213,9 +238,9 @@ export function renderKalmanChartSvg(telemetry, preferredBot = "crypto_turnover"
   const rawPoints = series
     .map((pt, i) => `${mapX(i).toFixed(1)},${mapY(pt.raw_p).toFixed(1)}`)
     .join(" ");
-  const kalmanPoints = series
-    .map((pt, i) => `${mapX(i).toFixed(1)},${mapY(pt.kalman_p).toFixed(1)}`)
-    .join(" ");
+  const kalmanCoords = series.map((pt, i) => [mapX(i).toFixed(1), mapY(pt.kalman_p).toFixed(1)]);
+  const kalmanPoints = kalmanCoords.map(([x, y]) => `${x},${y}`).join(" ");
+  const areaPoints = `${padL},${(h - padB).toFixed(1)} ${kalmanPoints} ${kalmanCoords[kalmanCoords.length - 1][0]},${(h - padB).toFixed(1)}`;
 
   const y50 = mapY(0.5).toFixed(1);
   const y56 = mapY(0.56).toFixed(1);
@@ -226,15 +251,23 @@ export function renderKalmanChartSvg(telemetry, preferredBot = "crypto_turnover"
 
   return `
     <svg viewBox="0 0 ${w} ${h}" class="kalman-svg" role="img" aria-label="Kalman filter probability curve, latest ${latestPct}%">
-      <line x1="${padL}" y1="${y50}" x2="${w - padR}" y2="${y50}" stroke="rgba(148,163,184,0.28)" stroke-dasharray="3 3" />
-      <line x1="${padL}" y1="${y56}" x2="${w - padR}" y2="${y56}" stroke="rgba(34,197,94,0.35)" stroke-dasharray="4 3" />
+      <defs>
+        <linearGradient id="kalmanAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32" />
+          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01" />
+        </linearGradient>
+      </defs>
+      <line x1="${padL}" y1="${y50}" x2="${w - padR}" y2="${y50}" stroke="rgba(148,163,184,0.25)" stroke-dasharray="3 3" />
+      <line x1="${padL}" y1="${y56}" x2="${w - padR}" y2="${y56}" stroke="rgba(34,197,94,0.38)" stroke-dasharray="4 3" />
       <text x="4" y="${Number(y50) + 3}" fill="#94a3b8" font-size="9" class="mono">50%</text>
       <text x="4" y="${Number(y56) + 3}" fill="#4ade80" font-size="9" class="mono">56%</text>
-      <polyline fill="none" stroke="rgba(148,163,184,0.45)" stroke-width="1.5" stroke-dasharray="3 3" points="${rawPoints}" />
-      <polyline fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="${kalmanPoints}" />
-      <circle cx="${latestX}" cy="${latestY}" r="3.8" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5" />
-      <text x="${w - padR}" y="12" text-anchor="end" fill="#38bdf8" font-size="10" class="mono">Kalman p = ${latestPct}%</text>
-      <text x="${padL}" y="${h - 5}" fill="#64748b" font-size="9" class="mono">Dashed: raw p · Solid: 1D Logit Kalman (Q=0.06, R=0.30)</text>
+      <polygon points="${areaPoints}" fill="url(#kalmanAreaGrad)" />
+      <polyline fill="none" stroke="rgba(245,158,11,0.45)" stroke-width="1.3" stroke-dasharray="3 3" points="${rawPoints}" />
+      <polyline fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${kalmanPoints}" />
+      <circle cx="${latestX}" cy="${latestY}" r="4" fill="none" stroke="#38bdf8" stroke-width="1.5" class="kalman-ping" />
+      <circle cx="${latestX}" cy="${latestY}" r="3.8" fill="#67e8f9" stroke="#030712" stroke-width="1.5" />
+      <text x="${w - padR}" y="12" text-anchor="end" fill="#67e8f9" font-size="10" class="mono">Kalman p = ${latestPct}%</text>
+      <text x="${padL}" y="${h - 5}" fill="#64748b" font-size="9" class="mono">Amber dashed: raw p · Cyan glow: 1D Logit Kalman (Q=0.06, R=0.30)</text>
     </svg>
   `;
 }
@@ -258,17 +291,25 @@ export function renderDecisionTraceHtml(telemetry, botFilter = "all") {
     <ul class="trace-list">
       ${rows
         .slice(0, 18)
-        .map((t) => {
+        .map((t, idx) => {
           const action = String(t?.action || "LOG").toUpperCase();
           const score = safeFloat(t?.score_bps_per_hr, 0);
           const pKalman = safeFloat(t?.p_kalman, 0.5) * 100;
           let actionCls = "badge-neutral";
-          if (action.includes("BUY")) actionCls = "badge-open";
-          else if (action.includes("EXIT")) actionCls = "badge-demo";
-          else if (action.includes("SKIP")) actionCls = "badge-skip";
+          let itemCls = "";
+          if (action.includes("BUY") || action.includes("LONG")) {
+            actionCls = "badge-open";
+            itemCls = "trace-buy";
+          } else if (action.includes("EXIT")) {
+            actionCls = "badge-demo";
+            itemCls = "trace-exit";
+          } else if (action.includes("SKIP") || action.includes("SHORT")) {
+            actionCls = "badge-skip";
+            itemCls = "trace-skip";
+          }
 
           return `
-            <li class="trace-item">
+            <li class="trace-item ${itemCls}">
               <div class="trace-top">
                 <span class="trace-time mono muted">${escapeHtml(formatTimestampTR(t?.timestamp))}</span>
                 ${renderBotBadge(t?.bot)}
@@ -278,13 +319,92 @@ export function renderDecisionTraceHtml(telemetry, botFilter = "all") {
                   ${score >= 0 ? "+" : ""}${formatNumber(score, 2)} bps/h · p=${formatNumber(pKalman, 1)}%
                 </span>
               </div>
-              <div class="trace-reason">${escapeHtml(String(t?.reason || ""))}</div>
+              <div class="trace-reason mono">&gt; ${escapeHtml(String(t?.reason || ""))}${idx === 0 ? `<span class="trace-cursor" aria-hidden="true"></span>` : ""}</div>
             </li>
           `;
         })
         .join("")}
     </ul>
   `;
+}
+
+/**
+ * Render the Live Signal Activity Heatmap Matrix (inspired by the video's amber/emerald/crimson grid).
+ */
+export function renderActivityMatrixHtml(telemetry) {
+  const rows = Array.isArray(telemetry?.ranked_entries) ? telemetry.ranked_entries : [];
+  if (rows.length === 0) {
+    return `<div class="empty-state">Signal activity matrix will populate after scan.</div>`;
+  }
+
+  // Deduplicate by symbol (keep highest absolute turnover score)
+  const bySym = new Map();
+  for (const r of rows) {
+    const sym = String(r?.symbol || "").toUpperCase();
+    if (!sym) continue;
+    const cur = bySym.get(sym);
+    if (!cur || Math.abs(safeFloat(r?.score_bps_per_hr, 0)) > Math.abs(safeFloat(cur?.score_bps_per_hr, 0))) {
+      bySym.set(sym, r);
+    }
+  }
+
+  const cells = Array.from(bySym.values())
+    .sort((a, b) => safeFloat(b?.score_bps_per_hr, 0) - safeFloat(a?.score_bps_per_hr, 0))
+    .slice(0, 24)
+    .map((r) => {
+      const score = safeFloat(r?.score_bps_per_hr, 0);
+      const pPct = formatNumber(safeFloat(r?.p_kalman, 0.5) * 100, 0);
+      const side = String(r?.side || "LONG").toUpperCase();
+      let cellCls = "cell-cold";
+      if (score >= 12) cellCls = side === "SHORT" ? "cell-hot-short" : "cell-hot-long";
+      else if (score > 0) cellCls = "cell-warm";
+
+      const scoreCls = score > 0 ? "pos" : "neg";
+      const title = `${r.symbol} (${side}) | Kalman ${pPct}% | ${score >= 0 ? "+" : ""}${formatNumber(score, 2)} bps/h`;
+      return `
+        <div class="matrix-cell ${cellCls}" title="${escapeHtml(title)}">
+          <span class="matrix-sym mono">${escapeHtml(String(r.symbol).replace("/USD", ""))}</span>
+          <span class="matrix-score mono ${scoreCls}">${score >= 0 ? "+" : ""}${formatNumber(score, 1)}</span>
+        </div>
+      `;
+    })
+    .join("");
+
+  return `<div class="matrix-grid">${cells}</div>`;
+}
+
+/**
+ * Render the Live Scrolling HUD Ticker Tape items.
+ */
+export function renderTickerTapeHtml(telemetry, briefing) {
+  const items = [];
+  const vixVal = briefing?.vix?.value;
+  const vixRegime = briefing?.vix?.regime;
+  if (vixVal !== undefined && vixVal !== null) {
+    items.push(
+      `<span class="hud-ticker-item mono"><strong style="color:#fbbf24;">VIX</strong> ${formatNumber(vixVal, 2)} <span class="badge badge-neutral">${escapeHtml(String(vixRegime || ""))}</span></span>`
+    );
+  }
+
+  const ranked = Array.isArray(telemetry?.ranked_entries) ? telemetry.ranked_entries : [];
+  for (const r of ranked.slice(0, 10)) {
+    const score = safeFloat(r?.score_bps_per_hr, 0);
+    const pPct = formatNumber(safeFloat(r?.p_kalman, 0.5) * 100, 1);
+    const side = String(r?.side || "LONG").toUpperCase();
+    const arrow = score > 0 ? "▲" : "▼";
+    const cls = score > 0 ? "pos" : "neg";
+    items.push(
+      `<span class="hud-ticker-item mono"><strong>${escapeHtml(String(r.symbol))}</strong> <span class="muted">${escapeHtml(side)}</span> <span class="${cls}">${arrow} ${score >= 0 ? "+" : ""}${formatNumber(score, 1)} bps/h</span> <span class="muted">p=${pPct}%</span></span>`
+    );
+  }
+
+  if (items.length === 0) {
+    items.push(`<span class="hud-ticker-item mono">JARVIS QUANT DESK // TELEMETRY LINK ACTIVE // AWAITING MARKET SCAN</span>`);
+  }
+
+  const joined = items.join(`<span class="hud-ticker-sep">//</span>`);
+  // Duplicate once for seamless infinite CSS marquee scroll
+  return `<div class="hud-ticker-track">${joined}<span class="hud-ticker-sep">//</span>${joined}</div>`;
 }
 
 /**

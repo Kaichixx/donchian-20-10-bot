@@ -13,8 +13,12 @@
       <div class="header-row">
         <div class="brand-group">
           <h1 class="brand-title">
-            <span class="brand-dot" aria-hidden="true"></span>
-            Quant Desk Mission Control
+            <svg class="jarvis-core-icon" viewBox="0 0 40 40" aria-hidden="true">
+              <circle class="jarvis-ring-outer" cx="20" cy="20" r="17" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="10 5" />
+              <circle class="jarvis-ring-inner" cx="20" cy="20" r="11" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="6 4" />
+              <circle class="jarvis-core-dot" cx="20" cy="20" r="4.5" fill="#67e8f9" />
+            </svg>
+            JARVIS // QUANT DESK HUD
           </h1>
           <span id="mode-badge" class="badge badge-demo">DEMO MODE</span>
           <span id="market-status-badge" class="badge badge-closed">MARKET —</span>
@@ -56,6 +60,13 @@
         </div>
       </div>
     </header>
+
+    <!-- Live Scrolling HUD Ticker Tape -->
+    <div id="hud-ticker-container" class="hud-ticker-wrap" aria-label="Live top-ranked quant signals">
+      <div class="hud-ticker-track">
+        <span class="hud-ticker-item mono">JARVIS QUANT DESK // INITIALIZING LIVE TELEMETRY LINK...</span>
+      </div>
+    </div>
 
     <!-- Status / Alert Banner -->
     <div id="status-banner" class="status-banner is-info hidden" role="status" aria-live="polite">
@@ -203,6 +214,21 @@
             <div id="kalman-chart-container" class="kalman-chart-box">
               <div class="empty-state">Loading Kalman curve...</div>
             </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Signal Activity Heatmap Matrix -->
+      <article class="card quant-trace-span" aria-labelledby="heading-matrix">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-matrix" class="card-title">Signal Activity Matrix · All Instruments</h2>
+          </div>
+          <span class="card-meta">Emerald = High-Velocity Long · Crimson = Short · Amber = Positive Edge</span>
+        </div>
+        <div class="card-body">
+          <div id="activity-matrix-container">
+            <div class="empty-state">Scanning instrument matrix...</div>
           </div>
         </div>
       </article>
