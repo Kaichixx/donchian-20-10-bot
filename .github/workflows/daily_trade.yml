@@ -1,0 +1,30 @@
+name: Daily Donchian 20/10 Paper Trade
+
+on:
+  schedule:
+    # Runs Mon-Fri at 13:35 UTC (09:35 EDT) and 14:35 UTC (09:35 EST)
+    # The Python script checks America/New_York time so it only executes once per day.
+    - cron: '35 13 * * 1-5'
+    - cron: '35 14 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  trade:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Donchian 20/10 Bot
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: python bot/donchian_bot.py

@@ -1,0 +1,77 @@
+//@version=5
+strategy("Donchian 20/10 + 200 SMA (Long-Only Swing)",
+     overlay=true,
+     initial_capital=25000,
+     default_qty_type=strategy.percent_of_equity,
+     default_qty_value=50,
+     commission_type=strategy.commission.percent,
+     commission_value=0.05,
+     slippage=1,
+     pyramiding=0,
+     calc_on_every_tick=false)
+
+// ===== Inputs =====
+entryLen  = input.int(20,  "Donchian Entry High Length", minval=5)
+exitLen   = input.int(10,  "Donchian Exit Low Length",   minval=2)
+trendLen  = input.int(200, "Trend Filter SMA Length",    minval=20)
+atrLen    = input.int(14,  "ATR Length",                 minval=1)
+slAtrMult = input.float(2.5, "Stop Loss = ATR x",        step=0.1)
+showDash  = input.bool(true, "Show Live Status Dashboard")
+
+// ===== Calculations (strictly non-repainting) =====
+sma200 = ta.sma(close, trendLen)
+hi20   = ta.highest(high, entryLen)[1]
+lo10   = ta.lowest(low, exitLen)[1]
+atr    = ta.atr(atrLen)
+
+bullRegime = close > sma200
+longEntry  = bullRegime and close > hi20 and strategy.position_size == 0
+longExit   = close < lo10 and strategy.position_size > 0
+
+var float stopPx = na
+
+// ===== Execution =====
+if longEntry
+    stopPx := close - atr * slAtrMult
+    strategy.entry("Long", strategy.long, alert_message="DONCHIAN BUY {{ticker}} @ {{close}}")
+    strategy.exit("SL", from_entry="Long", stop=stopPx, alert_message="DONCHIAN STOP {{ticker}} @ {{close}}")
+
+if longExit
+    strategy.close("Long", comment="10D Low Exit", alert_message="DONCHIAN EXIT {{ticker}} @ {{close}}")
+
+if strategy.position_size == 0
+    stopPx := na
+
+// ===== Plots =====
+plot(sma200, "200 SMA", color=color.gray, linewidth=2)
+plot(hi20,   "20D High (Buy)",  color=color.new(color.green, 20), linewidth=1)
+plot(lo10,   "10D Low (Exit)",  color=color.new(color.orange, 20), linewidth=1)
+plot(strategy.position_size > 0 ? stopPx : na, "ATR Stop", color=color.red, style=plot.style_linebr, linewidth=2)
+
+bgcolor(bullRegime ? color.new(color.green, 95) : color.new(color.red, 95), title="200 SMA Regime")
+
+// ===== Live Dashboard (no calc_on_every_tick warning) =====
+var table dash = table.new(position.top_right, 2, 6, bgcolor=color.new(#131722, 15), border_width=1, border_color=color.new(color.gray, 65))
+if showDash and (barstate.islastconfirmedhistory or barstate.isrealtime)
+    float wr = strategy.closedtrades > 0 ? (strategy.wintrades / strategy.closedtrades) * 100.0 : na
+    float pf = math.abs(strategy.grossloss) > 0 ? strategy.grossprofit / math.abs(strategy.grossloss) : na
+    string status = strategy.position_size > 0 ? "LONG ACTIVE" : bullRegime ? "WAIT BREAKOUT" : "CASH (<200 SMA)"
+    color stCol   = strategy.position_size > 0 ? color.green : bullRegime ? color.orange : color.gray
+
+    table.cell(dash, 0, 0, syminfo.ticker + " (" + timeframe.period + ")", text_color=color.white, bgcolor=color.new(#1E222D, 0), text_size=size.small, text_halign=text.align_left)
+    table.cell(dash, 1, 0, "Donchian 20/10", text_color=color.silver, bgcolor=color.new(#1E222D, 0), text_size=size.small, text_halign=text.align_right)
+
+    table.cell(dash, 0, 1, "Status", text_color=color.silver, text_size=size.small, text_halign=text.align_left)
+    table.cell(dash, 1, 1, status, text_color=color.white, bgcolor=color.new(stCol, 20), text_size=size.small, text_halign=text.align_right)
+
+    table.cell(dash, 0, 2, "Buy Above / Exit Below", text_color=color.silver, text_size=size.small, text_halign=text.align_left)
+    table.cell(dash, 1, 2, str.tostring(hi20, format.mintick) + " / " + str.tostring(lo10, format.mintick), text_color=color.white, text_size=size.small, text_halign=text.align_right)
+
+    table.cell(dash, 0, 3, "ATR Stop", text_color=color.silver, text_size=size.small, text_halign=text.align_left)
+    table.cell(dash, 1, 3, na(stopPx) ? "-" : str.tostring(stopPx, format.mintick), text_color=color.red, text_size=size.small, text_halign=text.align_right)
+
+    table.cell(dash, 0, 4, "Win Rate / PF", text_color=color.silver, text_size=size.small, text_halign=text.align_left)
+    table.cell(dash, 1, 4, (na(wr) ? "-" : str.tostring(wr, "#.1") + "%") + " | PF " + (na(pf) ? "-" : str.tostring(pf, "#.2")) + " (" + str.tostring(strategy.closedtrades) + ")", text_color=color.white, text_size=size.small, text_halign=text.align_right)
+
+    table.cell(dash, 0, 5, "Net / Max DD", text_color=color.silver, text_size=size.small, text_halign=text.align_left)
+    table.cell(dash, 1, 5, "$" + str.tostring(strategy.netprofit, "#,###") + " | -$" + str.tostring(strategy.max_drawdown, "#,###"), text_color=strategy.netprofit >= 0 ? color.lime : color.red, text_size=size.small, text_halign=text.align_right)

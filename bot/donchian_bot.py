@@ -1,0 +1,216 @@
+"""
+Automated 5-Asset Donchian 20/10 + 200 SMA Paper Trading Bot (Alpaca Paper API).
+
+Rules (Daily, Long-Only):
+- Universe: SPY, QQQ, AAPL, MSFT, NVDA (20% portfolio slot each, zero leverage)
+- Entry: Previous daily Close > 200 SMA AND Previous daily Close > Prior 20-day High
+- Exit:  Previous daily Close < Prior 10-day Low, OR protective 2.5x ATR Stop Loss
+- Runs in DRY-RUN mode automatically if ALPACA_API_KEY / ALPACA_SECRET_KEY are unset.
+"""
+
+import os
+import sys
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+import requests
+import yfinance as yf
+
+SYMBOLS = ["SPY", "QQQ", "AAPL", "MSFT", "NVDA"]
+ENTRY_LEN = 20
+EXIT_LEN = 10
+TREND_LEN = 200
+ATR_LEN = 14
+SL_ATR_MULT = 2.5
+PAPER_BASE_URL = "https://paper-api.alpaca.markets"
+
+
+def get_alpaca_headers():
+    key = os.getenv("ALPACA_API_KEY", "").strip()
+    secret = os.getenv("ALPACA_SECRET_KEY", "").strip()
+    if not key or not secret:
+        return None
+    return {
+        "APCA-API-KEY-ID": key,
+        "APCA-API-SECRET-KEY": secret,
+        "Content-Type": "application/json",
+    }
+
+
+def alpaca_get(path, headers):
+    r = requests.get(f"{PAPER_BASE_URL}{path}", headers=headers, timeout=15)
+    r.raise_for_status()
+    return r.json()
+
+
+def alpaca_post(path, payload, headers):
+    r = requests.post(f"{PAPER_BASE_URL}{path}", json=payload, headers=headers, timeout=15)
+    r.raise_for_status()
+    return r.json()
+
+
+def alpaca_delete(path, headers):
+    r = requests.delete(f"{PAPER_BASE_URL}{path}", headers=headers, timeout=15)
+    if r.status_code not in (200, 204, 404):
+        r.raise_for_status()
+
+
+def fetch_signals(symbol: str) -> dict:
+    df = yf.download(symbol, period="18mo", interval="1d", auto_adjust=True, progress=False)
+    if df is None or len(df) < TREND_LEN + 5:
+        raise ValueError(f"Insufficient daily data for {symbol}")
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+    df = df.dropna(subset=["Open", "High", "Low", "Close"]).copy()
+
+    # Use last fully completed daily bar (exclude today's partial candle if market is open)
+    now_ny = datetime.now(ZoneInfo("America/New_York"))
+    if df.index[-1].date() == now_ny.date() and now_ny.hour < 16:
+        df = df.iloc[:-1]
+
+    df["SMA200"] = df["Close"].rolling(TREND_LEN).mean()
+    df["High20"] = df["High"].rolling(ENTRY_LEN).max().shift(1)
+    df["Low10"] = df["Low"].rolling(EXIT_LEN).min().shift(1)
+
+    tr = pd.concat([
+        df["High"] - df["Low"],
+        (df["High"] - df["Close"].shift(1)).abs(),
+        (df["Low"] - df["Close"].shift(1)).abs(),
+    ], axis=1).max(axis=1)
+    df["ATR"] = tr.ewm(alpha=1 / ATR_LEN, adjust=False).mean()
+
+    last = df.iloc[-1]
+    close = float(last["Close"])
+    sma200 = float(last["SMA200"])
+    hi20 = float(last["High20"])
+    lo10 = float(last["Low10"])
+    atr = float(last["ATR"])
+
+    return {
+        "symbol": symbol,
+        "date": str(df.index[-1].date()),
+        "close": close,
+        "sma200": sma200,
+        "hi20": hi20,
+        "lo10": lo10,
+        "atr": atr,
+        "stop_px": round(close - atr * SL_ATR_MULT, 2),
+        "buy_signal": close > sma200 and close > hi20,
+        "exit_signal": close < lo10,
+        "bull_regime": close > sma200,
+    }
+
+
+def main():
+    now_ny = datetime.now(ZoneInfo("America/New_York"))
+    is_scheduled = os.getenv("GITHUB_EVENT_NAME", "") == "schedule"
+
+    # Prevent duplicate execution during DST dual-cron window (run only 09:30-10:15 NY on schedule)
+    if is_scheduled:
+        mins = now_ny.hour * 60 + now_ny.minute
+        if not (9 * 60 + 25 <= mins <= 10 * 60 + 20):
+            print(f"Outside scheduled NY Open window ({now_ny.strftime('%H:%M %Z')}). Skipping.")
+            return
+
+    headers = get_alpaca_headers()
+    dry_run = headers is None
+    print(f"=== Donchian 20/10 Bot | {now_ny.strftime('%Y-%m-%d %H:%M %Z')} | Mode: {'DRY-RUN' if dry_run else 'ALPACA PAPER'} ===")
+
+    open_positions = {}
+    equity = 25000.0
+    cash = 25000.0
+
+    if not dry_run:
+        clock = alpaca_get("/v2/clock", headers)
+        if is_scheduled and not clock.get("is_open", False):
+            print("US market is closed today (holiday/weekend). Exiting cleanly.")
+            return
+        acct = alpaca_get("/v2/account", headers)
+        equity = float(acct["equity"])
+        cash = float(acct["cash"])
+        print(f"Account Equity: ${equity:,.2f} | Cash: ${cash:,.2f}")
+
+        for p in alpaca_get("/v2/positions", headers):
+            open_positions[p["symbol"]] = {
+                "qty": float(p["qty"]),
+                "avg_entry": float(p["avg_entry_price"]),
+            }
+
+    slot_budget = equity / len(SYMBOLS)
+    signals = []
+    for sym in SYMBOLS:
+        try:
+            sig = fetch_signals(sym)
+            signals.append(sig)
+        except Exception as e:
+            print(f"[WARN] {sym}: {e}")
+
+    print("\n--- Daily Signal Scan ---")
+    for s in signals:
+        sym = s["symbol"]
+        held = sym in open_positions
+        if held and s["exit_signal"]:
+            action = "EXIT (10D Low)"
+        elif held:
+            action = "HOLD"
+        elif s["buy_signal"]:
+            action = f"BUY (SL ~${s['stop_px']:.2f})"
+        elif s["bull_regime"]:
+            action = "WAIT BREAKOUT"
+        else:
+            action = "CASH (<200 SMA)"
+        print(f"{sym:5s} | Close: ${s['close']:7.2f} | 200SMA: ${s['sma200']:7.2f} | 20H: ${s['hi20']:7.2f} | 10L: ${s['lo10']:7.2f} | -> {action}")
+
+    if dry_run:
+        print("\n[DRY-RUN] Set ALPACA_API_KEY and ALPACA_SECRET_KEY in GitHub Secrets to enable live Paper Trading orders.")
+        return
+
+    # 1) Process exits first
+    for s in signals:
+        sym = s["symbol"]
+        if sym in open_positions and s["exit_signal"]:
+            print(f"Closing {sym} (10-day low exit)...")
+            # Cancel any open protective stop orders for this symbol first
+            orders = alpaca_get(f"/v2/orders?status=open&symbols={sym}", headers)
+            for o in orders:
+                alpaca_delete(f"/v2/orders/{o['id']}", headers)
+            alpaca_delete(f"/v2/positions/{sym}", headers)
+            open_positions.pop(sym, None)
+
+    # Refresh cash after exits
+    acct = alpaca_get("/v2/account", headers)
+    cash = float(acct["cash"])
+
+    # 2) Process new entries with protective 2.5x ATR Stop Loss
+    for s in signals:
+        sym = s["symbol"]
+        if sym not in open_positions and s["buy_signal"]:
+            alloc = min(cash * 0.98, slot_budget)
+            qty = int(alloc // s["close"])
+            if qty <= 0:
+                print(f"Skipping {sym}: insufficient cash (${cash:,.2f}) for 1 share.")
+                continue
+            print(f"Buying {qty} shares of {sym} with protective stop @ ${s['stop_px']:.2f}...")
+            alpaca_post("/v2/orders", {
+                "symbol": sym,
+                "qty": str(qty),
+                "side": "buy",
+                "type": "market",
+                "time_in_force": "day",
+            }, headers)
+            # Place GTC protective stop loss order
+            alpaca_post("/v2/orders", {
+                "symbol": sym,
+                "qty": str(qty),
+                "side": "sell",
+                "type": "stop",
+                "stop_price": str(s["stop_px"]),
+                "time_in_force": "gtc",
+            }, headers)
+            cash -= qty * s["close"]
+
+
+if __name__ == "__main__":
+    main()
