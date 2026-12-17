@@ -115,6 +115,52 @@ def run_test_order(test_mode: str, headers: dict):
             "time_in_force": "gtc",
         }, headers)
         print(f"TEST ORDER ACCEPTED | ID: {order['id']} | Symbol: {order['symbol']} | Status: {order['status']}")
+    elif test_mode == "crypto_10k_btc_tp":
+        print("Placing $10,000 BTC/USD paper market buy...")
+        order = alpaca_post("/v2/orders", {
+            "symbol": "BTC/USD",
+            "notional": "10000",
+            "side": "buy",
+            "type": "market",
+            "time_in_force": "gtc",
+        }, headers)
+        oid = order["id"]
+        print(f"BUY ORDER SUBMITTED | ID: {oid} | Status: {order['status']}")
+
+        filled = order
+        for _ in range(6):
+            time.sleep(2)
+            filled = alpaca_get(f"/v2/orders/{oid}", headers)
+            if filled.get("status") == "filled":
+                break
+
+        if filled.get("status") != "filled":
+            print(f"Order not yet filled (status={filled.get('status')}). Check Alpaca dashboard.")
+            return
+
+        fill_px = float(filled["filled_avg_price"])
+        fill_qty = float(filled["filled_qty"])
+        tp_px = round(fill_px * 1.005, 2)
+
+        sell_qty = fill_qty
+        try:
+            pos = alpaca_get("/v2/positions/BTCUSD", headers)
+            avail = float(pos.get("qty_available", pos.get("qty", fill_qty)))
+            sell_qty = min(fill_qty, avail)
+        except Exception:
+            pass
+
+        sell_qty_str = f"{sell_qty:.6f}".rstrip("0").rstrip(".")
+        tp_order = alpaca_post("/v2/orders", {
+            "symbol": "BTC/USD",
+            "qty": sell_qty_str,
+            "side": "sell",
+            "type": "limit",
+            "limit_price": str(tp_px),
+            "time_in_force": "gtc",
+        }, headers)
+        print(f"FILLED BUY  | Qty: {fill_qty:.6f} BTC @ ${fill_px:,.2f}")
+        print(f"TP SELL SET | Qty: {sell_qty_str} BTC @ ${tp_px:,.2f} (+0.5% target) | ID: {tp_order['id']}")
     elif test_mode == "stock_1_aapl":
         print("Placing 1-share AAPL paper test buy (queues for 09:30 NY open)...")
         order = alpaca_post("/v2/orders", {
