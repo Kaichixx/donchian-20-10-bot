@@ -34,7 +34,7 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.40' }}
+          CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.95' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -46,7 +46,7 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
-          CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.40' }}
+          CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.95' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

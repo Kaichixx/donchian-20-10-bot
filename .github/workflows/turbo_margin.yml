@@ -34,7 +34,7 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.0' }}
+          TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.5' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -46,7 +46,7 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
-          TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.0' }}
+          TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.5' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
