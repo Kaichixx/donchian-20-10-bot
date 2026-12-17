@@ -19,13 +19,23 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-SYMBOLS = ["SPY", "QQQ", "AAPL", "MSFT", "NVDA"]
+SYMBOLS = [
+    # US Indices
+    "SPY", "QQQ", "IWM",
+    # Mega-Cap Tech
+    "AAPL", "MSFT", "NVDA", "AMZN", "META", "GOOGL",
+    # Commodities & Energy (often rally when equities pull back)
+    "GLD", "SLV", "XLE", "USO",
+    # Defensive Sectors & Bonds (safe havens in bear markets)
+    "TLT", "XLU", "XLP", "XLV",
+]
 ENTRY_LEN = 20
 EXIT_LEN = 10
 TREND_LEN = 200
 ATR_LEN = 14
 SL_ATR_MULT = 2.5
-USE_FULL_BALANCE = True   # Split 98% of available free cash evenly across active daily buy signals
+USE_FULL_BALANCE = True   # Deploy available cash across active signals (up to MAX_SINGLE_POS_PCT each)
+MAX_SINGLE_POS_PCT = 0.25 # Max 25% of equity (~$25k) per position -> up to 4 full positions
 USE_REGT_MARGIN = False   # Keep False by default (no 2x overnight margin leverage unless opted in)
 PAPER_BASE_URL = "https://paper-api.alpaca.markets"
 
@@ -458,8 +468,9 @@ def main():
     ]
     if buy_candidates:
         avail_budget = max(0.0, (float(acct.get("regt_buying_power", cash)) if USE_REGT_MARGIN else cash) * 0.98)
-        per_trade_alloc = (avail_budget / len(buy_candidates)) if USE_FULL_BALANCE else min(avail_budget, equity / len(SYMBOLS))
-        print(f"\nAllocating budget ${avail_budget:,.2f} across {len(buy_candidates)} signal(s) (${per_trade_alloc:,.2f}/trade)...")
+        max_slot = equity * MAX_SINGLE_POS_PCT
+        per_trade_alloc = min(avail_budget / len(buy_candidates), max_slot) if USE_FULL_BALANCE else min(avail_budget, equity / len(SYMBOLS))
+        print(f"\nAllocating budget ${avail_budget:,.2f} across {len(buy_candidates)} signal(s) (up to ${per_trade_alloc:,.2f}/trade)...")
 
         for s in buy_candidates:
             sym = s["symbol"]
