@@ -3,8 +3,8 @@
   "bot_id": "donchian",
   "name": "Donchian 20/10 Trend",
   "type": "trend",
-  "allocation_pct": 60,
-  "updated_at": "2026-12-17T21:56:39Z",
+  "allocation_pct": 50,
+  "updated_at": "2026-12-17T22:21:17Z",
   "last_run_mode": "paper",
   "summary": {
     "total_tickers": 17,

@@ -3,8 +3,8 @@
   "bot_id": "mean_reversion",
   "name": "Connors RSI(2) + IBS",
   "type": "mean_reversion",
-  "allocation_pct": 40,
-  "updated_at": "2026-12-17T21:56:41Z",
+  "allocation_pct": 30,
+  "updated_at": "2026-12-17T22:21:19Z",
   "last_run_mode": "paper",
   "summary": {
     "total_tickers": 8,

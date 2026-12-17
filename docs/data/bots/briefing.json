@@ -3,7 +3,7 @@
   "bot_id": "briefing",
   "name": "VIX & Market Briefing",
   "type": "briefing",
-  "updated_at": "2026-12-17T21:56:43Z",
+  "updated_at": "2026-12-17T22:21:24Z",
   "vix": {
     "value": 20.38,
     "change_pct": -14.26,
