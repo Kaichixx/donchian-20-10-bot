@@ -15,6 +15,7 @@ on:
         type: choice
         options:
           - none
+          - check_status
           - crypto_50_btc
           - crypto_10k_btc_tp
           - stock_1_aapl

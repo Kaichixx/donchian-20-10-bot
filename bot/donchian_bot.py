@@ -171,6 +171,19 @@ def run_test_order(test_mode: str, headers: dict):
             "time_in_force": "day",
         }, headers)
         print(f"TEST ORDER ACCEPTED | ID: {order['id']} | Symbol: {order['symbol']} | Status: {order['status']}")
+    elif test_mode == "check_status":
+        acct = alpaca_get("/v2/account", headers)
+        print(f"Account #: {acct.get('account_number')} | Status: {acct.get('status')}")
+        print(f"Equity: ${float(acct['equity']):,.2f} | Cash: ${float(acct['cash']):,.2f}")
+        positions = alpaca_get("/v2/positions", headers)
+        print(f"\nOpen Positions ({len(positions)}):")
+        for p in positions:
+            print(f"  {p['symbol']} | Qty: {p['qty']} | Avg: ${float(p['avg_entry_price']):,.2f} | Cur: ${float(p['current_price']):,.2f} | P/L: ${float(p['unrealized_pl']):+,.2f}")
+        orders = alpaca_get("/v2/orders?status=all&limit=5", headers)
+        print(f"\nRecent Orders ({len(orders)}):")
+        for o in orders:
+            fp = o.get("filled_avg_price") or "-"
+            print(f"  {o['created_at'][:19]} | {o['symbol']} | {o['side'].upper()} {o['type']} | Status: {o['status']} | FillPx: {fp} | Limit: {o.get('limit_price') or '-'}")
 
 
 def main():
