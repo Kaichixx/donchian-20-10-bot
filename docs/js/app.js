@@ -4,7 +4,7 @@
  * public JSON snapshot loading, and safety-locked Control Mode workflows.
  */
 
-import { AlpacaBrowserClient, getDemoSnapshot } from "./alpaca.js";
+import { AlpacaBrowserClient, getDemoSnapshot } from "./alpaca.js?v=20261217f";
 import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js";
 import {
   attributePositions,
