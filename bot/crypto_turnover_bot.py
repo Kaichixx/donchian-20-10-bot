@@ -308,7 +308,10 @@ def run_bot(
             norm_orders.append(o_copy)
 
         owned_by_sym = common.compute_bot_owned_shares(
-            norm_positions, norm_orders, BOT_ID
+            orders=norm_orders,
+            positions=norm_positions,
+            bot_prefix=BOT_PREFIX,
+            legacy_fallback_for_donchian=False,
         )
         pending_buy_syms = {
             o["symbol"]
