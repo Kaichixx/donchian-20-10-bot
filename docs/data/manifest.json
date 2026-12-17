@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-17T22:53:00Z",
+  "updated_at": "2026-12-17T23:28:54Z",
   "bots": [
     {
       "id": "turbo_margin",
@@ -16,11 +16,11 @@
       "id": "crypto_turnover",
       "name": "Crypto Turnover + Kalman",
       "type": "crypto_turnover",
-      "allocation_pct": 40,
+      "allocation_pct": 95,
       "prefix": "crypto_",
       "data_file": "data/bots/crypto_turnover.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T22:52:55Z"
+      "last_run_at": "2026-12-17T23:28:54Z"
     },
     {
       "id": "donchian",
