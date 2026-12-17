@@ -17,8 +17,10 @@ import {
   formatSignedCurrency,
   formatSignedPercent,
   formatTimestampTR,
+  loadActiveAccountSlot,
   loadCredentials,
   safeFloat,
+  saveActiveAccountSlot,
   saveCredentials,
   STORAGE_KEYS,
 } from "./state.js";
@@ -44,6 +46,7 @@ const controlGuard = createControlGuard();
 
 const state = {
   mode: "demo", // 'live' | 'demo'
+  activeAccount: "main", // 'main' | 'kai'
   client: null,
   refreshMs: 10000,
   chartPeriod: "1M",
@@ -96,15 +99,19 @@ function updateDualClock() {
 
 function updateModeAndControlUi() {
   const modeBadge = el("mode-badge");
+  const slotLabel = state.activeAccount === "kai" ? "KAI" : "MAIN";
   if (modeBadge) {
     if (state.mode === "live") {
-      modeBadge.textContent = "LIVE PAPER";
+      modeBadge.textContent = `LIVE · ${slotLabel}`;
       modeBadge.className = "badge badge-live";
     } else {
-      modeBadge.textContent = "DEMO MODE";
+      modeBadge.textContent = `DEMO · ${slotLabel}`;
       modeBadge.className = "badge badge-demo";
     }
   }
+  el("account-switcher")
+    ?.querySelectorAll("button[data-account]")
+    .forEach((b) => b.classList.toggle("active", b.getAttribute("data-account") === state.activeAccount));
 
   const unlocked = controlGuard.isUnlocked();
   const toggleBtn = el("btn-control-toggle");
@@ -511,7 +518,11 @@ function openKeysModal() {
   const errEl = el("keys-error");
   if (!modal) return;
 
-  const saved = loadCredentials(globalThis.localStorage);
+  const titleEl = el("modal-keys-title");
+  if (titleEl) {
+    titleEl.textContent = `Connect Alpaca Paper Keys (${state.activeAccount.toUpperCase()})`;
+  }
+  const saved = loadCredentials(globalThis.localStorage, state.activeAccount);
   if (keyInput) keyInput.value = saved.keyId;
   if (secretInput) secretInput.value = saved.secretKey;
   if (errEl) {
@@ -633,6 +644,31 @@ function bindEvents() {
     schedulePolling();
   });
 
+  // 1-Click MAIN / KAI Account Switcher
+  el("account-switcher")?.addEventListener("click", async (ev) => {
+    const btn = ev.target.closest("button[data-account]");
+    if (!btn) return;
+    const nextSlot = btn.getAttribute("data-account") === "kai" ? "kai" : "main";
+    if (nextSlot === state.activeAccount) return;
+    state.activeAccount = nextSlot;
+    saveActiveAccountSlot(globalThis.localStorage, nextSlot);
+    const creds = loadCredentials(globalThis.localStorage, nextSlot);
+    if (creds.keyId && creds.secretKey) {
+      state.client = new AlpacaBrowserClient(creds);
+      state.mode = "live";
+      showBanner(`Switched to ${nextSlot.toUpperCase()} Alpaca Paper account.`, "success");
+    } else {
+      state.client = null;
+      state.mode = "demo";
+      showBanner(
+        `Switched to ${nextSlot.toUpperCase()} slot (click "Connect Alpaca Keys" to save ${nextSlot.toUpperCase()} keys locally).`,
+        "info"
+      );
+    }
+    updateModeAndControlUi();
+    await refreshPortfolioData();
+  });
+
   el("btn-connect-keys")?.addEventListener("click", openKeysModal);
   el("btn-close-keys-modal")?.addEventListener("click", closeKeysModal);
 
@@ -645,7 +681,7 @@ function bindEvents() {
   });
 
   el("btn-clear-keys")?.addEventListener("click", () => {
-    clearCredentials(globalThis.localStorage);
+    clearCredentials(globalThis.localStorage, state.activeAccount);
     state.mode = "demo";
     state.client = null;
     const keyInput = el("input-key-id");
@@ -653,7 +689,7 @@ function bindEvents() {
     if (keyInput) keyInput.value = "";
     if (secretInput) secretInput.value = "";
     closeKeysModal();
-    showBanner("Saved Alpaca keys cleared from this browser. Running in Demo Mode.", "info");
+    showBanner(`Cleared saved ${state.activeAccount.toUpperCase()} Paper keys. Running in Demo Mode.`, "info");
     refreshPortfolioData();
   });
 
@@ -681,11 +717,11 @@ function bindEvents() {
     try {
       const candidate = new AlpacaBrowserClient({ keyId, secretKey });
       await candidate.getAccount();
-      saveCredentials(globalThis.localStorage, keyId, secretKey);
+      saveCredentials(globalThis.localStorage, keyId, secretKey, state.activeAccount);
       state.client = candidate;
       state.mode = "live";
       closeKeysModal();
-      showBanner("Connected directly to Alpaca Paper API.", "success");
+      showBanner(`Connected directly to ${state.activeAccount.toUpperCase()} Alpaca Paper API.`, "success");
       await refreshPortfolioData();
     } catch (err) {
       if (errEl) {
@@ -841,8 +877,9 @@ function init() {
     // Ignore
   }
 
-  // Restore saved Alpaca Paper credentials if present
-  const creds = loadCredentials(globalThis.localStorage);
+  // Restore active account slot & saved Alpaca Paper credentials if present
+  state.activeAccount = loadActiveAccountSlot(globalThis.localStorage);
+  const creds = loadCredentials(globalThis.localStorage, state.activeAccount);
   if (creds.keyId && creds.secretKey) {
     state.client = new AlpacaBrowserClient(creds);
     state.mode = "live";

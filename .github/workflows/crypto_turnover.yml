@@ -30,7 +30,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Crypto Turnover + Kalman Bot (40% sleeve, hourly 24/7)
+      - name: '[MAIN] Run Crypto Turnover + Kalman Bot (40% sleeve, hourly 24/7)'
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
@@ -40,6 +40,23 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python -m bot.crypto_turnover_bot
+
+      - name: '[KAI] Run Crypto Turnover + Kalman Bot (40% sleeve, hourly 24/7)'
+        if: ${{ !cancelled() }}
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
+          CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.40' }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -n "$ALPACA_API_KEY" ]; then
+            python -m bot.crypto_turnover_bot
+          else
+            echo "[KAI] ALPACA_API_KEY_KAI not configured; skipping."
+          fi
 
       - name: Commit updated public JSON snapshots
         run: |

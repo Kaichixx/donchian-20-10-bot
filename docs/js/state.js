@@ -6,6 +6,9 @@
 export const STORAGE_KEYS = Object.freeze({
   keyId: "qd_alpaca_paper_key_id",
   secretKey: "qd_alpaca_paper_secret_key",
+  kaiKeyId: "qd_alpaca_kai_key_id",
+  kaiSecretKey: "qd_alpaca_kai_secret_key",
+  activeAccount: "qd_active_account_slot",
   refreshMs: "qd_refresh_interval_ms",
   period: "qd_chart_period",
 });
@@ -310,13 +313,37 @@ export function filterOrdersByBot(orders = [], filter = "all") {
 /**
  * Load Alpaca Paper API credentials from a Web Storage-compatible object.
  */
-export function loadCredentials(storage) {
+function _credKeysForSlot(slot = "main") {
+  return String(slot || "main").toLowerCase() === "kai"
+    ? { keyId: STORAGE_KEYS.kaiKeyId, secretKey: STORAGE_KEYS.kaiSecretKey }
+    : { keyId: STORAGE_KEYS.keyId, secretKey: STORAGE_KEYS.secretKey };
+}
+
+export function loadActiveAccountSlot(storage) {
+  try {
+    const v = String(storage?.getItem?.(STORAGE_KEYS.activeAccount) || "main").toLowerCase();
+    return v === "kai" ? "kai" : "main";
+  } catch {
+    return "main";
+  }
+}
+
+export function saveActiveAccountSlot(storage, slot) {
+  try {
+    storage?.setItem?.(STORAGE_KEYS.activeAccount, slot === "kai" ? "kai" : "main");
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadCredentials(storage, slot = "main") {
   if (!storage || typeof storage.getItem !== "function") {
     return { keyId: "", secretKey: "" };
   }
+  const keys = _credKeysForSlot(slot);
   try {
-    const keyId = String(storage.getItem(STORAGE_KEYS.keyId) || "").trim();
-    const secretKey = String(storage.getItem(STORAGE_KEYS.secretKey) || "").trim();
+    const keyId = String(storage.getItem(keys.keyId) || "").trim();
+    const secretKey = String(storage.getItem(keys.secretKey) || "").trim();
     return { keyId, secretKey };
   } catch {
     return { keyId: "", secretKey: "" };
@@ -326,7 +353,7 @@ export function loadCredentials(storage) {
 /**
  * Save Alpaca Paper API credentials to a Web Storage-compatible object.
  */
-export function saveCredentials(storage, keyId, secretKey) {
+export function saveCredentials(storage, keyId, secretKey, slot = "main") {
   if (!storage || typeof storage.setItem !== "function") {
     return false;
   }
@@ -335,9 +362,10 @@ export function saveCredentials(storage, keyId, secretKey) {
   if (!cleanKey || !cleanSecret) {
     return false;
   }
+  const keys = _credKeysForSlot(slot);
   try {
-    storage.setItem(STORAGE_KEYS.keyId, cleanKey);
-    storage.setItem(STORAGE_KEYS.secretKey, cleanSecret);
+    storage.setItem(keys.keyId, cleanKey);
+    storage.setItem(keys.secretKey, cleanSecret);
     return true;
   } catch {
     return false;
@@ -347,13 +375,14 @@ export function saveCredentials(storage, keyId, secretKey) {
 /**
  * Remove Alpaca Paper API credentials from a Web Storage-compatible object.
  */
-export function clearCredentials(storage) {
+export function clearCredentials(storage, slot = "main") {
   if (!storage || typeof storage.removeItem !== "function") {
     return;
   }
+  const keys = _credKeysForSlot(slot);
   try {
-    storage.removeItem(STORAGE_KEYS.keyId);
-    storage.removeItem(STORAGE_KEYS.secretKey);
+    storage.removeItem(keys.keyId);
+    storage.removeItem(keys.secretKey);
   } catch {
     // Ignore storage access errors
   }

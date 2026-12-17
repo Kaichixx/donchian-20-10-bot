@@ -22,6 +22,15 @@ on:
           - donchian
           - mean_reversion
           - briefing
+      account:
+        description: 'Which Alpaca Paper account(s) to run'
+        required: false
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - main
+          - kai
       test_order:
         description: 'Optional manual test order (never runs on schedule)'
         required: false
@@ -60,12 +69,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Donchian 20/10 Trend Bot (Reg T Margin Enabled)
+      - name: '[MAIN] Run Donchian 20/10 Trend Bot (Reg T Margin)'
         if: >-
           (github.event_name == 'schedule') ||
-          (github.event.inputs.test_order != '' && github.event.inputs.test_order != 'none') ||
-          (github.event.inputs.bot == 'all') ||
-          (github.event.inputs.bot == 'donchian')
+          ((github.event.inputs.account != 'kai') &&
+           ((github.event.inputs.test_order != '' && github.event.inputs.test_order != 'none') ||
+            github.event.inputs.bot == 'all' || github.event.inputs.bot == 'donchian'))
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
@@ -80,10 +89,36 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python -m bot.donchian_bot
 
-      - name: Run Mean-Reversion Bot (Connors RSI(2)+IBS, Reg T Margin Enabled)
+      - name: '[KAI] Run Donchian 20/10 Trend Bot (Reg T Margin)'
         if: >-
           !cancelled() && ((github.event_name == 'schedule') ||
-          ((github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
+          ((github.event.inputs.account != 'main') &&
+           ((github.event.inputs.test_order != '' && github.event.inputs.test_order != 'none') ||
+            github.event.inputs.bot == 'all' || github.event.inputs.bot == 'donchian')))
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
+          DONCHIAN_ALLOC_PCT: ${{ vars.DONCHIAN_ALLOC_PCT || '0.50' }}
+          USE_REGT_MARGIN: 'true'
+          TEST_ORDER: ${{ github.event.inputs.test_order || 'none' }}
+          CRON_SCHEDULE: ${{ github.event.schedule }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -n "$ALPACA_API_KEY" ]; then
+            python -m bot.donchian_bot
+          else
+            echo "[KAI] ALPACA_API_KEY_KAI not configured; skipping."
+          fi
+
+      - name: '[MAIN] Run Mean-Reversion Bot (Reg T Margin)'
+        if: >-
+          !cancelled() && ((github.event_name == 'schedule') ||
+          ((github.event.inputs.account != 'kai') &&
+           (github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
            (github.event.inputs.bot == 'all' || github.event.inputs.bot == 'mean_reversion')))
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
@@ -98,10 +133,35 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python -m bot.mean_reversion_bot
 
-      - name: Run Turbo Margin L/S Bot (Full-Force Paper 3x ETFs + Margin)
+      - name: '[KAI] Run Mean-Reversion Bot (Reg T Margin)'
         if: >-
           !cancelled() && ((github.event_name == 'schedule') ||
-          ((github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
+          ((github.event.inputs.account != 'main') &&
+           (github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
+           (github.event.inputs.bot == 'all' || github.event.inputs.bot == 'mean_reversion')))
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
+          MEANREV_ALLOC_PCT: ${{ vars.MEANREV_ALLOC_PCT || '0.30' }}
+          USE_REGT_MARGIN: 'true'
+          CRON_SCHEDULE: ${{ github.event.schedule }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -n "$ALPACA_API_KEY" ]; then
+            python -m bot.mean_reversion_bot
+          else
+            echo "[KAI] ALPACA_API_KEY_KAI not configured; skipping."
+          fi
+
+      - name: '[MAIN] Run Turbo Margin L/S Bot (Full-Force 3x)'
+        if: >-
+          !cancelled() && ((github.event_name == 'schedule') ||
+          ((github.event.inputs.account != 'kai') &&
+           (github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
            (github.event.inputs.bot == 'all' || github.event.inputs.bot == 'turbo_margin')))
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
@@ -113,10 +173,32 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python -m bot.turbo_margin_bot
 
-      - name: Run Crypto Turnover + Kalman Bot (24/7, 40% sleeve)
+      - name: '[KAI] Run Turbo Margin L/S Bot (Full-Force 3x)'
         if: >-
           !cancelled() && ((github.event_name == 'schedule') ||
-          ((github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
+          ((github.event.inputs.account != 'main') &&
+           (github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
+           (github.event.inputs.bot == 'all' || github.event.inputs.bot == 'turbo_margin')))
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
+          TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.0' }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -n "$ALPACA_API_KEY" ]; then
+            python -m bot.turbo_margin_bot
+          else
+            echo "[KAI] ALPACA_API_KEY_KAI not configured; skipping."
+          fi
+
+      - name: '[MAIN] Run Crypto Turnover + Kalman Bot (24/7, 40% sleeve)'
+        if: >-
+          !cancelled() && ((github.event_name == 'schedule') ||
+          ((github.event.inputs.account != 'kai') &&
+           (github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
            (github.event.inputs.bot == 'all' || github.event.inputs.bot == 'crypto_turnover')))
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
@@ -127,6 +209,27 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python -m bot.crypto_turnover_bot
+
+      - name: '[KAI] Run Crypto Turnover + Kalman Bot (24/7, 40% sleeve)'
+        if: >-
+          !cancelled() && ((github.event_name == 'schedule') ||
+          ((github.event.inputs.account != 'main') &&
+           (github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
+           (github.event.inputs.bot == 'all' || github.event.inputs.bot == 'crypto_turnover')))
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
+          CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.40' }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -n "$ALPACA_API_KEY" ]; then
+            python -m bot.crypto_turnover_bot
+          else
+            echo "[KAI] ALPACA_API_KEY_KAI not configured; skipping."
+          fi
 
       - name: Run VIX & Market Briefing Bot (Read-Only)
         if: >-
