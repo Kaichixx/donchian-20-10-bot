@@ -40,12 +40,16 @@ export class AlpacaBrowserClient {
     keyId,
     secretKey,
     baseUrl = PAPER_BASE_URL,
-    fetchImpl = globalThis.fetch,
+    fetchImpl = null,
   } = {}) {
     this.keyId = String(keyId || "").trim();
     this.secretKey = String(secretKey || "").trim();
     this.baseUrl = String(baseUrl || PAPER_BASE_URL).replace(/\/+$/, "");
-    this.fetchImpl = fetchImpl;
+    this.fetchImpl =
+      fetchImpl ||
+      (typeof globalThis.fetch === "function"
+        ? (...args) => globalThis.fetch(...args)
+        : null);
   }
 
   hasCredentials() {
