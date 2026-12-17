@@ -2,7 +2,7 @@
 Automated 5-Asset Donchian 20/10 + 200 SMA Paper Trading Bot (Alpaca Paper API).
 
 Rules (Daily, Long-Only):
-- Universe: SPY, QQQ, AAPL, MSFT, NVDA (20% portfolio slot each, zero leverage)
+- Universe: SPY, QQQ, AAPL, MSFT, NVDA (full available cash split across active signals by default)
 - Entry: Previous daily Close > 200 SMA AND Previous daily Close > Prior 20-day High
 - Exit:  Previous daily Close < Prior 10-day Low, OR protective 2.5x ATR Stop Loss
 - Runs in DRY-RUN mode automatically if ALPACA_API_KEY / ALPACA_SECRET_KEY are unset.
@@ -25,7 +25,48 @@ EXIT_LEN = 10
 TREND_LEN = 200
 ATR_LEN = 14
 SL_ATR_MULT = 2.5
+USE_FULL_BALANCE = True   # Split 98% of available free cash evenly across active daily buy signals
+USE_REGT_MARGIN = False   # Keep False by default (no 2x overnight margin leverage unless opted in)
 PAPER_BASE_URL = "https://paper-api.alpaca.markets"
+
+
+def _fmt_money(val) -> str:
+    try:
+        return f"${float(val):,.2f}"
+    except (TypeError, ValueError):
+        return "-"
+
+
+def already_ran_scheduled_today(now_ny: datetime) -> bool:
+    token = os.getenv("GITHUB_TOKEN", "").strip()
+    repo = os.getenv("GITHUB_REPOSITORY", "").strip()
+    current_run_id = os.getenv("GITHUB_RUN_ID", "").strip()
+    if not token or not repo:
+        return False
+    try:
+        r = requests.get(
+            f"https://api.github.com/repos/{repo}/actions/workflows/daily_trade.yml/runs?event=schedule&per_page=10",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.github+json",
+            },
+            timeout=10,
+        )
+        r.raise_for_status()
+        for run in r.json().get("workflow_runs", []):
+            if str(run.get("id", "")) == current_run_id:
+                continue
+            if run.get("status") != "completed" or run.get("conclusion") != "success":
+                continue
+            created_at = run.get("created_at", "")
+            if not created_at:
+                continue
+            run_ny = datetime.fromisoformat(created_at.replace("Z", "+00:00")).astimezone(ZoneInfo("America/New_York"))
+            if run_ny.date() == now_ny.date() and (run_ny.hour * 60 + run_ny.minute) >= (9 * 60 + 35):
+                return True
+    except Exception as e:
+        print(f"[WARN] Failed to check prior scheduled runs: {e}")
+    return False
 
 
 def get_alpaca_headers():
@@ -253,12 +294,16 @@ def run_test_order(test_mode: str, headers: dict):
         print(f"TEST ORDER ACCEPTED | ID: {order['id']} | Symbol: {order['symbol']} | Status: {order['status']}")
     elif test_mode == "check_status":
         acct = alpaca_get("/v2/account", headers)
-        print(f"Account #: {acct.get('account_number')} | Status: {acct.get('status')}")
-        print(f"Equity: ${float(acct['equity']):,.2f} | Cash: ${float(acct['cash']):,.2f}")
+        print(f"Account #: {acct.get('account_number', '-')} | Status: {acct.get('status', '-')} | Multiplier: {acct.get('multiplier', '-')}x")
+        print(f"Equity: {_fmt_money(acct.get('equity'))} | Cash: {_fmt_money(acct.get('cash'))}")
+        print(f"Buying Power: {_fmt_money(acct.get('buying_power'))}")
+        print(f"Reg T BP (2x Overnight): {_fmt_money(acct.get('regt_buying_power'))}")
+        print(f"Day-Trading BP (4x Intraday): {_fmt_money(acct.get('daytrading_buying_power'))}")
+        print(f"Non-Marginable BP: {_fmt_money(acct.get('non_marginable_buying_power'))}")
         positions = alpaca_get("/v2/positions", headers)
         print(f"\nOpen Positions ({len(positions)}):")
         for p in positions:
-            print(f"  {p['symbol']} | Qty: {p['qty']} | Avg: ${float(p['avg_entry_price']):,.2f} | Cur: ${float(p['current_price']):,.2f} | P/L: ${float(p['unrealized_pl']):+,.2f}")
+            print(f"  {p['symbol']} | Qty: {p['qty']} | Avg: {_fmt_money(p.get('avg_entry_price'))} | Cur: {_fmt_money(p.get('current_price'))} | P/L: {_fmt_money(p.get('unrealized_pl'))}")
         orders = alpaca_get("/v2/orders?status=all&limit=5", headers)
         print(f"\nRecent Orders ({len(orders)}):")
         for o in orders:
@@ -277,12 +322,16 @@ def main():
     cron_schedule = os.getenv("CRON_SCHEDULE", "").strip()
     test_mode = os.getenv("TEST_ORDER", "none").strip()
 
-    # Prevent duplicate execution during DST dual-cron window and absorb GitHub Actions cron delays
+    # Prevent duplicate execution across DST primary + backup crons and absorb GitHub Actions cron delays
     if is_scheduled:
         is_edt = now_ny.utcoffset().total_seconds() == -4 * 3600
-        expected_cron = "35 13 * * 1-5" if is_edt else "35 14 * * 1-5"
-        if cron_schedule and cron_schedule != expected_cron:
-            print(f"Skipping cron '{cron_schedule}' (active NY schedule is '{expected_cron}' for {now_ny.tzname()}).")
+        primary_cron = "37 13 * * 1-5" if is_edt else "37 14 * * 1-5"
+        backup_cron = "37 14 * * 1-5" if is_edt else "07 15 * * 1-5"
+        if cron_schedule and cron_schedule not in (primary_cron, backup_cron):
+            print(f"Skipping cron '{cron_schedule}' (active NY schedule is primary='{primary_cron}', backup='{backup_cron}' for {now_ny.tzname()}).")
+            return
+        if cron_schedule == backup_cron and already_ran_scheduled_today(now_ny):
+            print("Primary scheduled run already completed today; skipping backup run.")
             return
 
         mins = now_ny.hour * 60 + now_ny.minute
@@ -319,7 +368,11 @@ def main():
         acct = alpaca_get("/v2/account", headers)
         equity = float(acct["equity"])
         cash = float(acct["cash"])
-        print(f"Account Equity: ${equity:,.2f} | Cash: ${cash:,.2f} | Market Open: {market_open}")
+        print(
+            f"Account Equity: ${equity:,.2f} | Cash: ${cash:,.2f} | "
+            f"Buying Power: {_fmt_money(acct.get('buying_power'))} | "
+            f"Reg T BP: {_fmt_money(acct.get('regt_buying_power'))} | Market Open: {market_open}"
+        )
 
         for p in alpaca_get("/v2/positions", headers):
             open_positions[p["symbol"]] = {
@@ -327,7 +380,6 @@ def main():
                 "avg_entry": float(p["avg_entry_price"]),
             }
 
-    slot_budget = equity / len(SYMBOLS)
     signals = []
     for sym in SYMBOLS:
         try:
@@ -399,14 +451,22 @@ def main():
     open_orders = alpaca_get("/v2/orders?status=open", headers)
     pending_buys = {o["symbol"] for o in open_orders if o.get("side") == "buy"}
 
-    # 2) Process new entries: wait for market fill, then attach GTC protective 2.5x ATR Stop Loss
-    for s in signals:
-        sym = s["symbol"]
-        if sym not in open_positions and sym not in pending_buys and s["buy_signal"]:
-            alloc = min(cash * 0.98, slot_budget)
+    # 2) Process new entries: deploy available budget across active buy candidates
+    buy_candidates = [
+        s for s in signals
+        if s["symbol"] not in open_positions and s["symbol"] not in pending_buys and s["buy_signal"]
+    ]
+    if buy_candidates:
+        avail_budget = max(0.0, (float(acct.get("regt_buying_power", cash)) if USE_REGT_MARGIN else cash) * 0.98)
+        per_trade_alloc = (avail_budget / len(buy_candidates)) if USE_FULL_BALANCE else min(avail_budget, equity / len(SYMBOLS))
+        print(f"\nAllocating budget ${avail_budget:,.2f} across {len(buy_candidates)} signal(s) (${per_trade_alloc:,.2f}/trade)...")
+
+        for s in buy_candidates:
+            sym = s["symbol"]
+            alloc = min(avail_budget, per_trade_alloc)
             qty = int(alloc // s["close"])
             if qty <= 0:
-                print(f"Skipping {sym}: insufficient cash (${cash:,.2f}) for 1 share.")
+                print(f"Skipping {sym}: insufficient budget (${avail_budget:,.2f}) for 1 share.")
                 continue
             print(f"Buying {qty} shares of {sym} (market day)...")
             try:
@@ -431,7 +491,7 @@ def main():
                         "stop_price": str(stop_px),
                         "time_in_force": "gtc",
                     }, headers)
-                    cash -= float(fill_qty) * fill_px
+                    avail_budget = max(0.0, avail_budget - float(fill_qty) * fill_px)
                     executed.append(f"BUY {fill_qty} {sym} @ ${fill_px:.2f} (SL ${stop_px:.2f})")
                 else:
                     status = filled.get("status", "unknown")
