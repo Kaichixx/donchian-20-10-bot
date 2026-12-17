@@ -3,7 +3,7 @@
   "bot_id": "briefing",
   "name": "VIX & Market Briefing",
   "type": "briefing",
-  "updated_at": "2026-12-17T22:21:24Z",
+  "updated_at": "2026-12-17T22:29:11Z",
   "vix": {
     "value": 20.38,
     "change_pct": -14.26,
@@ -49,6 +49,13 @@
   },
   "headlines": [
     {
+      "title": "CNBC\u2019s Joe Terranova Says the Best Investors Can Hope for Right Now Is Market Stabilization",
+      "publisher": "24/7 Wall St.",
+      "link": "https://247wallst.com/investing/2026/12/17/cnbcs-joe-terranova-says-the-best-investors-can-hope-for-right-now-is-market-stabilization/",
+      "published_at": "2026-12-17T22:07:56Z",
+      "symbol": "SPY"
+    },
+    {
       "title": "CarMax Surged 14% After an Earnings Beat. The Stock Makes Up About 1% of the SPDR S&P Retail ETF",
       "publisher": "24/7 Wall St.",
       "link": "https://247wallst.com/investing/etf/2026/12/17/carmax-surged-14-after-an-earnings-beat-the-stock-makes-up-about-1-of-the-spdr-sp-retail-etf/",
@@ -60,13 +67,6 @@
       "publisher": "24/7 Wall St.",
       "link": "https://247wallst.com/investing/2026/12/17/ex-cisco-ceo-john-chambers-sees-up-to-40-odds-of-a-2027-recession/",
       "published_at": "2026-12-17T21:32:51Z",
-      "symbol": "SPY"
-    },
-    {
-      "title": "S&P 500 Nears A Slide Not Seen Since 1941",
-      "publisher": "Trefis",
-      "link": "https://www.trefis.com/stock/spy/articles/635644/sell-stocks-before-january-a-slide-not-seen-since-1941/2026-12-17",
-      "published_at": "2026-12-17T19:29:37Z",
       "symbol": "SPY"
     },
     {

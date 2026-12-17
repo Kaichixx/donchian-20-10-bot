@@ -4,7 +4,7 @@
   "name": "Connors RSI(2) + IBS",
   "type": "mean_reversion",
   "allocation_pct": 30,
-  "updated_at": "2026-12-17T22:21:19Z",
+  "updated_at": "2026-12-17T22:29:02Z",
   "last_run_mode": "paper",
   "summary": {
     "total_tickers": 8,
@@ -110,7 +110,7 @@
       "sma200": 394.12,
       "sma5": 337.91,
       "rsi2": 62.8,
-      "ibs": 0.7517,
+      "ibs": 0.7545,
       "atr": 7.5,
       "stop_px": 320.43,
       "bull_regime": false,

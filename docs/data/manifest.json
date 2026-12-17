@@ -1,7 +1,27 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-17T22:21:24Z",
+  "updated_at": "2026-12-17T22:29:11Z",
   "bots": [
+    {
+      "id": "turbo_margin",
+      "name": "Turbo Margin L/S (Full Force)",
+      "type": "turbo_margin",
+      "allocation_pct": 300,
+      "prefix": "turbo_",
+      "data_file": "data/bots/turbo_margin.json",
+      "status": "ok",
+      "last_run_at": "2026-12-17T22:29:02Z"
+    },
+    {
+      "id": "crypto_turnover",
+      "name": "Crypto Turnover + Kalman",
+      "type": "crypto_turnover",
+      "allocation_pct": 40,
+      "prefix": "crypto_",
+      "data_file": "data/bots/crypto_turnover.json",
+      "status": "ok",
+      "last_run_at": "2026-12-17T22:29:06Z"
+    },
     {
       "id": "donchian",
       "name": "Donchian 20/10 Trend",
@@ -10,7 +30,7 @@
       "prefix": "donchian_",
       "data_file": "data/bots/donchian.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T22:21:17Z"
+      "last_run_at": "2026-12-17T22:28:59Z"
     },
     {
       "id": "mean_reversion",
@@ -20,17 +40,7 @@
       "prefix": "meanrev_",
       "data_file": "data/bots/mean_reversion.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T22:21:19Z"
-    },
-    {
-      "id": "crypto_turnover",
-      "name": "Crypto Turnover + Kalman",
-      "type": "crypto_turnover",
-      "allocation_pct": 20,
-      "prefix": "crypto_",
-      "data_file": "data/bots/crypto_turnover.json",
-      "status": "ok",
-      "last_run_at": "2026-12-17T22:21:20Z"
+      "last_run_at": "2026-12-17T22:29:02Z"
     },
     {
       "id": "briefing",
@@ -40,7 +50,7 @@
       "prefix": null,
       "data_file": "data/bots/briefing.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T22:21:24Z"
+      "last_run_at": "2026-12-17T22:29:11Z"
     }
   ]
 }
