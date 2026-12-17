@@ -42,7 +42,7 @@ CRYPTO_PAIRS: list[tuple[str, str]] = [
     ("AVAX/USD", "AVAX-USD"),
     ("XRP/USD", "XRP-USD"),
     ("DOGE/USD", "DOGE-USD"),
-    ("UNI/USD", "UNI-USD"),
+    ("UNI/USD", "UNI7083-USD"),
     ("AAVE/USD", "AAVE-USD"),
     ("LTC/USD", "LTC-USD"),
     ("BCH/USD", "BCH-USD"),

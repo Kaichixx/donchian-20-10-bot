@@ -31,6 +31,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: '[MAIN] Run Turbo Margin L/S Bot (3x ETFs + High-Beta Margin)'
+        continue-on-error: true
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}

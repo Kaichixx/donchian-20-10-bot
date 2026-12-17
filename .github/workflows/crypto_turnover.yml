@@ -30,7 +30,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: '[MAIN] Run Crypto Turnover + Kalman Bot (40% sleeve, hourly 24/7)'
+      - name: '[MAIN] Run Crypto Turnover + Kalman Bot (95% sleeve, hourly 24/7)'
+        continue-on-error: true
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
