@@ -16,14 +16,21 @@ export const BOT_META = Object.freeze({
     label: "DONCHIAN",
     name: "Donchian 20/10 Trend",
     prefix: "donchian_",
-    allocationPct: 60,
+    allocationPct: 50,
   }),
   mean_reversion: Object.freeze({
     id: "mean_reversion",
     label: "MEANREV",
     name: "Connors RSI(2) + IBS",
     prefix: "meanrev_",
-    allocationPct: 40,
+    allocationPct: 30,
+  }),
+  crypto_turnover: Object.freeze({
+    id: "crypto_turnover",
+    label: "CRYPTO",
+    name: "Crypto Turnover + Kalman",
+    prefix: "crypto_",
+    allocationPct: 20,
   }),
   manual: Object.freeze({
     id: "manual",
@@ -101,6 +108,9 @@ export function parseBotFromClientOrderId(clientOrderId) {
   if (cid.startsWith("meanrev_")) {
     return "mean_reversion";
   }
+  if (cid.startsWith("crypto_")) {
+    return "crypto_turnover";
+  }
   return "manual";
 }
 
@@ -151,13 +161,13 @@ export function attributePositions(positions = [], orders = []) {
     const side = String(order?.side || "").trim().toLowerCase();
     const qty = safeFloat(order?.filled_qty, 0);
     if (!ledger.has(sym)) {
-      ledger.set(sym, { donchian: 0, mean_reversion: 0, manual: 0 });
+      ledger.set(sym, { donchian: 0, mean_reversion: 0, crypto_turnover: 0, manual: 0 });
     }
     const entry = ledger.get(sym);
     if (side === "buy") {
-      entry[bot] = entry[bot] + qty;
+      entry[bot] = (entry[bot] || 0) + qty;
     } else if (side === "sell") {
-      entry[bot] = Math.max(0, entry[bot] - qty);
+      entry[bot] = Math.max(0, (entry[bot] || 0) - qty);
     }
   }
 
@@ -201,6 +211,7 @@ export function attributePositions(positions = [], orders = []) {
     const rawLedger = ledger.get(symbol) || {
       donchian: 0,
       mean_reversion: 0,
+      crypto_turnover: 0,
       manual: 0,
     };
 
@@ -209,8 +220,12 @@ export function attributePositions(positions = [], orders = []) {
     const meanRevQty = floorQty(
       Math.min(rawLedger.mean_reversion, remainingAfterDonchian)
     );
+    const remainingAfterMeanRev = Math.max(0, remainingAfterDonchian - meanRevQty);
+    const cryptoQty = floorQty(
+      Math.min(rawLedger.crypto_turnover || 0, remainingAfterMeanRev)
+    );
     const remainingForManual = floorQty(
-      Math.max(0, absQty - donchianQty - meanRevQty)
+      Math.max(0, absQty - donchianQty - meanRevQty - cryptoQty)
     );
 
     const botShares = {};
@@ -223,6 +238,10 @@ export function attributePositions(positions = [], orders = []) {
     if (meanRevQty > 0) {
       botShares.mean_reversion = meanRevQty;
       bots.push("mean_reversion");
+    }
+    if (cryptoQty > 0) {
+      botShares.crypto_turnover = cryptoQty;
+      bots.push("crypto_turnover");
     }
     if (remainingForManual > 0 || bots.length === 0) {
       const manualQty = bots.length === 0 ? floorQty(absQty) : remainingForManual;

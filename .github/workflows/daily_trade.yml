@@ -19,6 +19,7 @@ on:
           - all
           - donchian
           - mean_reversion
+          - crypto_turnover
           - briefing
       test_order:
         description: 'Optional manual test order (never runs on schedule)'
@@ -58,7 +59,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Donchian 20/10 Trend Bot (60% sleeve)
+      - name: Run Donchian 20/10 Trend Bot (50% sleeve)
         if: >-
           (github.event_name == 'schedule') ||
           (github.event.inputs.test_order != '' && github.event.inputs.test_order != 'none') ||
@@ -67,7 +68,7 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          DONCHIAN_ALLOC_PCT: ${{ vars.DONCHIAN_ALLOC_PCT || '0.60' }}
+          DONCHIAN_ALLOC_PCT: ${{ vars.DONCHIAN_ALLOC_PCT || '0.50' }}
           TEST_ORDER: ${{ github.event.inputs.test_order || 'none' }}
           CRON_SCHEDULE: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -75,9 +76,9 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: python bot/donchian_bot.py
+        run: python -m bot.donchian_bot
 
-      - name: Run Mean-Reversion Bot (Connors RSI(2)+IBS, 40% sleeve)
+      - name: Run Mean-Reversion Bot (Connors RSI(2)+IBS, 30% sleeve)
         if: >-
           !cancelled() && ((github.event_name == 'schedule') ||
           ((github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
@@ -85,14 +86,29 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          MEANREV_ALLOC_PCT: ${{ vars.MEANREV_ALLOC_PCT || '0.40' }}
+          MEANREV_ALLOC_PCT: ${{ vars.MEANREV_ALLOC_PCT || '0.30' }}
           CRON_SCHEDULE: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: python bot/mean_reversion_bot.py
+        run: python -m bot.mean_reversion_bot
+
+      - name: Run Crypto Turnover + Kalman Bot (24/7, 20% sleeve)
+        if: >-
+          !cancelled() && ((github.event_name == 'schedule') ||
+          ((github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
+           (github.event.inputs.bot == 'all' || github.event.inputs.bot == 'crypto_turnover')))
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.20' }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python -m bot.crypto_turnover_bot
 
       - name: Run VIX & Market Briefing Bot (Read-Only)
         if: >-
@@ -102,7 +118,7 @@ jobs:
         env:
           CRON_SCHEDULE: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python bot/briefing_bot.py
+        run: python -m bot.briefing_bot
 
       - name: Commit updated public JSON snapshots
         if: ${{ !cancelled() }}

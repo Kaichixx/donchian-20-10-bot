@@ -92,8 +92,8 @@
       </article>
       <article class="kpi-card">
         <span class="kpi-label">Sleeve Split</span>
-        <span id="kpi-sleeve" class="kpi-value num" style="font-size:1.05rem;">60% / 40%</span>
-        <span class="kpi-sub">60% Donchian · 40% MeanRev</span>
+        <span id="kpi-sleeve" class="kpi-value num" style="font-size:1.0rem;">50% / 30% / 20%</span>
+        <span class="kpi-sub">Donchian · MeanRev · Crypto</span>
       </article>
     </section>
 
@@ -109,6 +109,7 @@
           <span class="card-meta">Bot attribution reconstructed from order history</span>
         </div>
         <div class="card-body">
+          <div id="inventory-bar-container"></div>
           <div id="positions-container" class="table-wrap">
             <div class="empty-state">Loading open positions...</div>
           </div>
@@ -126,6 +127,7 @@
             <button type="button" class="pill-btn active" data-filter="all">ALL</button>
             <button type="button" class="pill-btn" data-filter="donchian">DONCHIAN</button>
             <button type="button" class="pill-btn" data-filter="mean_reversion">MEANREV</button>
+            <button type="button" class="pill-btn" data-filter="crypto_turnover">CRYPTO</button>
             <button type="button" class="pill-btn" data-filter="manual">MANUAL</button>
           </div>
         </div>
@@ -158,14 +160,76 @@
       </section>
     </main>
 
-    <!-- 3 Simultaneous Bot Cards (Public Snapshot Plane) -->
+    <!-- Quant Engine Terminal: Turnover Ranker, Multi-Factor Ensemble, Kalman Filter & Decision Trace -->
+    <section class="quant-terminal-grid" aria-label="Quant engine telemetry">
+      <!-- Capital Turnover • Ranked Entries -->
+      <article class="card" aria-labelledby="heading-turnover">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-turnover" class="card-title">Capital Turnover · Ranked Entries</h2>
+            <span id="turnover-edge-badge" class="badge badge-neutral">0 pos / 0 skip</span>
+          </div>
+          <div id="quant-bot-filters" class="pill-bar" role="group" aria-label="Filter quant telemetry by bot">
+            <button type="button" class="pill-btn active" data-qfilter="all">ALL</button>
+            <button type="button" class="pill-btn" data-qfilter="crypto_turnover">CRYPTO</button>
+            <button type="button" class="pill-btn" data-qfilter="donchian">DONCHIAN</button>
+            <button type="button" class="pill-btn" data-qfilter="mean_reversion">MEANREV</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="formula-note muted mono">Score = (p · TP% − (1 − p) · SL% − fee%) / hold_hours · Negative edge auto-skipped</div>
+          <div id="turnover-ranker-container" class="table-wrap">
+            <div class="empty-state">Loading ranked candidates...</div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Multi-Factor Ensemble & State-Space Kalman Estimator -->
+      <article class="card" aria-labelledby="heading-ensemble">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-ensemble" class="card-title">Multi-Factor Ensemble &amp; Kalman Filter</h2>
+          </div>
+          <span id="quant-updated" class="card-meta mono">—</span>
+        </div>
+        <div class="card-body">
+          <div id="ensemble-gauge-container">
+            <div class="empty-state">Loading ensemble voting...</div>
+          </div>
+          <div class="kalman-section">
+            <div class="kalman-title">State-Space Estimator · 1D Kalman on Logit p</div>
+            <div id="kalman-chart-container" class="kalman-chart-box">
+              <div class="empty-state">Loading Kalman curve...</div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Decision Trace Live Log -->
+      <article class="card quant-trace-span" aria-labelledby="heading-trace">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-trace" class="card-title">Decision Trace · Executions &amp; Skipped Edges</h2>
+            <span id="trace-count" class="badge badge-neutral">0</span>
+          </div>
+          <span class="card-meta">Every ranked entry, exit, and negative-EV skip logged</span>
+        </div>
+        <div class="card-body">
+          <div id="decision-trace-container">
+            <div class="empty-state">Loading decision trace...</div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 4 Simultaneous Bot Cards (Public Snapshot Plane) -->
     <section id="bot-cards-grid" class="bot-cards-grid" aria-label="Simultaneous strategy bots">
       <!-- 1. Donchian 20/10 Trend Radar -->
       <article class="card" aria-labelledby="heading-donchian">
         <div class="card-header">
           <div class="card-title-group">
             <h2 id="heading-donchian" class="card-title">Donchian 20/10 Trend Radar</h2>
-            <span class="badge badge-donchian">60% SLEEVE</span>
+            <span class="badge badge-donchian">50% SLEEVE</span>
           </div>
           <span id="donchian-updated" class="card-meta mono">—</span>
         </div>
@@ -212,7 +276,7 @@
         <div class="card-header">
           <div class="card-title-group">
             <h2 id="heading-meanrev" class="card-title">Connors RSI(2) + IBS Radar</h2>
-            <span class="badge badge-meanrev">40% SLEEVE</span>
+            <span class="badge badge-meanrev">30% SLEEVE</span>
           </div>
           <span id="meanrev-updated" class="card-meta mono">—</span>
         </div>
@@ -240,7 +304,39 @@
         </div>
       </article>
 
-      <!-- 3. VIX Regime & Market Briefing Card -->
+      <!-- 3. 24/7 Crypto Turnover + Kalman Radar -->
+      <article class="card" aria-labelledby="heading-crypto">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-crypto" class="card-title">24/7 Crypto Turnover + Kalman</h2>
+            <span class="badge badge-crypto">20% SLEEVE</span>
+          </div>
+          <span id="crypto-updated" class="card-meta mono">—</span>
+        </div>
+        <div class="card-body">
+          <div id="crypto-summary" class="summary-pills"></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Pair</th>
+                  <th class="num">Close</th>
+                  <th class="num">50 EMA</th>
+                  <th class="num">Kalman p</th>
+                  <th class="num">bps/h</th>
+                  <th class="num">Stop</th>
+                  <th>Signal</th>
+                </tr>
+              </thead>
+              <tbody id="crypto-table-body">
+                <tr><td colspan="7" class="empty-state">Loading Crypto Turnover radar...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. VIX Regime & Market Briefing Card -->
       <article class="card" aria-labelledby="heading-briefing">
         <div class="card-header">
           <div class="card-title-group">

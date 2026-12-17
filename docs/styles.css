@@ -911,3 +911,254 @@ a:focus-visible {
     align-items: start;
   }
 }
+
+/* ---------- Quant Engine Terminal & 4th Bot Styles ---------- */
+
+.badge-crypto {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.badge-skip {
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.row-muted {
+  opacity: 0.72;
+}
+
+.quant-terminal-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.quant-trace-span {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 980px) {
+  .quant-terminal-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.formula-note,
+.formula-chip {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+}
+
+.score-bar-track,
+.factor-bar-track {
+  height: 5px;
+  background: rgba(148, 163, 184, 0.14);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 3px;
+}
+
+.score-bar-fill,
+.factor-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.score-bar-pos {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+
+.score-bar-neg {
+  background: linear-gradient(90deg, #dc2626, #f87171);
+}
+
+.ensemble-layout {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .ensemble-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ensemble-ring-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.ensemble-ring-svg {
+  width: 112px;
+  height: 112px;
+}
+
+.ensemble-meta {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.consensus-split-bar {
+  display: flex;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.15);
+}
+
+.consensus-up {
+  background: #22c55e;
+}
+
+.consensus-down {
+  background: #ef4444;
+}
+
+.factor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.factor-row {
+  display: grid;
+  grid-template-columns: 115px 1fr 56px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.factor-name {
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.factor-val {
+  text-align: right;
+  font-size: 0.74rem;
+}
+
+.kalman-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.kalman-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+}
+
+.kalman-chart-box {
+  width: 100%;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 8px;
+  padding: 6px;
+}
+
+.kalman-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.trace-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.trace-item {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.trace-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 3px;
+}
+
+.trace-time {
+  font-size: 0.74rem;
+}
+
+.trace-reason {
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+
+.inventory-box {
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+}
+
+.inventory-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+}
+
+.inv-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+
+.inventory-track {
+  display: flex;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.15);
+}
+
+.inv-eq {
+  background: #38bdf8;
+}
+
+.inv-cr {
+  background: #f59e0b;
+}
+
+.inv-cash {
+  background: #475569;
+}

@@ -597,3 +597,106 @@ test("Contract E2E: actual docs/data snapshots and docs/index.html match panel e
     assert.ok(indexHtml.includes(`id="${id}"`), `docs/index.html must include id="${id}"`);
   }
 });
+
+// ---------- Quant Engine Terminal & Crypto Attribution Tests ----------
+import {
+  renderCryptoRadarRowsHtml,
+  renderDecisionTraceHtml,
+  renderEnsembleGaugeHtml,
+  renderInventoryBarHtml,
+  renderKalmanChartSvg,
+  renderTurnoverRankerHtml,
+} from "../docs/js/quant_ui.js";
+
+test("parseBotFromClientOrderId maps crypto_ prefix to crypto_turnover", () => {
+  assert.equal(parseBotFromClientOrderId("crypto_entry_BTCUSD_20261217120000_abcd"), "crypto_turnover");
+  assert.equal(parseBotFromClientOrderId("CRYPTO_EXIT_SOLUSD_20261217120500_1234"), "crypto_turnover");
+});
+
+test("quant_ui renderers produce valid HTML/SVG and escape untrusted input", () => {
+  const telemetry = {
+    summary: { positive_edge_count: 1, skipped_negative_edge: 1 },
+    ranked_entries: [
+      {
+        bot: "crypto_turnover",
+        symbol: "SOL/USD",
+        p_kalman: 0.64,
+        expected_edge_pct: 1.42,
+        score_bps_per_hr: 17.75,
+        positive_edge: true,
+        signal: "BUY",
+      },
+      {
+        bot: "crypto_turnover",
+        symbol: "<script>alert(1)</script>",
+        p_kalman: 0.38,
+        expected_edge_pct: -0.65,
+        score_bps_per_hr: -8.1,
+        positive_edge: false,
+        signal: "SKIP_NEG_EDGE",
+      },
+    ],
+    ensembles_by_bot: {
+      crypto_turnover: {
+        symbol: "SOL/USD",
+        bot: "crypto_turnover",
+        p_kalman: 0.64,
+        raw_logit: 0.58,
+        votes_up: 5,
+        votes_down: 1,
+        factors: [{ name: "Ref Level Δ", contribution: 0.25, vote: "UP" }],
+      },
+    },
+    kalman_by_bot: {
+      crypto_turnover: [
+        { t: "1", raw_p: 0.52, kalman_p: 0.52 },
+        { t: "2", raw_p: 0.68, kalman_p: 0.59 },
+        { t: "3", raw_p: 0.65, kalman_p: 0.62 },
+      ],
+    },
+    decision_trace: [
+      {
+        timestamp: "2026-12-17T22:00:00Z",
+        bot: "crypto_turnover",
+        symbol: "SOL/USD",
+        action: "BUY",
+        score_bps_per_hr: 17.75,
+        p_kalman: 0.64,
+        reason: "Ranked #1 positive edge",
+      },
+    ],
+  };
+
+  const rankHtml = renderTurnoverRankerHtml(telemetry, "all");
+  assert.ok(rankHtml.includes("SOL/USD"));
+  assert.ok(rankHtml.includes("SKIP NEG EDGE"));
+  assert.ok(!rankHtml.includes("<script>alert(1)</script>"));
+
+  const ensHtml = renderEnsembleGaugeHtml(telemetry, "crypto_turnover");
+  assert.ok(ensHtml.includes("64%"));
+  assert.ok(ensHtml.includes("SOL/USD"));
+
+  const kalmanSvg = renderKalmanChartSvg(telemetry, "crypto_turnover");
+  assert.ok(kalmanSvg.includes("<svg"));
+  assert.ok(kalmanSvg.includes("Kalman p = 62.0%"));
+
+  const traceHtml = renderDecisionTraceHtml(telemetry, "all");
+  assert.ok(traceHtml.includes("Ranked #1 positive edge"));
+
+  const invHtml = renderInventoryBarHtml(
+    { equity: 100000, cash: 70000 },
+    [
+      { symbol: "SPY", market_value: 20000, asset_class: "us_equity" },
+      { symbol: "BTC/USD", market_value: 10000, asset_class: "crypto" },
+    ]
+  );
+  assert.ok(invHtml.includes("Equities"));
+  assert.ok(invHtml.includes("Crypto"));
+  assert.ok(invHtml.includes("Cash"));
+
+  const cryptoRows = renderCryptoRadarRowsHtml([
+    { symbol: "BTC/USD", close: 95000, ema50: 93000, p_kalman: 0.61, score_bps_per_hr: 12.5, stop_price: 92000, signal: "BUY" },
+  ]);
+  assert.ok(cryptoRows.includes("BTC/USD"));
+  assert.ok(cryptoRows.includes("BUY"));
+});

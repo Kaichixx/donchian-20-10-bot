@@ -24,6 +24,9 @@ export function renderBotBadge(botId) {
   if (botId === "mean_reversion") {
     return `<span class="badge badge-meanrev">MEANREV</span>`;
   }
+  if (botId === "crypto_turnover") {
+    return `<span class="badge badge-crypto">CRYPTO</span>`;
+  }
   return `<span class="badge badge-manual">MANUAL</span>`;
 }
 
@@ -35,6 +38,9 @@ function renderPositionAttribution(pos) {
     }
     if (pos.botShares.mean_reversion > 0) {
       parts.push(`MR ${formatQty(pos.botShares.mean_reversion)}`);
+    }
+    if (pos.botShares.crypto_turnover > 0) {
+      parts.push(`CR ${formatQty(pos.botShares.crypto_turnover)}`);
     }
     if (pos.botShares.manual > 0) {
       parts.push(`MAN ${formatQty(pos.botShares.manual)}`);

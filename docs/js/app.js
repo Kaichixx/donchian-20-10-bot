@@ -29,6 +29,14 @@ import {
   renderOrdersHtml,
   renderPositionsHtml,
 } from "./ui.js";
+import {
+  renderCryptoRadarRowsHtml,
+  renderDecisionTraceHtml,
+  renderEnsembleGaugeHtml,
+  renderInventoryBarHtml,
+  renderKalmanChartSvg,
+  renderTurnoverRankerHtml,
+} from "./quant_ui.js";
 
 const controlGuard = createControlGuard();
 
@@ -38,6 +46,7 @@ const state = {
   refreshMs: 10000,
   chartPeriod: "1M",
   orderFilter: "all",
+  quantFilter: "all",
   donchianSearch: "",
   donchianSort: "signal",
   inFlight: false,
@@ -53,7 +62,9 @@ const state = {
     manifest: null,
     donchian: null,
     mean_reversion: null,
+    crypto_turnover: null,
     briefing: null,
+    quant_telemetry: null,
   },
 };
 
@@ -167,6 +178,11 @@ function renderPortfolioSection() {
 
   const posCountEl = el("positions-count");
   if (posCountEl) posCountEl.textContent = String(attributed.length);
+
+  const invContainer = el("inventory-bar-container");
+  if (invContainer) {
+    invContainer.innerHTML = renderInventoryBarHtml(acc, state.positions);
+  }
 
   const posContainer = el("positions-container");
   if (posContainer) {
@@ -289,6 +305,74 @@ function renderBriefingCard() {
   if (newsEl) newsEl.innerHTML = parts.headlinesHtml;
 }
 
+function renderCryptoCard() {
+  const data = state.publicData.crypto_turnover;
+  const summaryEl = el("crypto-summary");
+  const updatedEl = el("crypto-updated");
+  const tbodyEl = el("crypto-table-body");
+
+  if (!data) {
+    if (tbodyEl) {
+      tbodyEl.innerHTML = `<tr><td colspan="7" class="empty-state">Crypto Turnover snapshot will populate on next run.</td></tr>`;
+    }
+    return;
+  }
+
+  const sum = data.summary || {};
+  if (updatedEl) updatedEl.textContent = formatTimestampTR(data.updated_at);
+  if (summaryEl) {
+    summaryEl.innerHTML = `
+      <span class="summary-pill">Pairs: <strong class="mono">${escapeHtml(String(sum.total_tickers ?? 0))}</strong></span>
+      <span class="summary-pill">Bull &gt;50EMA: <strong class="mono pos">${escapeHtml(String(sum.bull_regime_count ?? 0))}</strong></span>
+      <span class="summary-pill">BUY: <strong class="mono pos">${escapeHtml(String(sum.buy_signals ?? 0))}</strong></span>
+      <span class="summary-pill">Skipped Neg: <strong class="mono neg">${escapeHtml(String(sum.skipped_negative_edge ?? 0))}</strong></span>
+    `;
+  }
+  if (tbodyEl) {
+    tbodyEl.innerHTML = renderCryptoRadarRowsHtml(data.tickers);
+  }
+}
+
+function renderQuantTelemetryPanels() {
+  const tel = state.publicData.quant_telemetry;
+  const filter = state.quantFilter || "all";
+  const preferredBot = filter === "all" ? "crypto_turnover" : filter;
+
+  const updatedEl = el("quant-updated");
+  if (updatedEl) updatedEl.textContent = formatTimestampTR(tel?.updated_at);
+
+  const edgeBadge = el("turnover-edge-badge");
+  if (edgeBadge) {
+    const pos = tel?.summary?.positive_edge_count ?? 0;
+    const skip = tel?.summary?.skipped_negative_edge ?? 0;
+    edgeBadge.textContent = `${pos} pos / ${skip} skip`;
+  }
+
+  const rankEl = el("turnover-ranker-container");
+  if (rankEl) {
+    rankEl.innerHTML = renderTurnoverRankerHtml(tel, filter);
+  }
+
+  const ensEl = el("ensemble-gauge-container");
+  if (ensEl) {
+    ensEl.innerHTML = renderEnsembleGaugeHtml(tel, preferredBot);
+  }
+
+  const kalmanEl = el("kalman-chart-container");
+  if (kalmanEl) {
+    kalmanEl.innerHTML = renderKalmanChartSvg(tel, preferredBot);
+  }
+
+  const traceList = Array.isArray(tel?.decision_trace) ? tel.decision_trace : [];
+  const traceCountEl = el("trace-count");
+  if (traceCountEl) traceCountEl.textContent = String(traceList.length);
+
+  const traceEl = el("decision-trace-container");
+  if (traceEl) {
+    traceEl.innerHTML = renderDecisionTraceHtml(tel, filter);
+  }
+}
+
 async function fetchJsonSafe(path) {
   const cacheBust = `t=${Date.now()}`;
   const sep = path.includes("?") ? "&" : "?";
@@ -322,6 +406,7 @@ async function loadPublicSnapshots() {
     const fallbacks = [
       ["donchian", "./data/bots/donchian.json"],
       ["mean_reversion", "./data/bots/mean_reversion.json"],
+      ["crypto_turnover", "./data/bots/crypto_turnover.json"],
       ["briefing", "./data/bots/briefing.json"],
     ];
     await Promise.all(
@@ -335,8 +420,16 @@ async function loadPublicSnapshots() {
     );
   }
 
+  try {
+    state.publicData.quant_telemetry = await fetchJsonSafe("./data/quant_telemetry.json");
+  } catch {
+    // Optional telemetry file may not exist before first run
+  }
+
+  renderQuantTelemetryPanels();
   renderDonchianCard();
   renderMeanRevCard();
+  renderCryptoCard();
   renderBriefingCard();
 }
 
@@ -684,6 +777,17 @@ function bindEvents() {
       ?.querySelectorAll("button[data-filter]")
       .forEach((b) => b.classList.toggle("active", b === btn));
     renderPortfolioSection();
+  });
+
+  // Quant telemetry bot filter pills
+  el("quant-bot-filters")?.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-qfilter]");
+    if (!btn) return;
+    state.quantFilter = btn.getAttribute("data-qfilter") || "all";
+    el("quant-bot-filters")
+      ?.querySelectorAll("button[data-qfilter]")
+      .forEach((b) => b.classList.toggle("active", b === btn));
+    renderQuantTelemetryPanels();
   });
 
   // Chart timeframe tabs

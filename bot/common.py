@@ -35,9 +35,10 @@ DOCS_DATA_DIR = Path(__file__).resolve().parent.parent / "docs" / "data"
 BOT_PREFIXES = {
     "donchian": "donchian_",
     "mean_reversion": "meanrev_",
+    "crypto_turnover": "crypto_",
 }
 
-MANIFEST_BOT_ORDER = ["donchian", "mean_reversion", "briefing"]
+MANIFEST_BOT_ORDER = ["donchian", "mean_reversion", "crypto_turnover", "briefing"]
 
 # Keys that must NEVER appear in public docs/data/*.json snapshots
 FORBIDDEN_PUBLIC_KEYS = frozenset({
@@ -137,7 +138,7 @@ def make_client_order_id(
 
 
 def parse_bot_from_client_order_id(client_order_id: str | None) -> str:
-    """Map an Alpaca `client_order_id` to 'donchian', 'mean_reversion', or 'manual'."""
+    """Map an Alpaca `client_order_id` to 'donchian', 'mean_reversion', 'crypto_turnover', or 'manual'."""
     if not client_order_id:
         return "manual"
     cid = str(client_order_id).strip().lower()
@@ -145,6 +146,8 @@ def parse_bot_from_client_order_id(client_order_id: str | None) -> str:
         return "donchian"
     if cid.startswith("meanrev_"):
         return "mean_reversion"
+    if cid.startswith("crypto_"):
+        return "crypto_turnover"
     return "manual"
 
 

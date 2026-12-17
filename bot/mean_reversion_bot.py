@@ -354,6 +354,15 @@ def run_bot(
             status="ok" if signals else "error",
             data_dir=data_dir,
         )
+        from bot import quant_engine
+
+        quant_engine.publish_bot_quant_telemetry(
+            bot_id=BOT_ID,
+            signals=signals,
+            mode="mean_reversion",
+            hold_hours=48.0,
+            data_dir=data_dir,
+        )
         print(f"\n[SNAPSHOT] Published public signals to {snap_path}")
 
     if dry_run:
