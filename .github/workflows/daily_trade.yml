@@ -16,6 +16,7 @@ on:
         options:
           - none
           - crypto_50_btc
+          - crypto_10k_btc_tp
           - stock_1_aapl
 
 jobs:
