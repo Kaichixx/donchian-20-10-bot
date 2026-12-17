@@ -7,6 +7,16 @@ on:
     - cron: '35 13 * * 1-5'
     - cron: '35 14 * * 1-5'
   workflow_dispatch:
+    inputs:
+      test_order:
+        description: 'Optional manual test order (never runs on schedule)'
+        required: false
+        default: 'none'
+        type: choice
+        options:
+          - none
+          - crypto_50_btc
+          - stock_1_aapl
 
 jobs:
   trade:
@@ -27,4 +37,5 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          TEST_ORDER: ${{ github.event.inputs.test_order || 'none' }}
         run: python bot/donchian_bot.py

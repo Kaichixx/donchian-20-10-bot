@@ -103,9 +103,33 @@ def fetch_signals(symbol: str) -> dict:
     }
 
 
+def run_test_order(test_mode: str, headers: dict):
+    if test_mode == "crypto_50_btc":
+        print("Placing $50 BTC/USD paper test buy (24/7 instant fill)...")
+        order = alpaca_post("/v2/orders", {
+            "symbol": "BTC/USD",
+            "notional": "50",
+            "side": "buy",
+            "type": "market",
+            "time_in_force": "gtc",
+        }, headers)
+        print(f"TEST ORDER ACCEPTED | ID: {order['id']} | Symbol: {order['symbol']} | Status: {order['status']}")
+    elif test_mode == "stock_1_aapl":
+        print("Placing 1-share AAPL paper test buy (queues for 09:30 NY open)...")
+        order = alpaca_post("/v2/orders", {
+            "symbol": "AAPL",
+            "qty": "1",
+            "side": "buy",
+            "type": "market",
+            "time_in_force": "day",
+        }, headers)
+        print(f"TEST ORDER ACCEPTED | ID: {order['id']} | Symbol: {order['symbol']} | Status: {order['status']}")
+
+
 def main():
     now_ny = datetime.now(ZoneInfo("America/New_York"))
     is_scheduled = os.getenv("GITHUB_EVENT_NAME", "") == "schedule"
+    test_mode = os.getenv("TEST_ORDER", "none").strip()
 
     # Prevent duplicate execution during DST dual-cron window (run only 09:30-10:15 NY on schedule)
     if is_scheduled:
@@ -117,6 +141,13 @@ def main():
     headers = get_alpaca_headers()
     dry_run = headers is None
     print(f"=== Donchian 20/10 Bot | {now_ny.strftime('%Y-%m-%d %H:%M %Z')} | Mode: {'DRY-RUN' if dry_run else 'ALPACA PAPER'} ===")
+
+    if not is_scheduled and test_mode != "none":
+        if dry_run:
+            print("[DRY-RUN] Cannot place test order without Alpaca API keys.")
+            return
+        run_test_order(test_mode, headers)
+        return
 
     open_positions = {}
     equity = 25000.0
