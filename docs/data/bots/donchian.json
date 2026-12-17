@@ -4,7 +4,7 @@
   "name": "Donchian 20/10 Trend",
   "type": "trend",
   "allocation_pct": 50,
-  "updated_at": "2026-12-17T22:28:59Z",
+  "updated_at": "2026-12-17T22:52:51Z",
   "last_run_mode": "paper",
   "summary": {
     "total_tickers": 17,

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-17T22:29:11Z",
+  "updated_at": "2026-12-17T22:53:00Z",
   "bots": [
     {
       "id": "turbo_margin",
@@ -10,7 +10,7 @@
       "prefix": "turbo_",
       "data_file": "data/bots/turbo_margin.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T22:29:02Z"
+      "last_run_at": "2026-12-17T22:52:53Z"
     },
     {
       "id": "crypto_turnover",
@@ -20,7 +20,7 @@
       "prefix": "crypto_",
       "data_file": "data/bots/crypto_turnover.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T22:29:06Z"
+      "last_run_at": "2026-12-17T22:52:55Z"
     },
     {
       "id": "donchian",
@@ -30,7 +30,7 @@
       "prefix": "donchian_",
       "data_file": "data/bots/donchian.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T22:28:59Z"
+      "last_run_at": "2026-12-17T22:52:51Z"
     },
     {
       "id": "mean_reversion",
@@ -40,7 +40,7 @@
       "prefix": "meanrev_",
       "data_file": "data/bots/mean_reversion.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T22:29:02Z"
+      "last_run_at": "2026-12-17T22:52:53Z"
     },
     {
       "id": "briefing",
@@ -50,7 +50,7 @@
       "prefix": null,
       "data_file": "data/bots/briefing.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T22:29:11Z"
+      "last_run_at": "2026-12-17T22:53:00Z"
     }
   ]
 }
