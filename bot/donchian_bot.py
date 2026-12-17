@@ -58,6 +58,47 @@ def alpaca_delete(path, headers):
         r.raise_for_status()
 
 
+def send_notification(title: str, body: str):
+    """Send daily trade/status notification to ntfy, Telegram, and/or Discord if configured."""
+    ntfy_topic = os.getenv("NTFY_TOPIC", "").strip()
+    if ntfy_topic:
+        try:
+            requests.post(
+                f"https://ntfy.sh/{ntfy_topic}",
+                data=body.encode("utf-8"),
+                headers={"Title": title},
+                timeout=10,
+            )
+            print(f"[NOTIFY] Sent to ntfy topic: {ntfy_topic}")
+        except Exception as e:
+            print(f"[NOTIFY WARN] ntfy failed: {e}")
+
+    tg_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    tg_chat = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if tg_token and tg_chat:
+        try:
+            requests.post(
+                f"https://api.telegram.org/bot{tg_token}/sendMessage",
+                json={"chat_id": tg_chat, "text": f"{title}\n\n{body}"},
+                timeout=10,
+            )
+            print("[NOTIFY] Sent to Telegram")
+        except Exception as e:
+            print(f"[NOTIFY WARN] Telegram failed: {e}")
+
+    discord_url = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
+    if discord_url:
+        try:
+            requests.post(
+                discord_url,
+                json={"content": f"**{title}**\n```\n{body}\n```"},
+                timeout=10,
+            )
+            print("[NOTIFY] Sent to Discord")
+        except Exception as e:
+            print(f"[NOTIFY WARN] Discord failed: {e}")
+
+
 def fetch_signals(symbol: str) -> dict:
     df = yf.download(symbol, period="18mo", interval="1d", auto_adjust=True, progress=False)
     if df is None or len(df) < TREND_LEN + 5:
@@ -239,6 +280,7 @@ def main():
             print(f"[WARN] {sym}: {e}")
 
     print("\n--- Daily Signal Scan ---")
+    scan_lines = []
     for s in signals:
         sym = s["symbol"]
         held = sym in open_positions
@@ -252,23 +294,27 @@ def main():
             action = "WAIT BREAKOUT"
         else:
             action = "CASH (<200 SMA)"
-        print(f"{sym:5s} | Close: ${s['close']:7.2f} | 200SMA: ${s['sma200']:7.2f} | 20H: ${s['hi20']:7.2f} | 10L: ${s['lo10']:7.2f} | -> {action}")
+        line = f"{sym:5s} | Close: ${s['close']:7.2f} | 200SMA: ${s['sma200']:7.2f} | 20H: ${s['hi20']:7.2f} | 10L: ${s['lo10']:7.2f} | -> {action}"
+        print(line)
+        scan_lines.append(f"{sym}: ${s['close']:.2f} -> {action}")
 
     if dry_run:
         print("\n[DRY-RUN] Set ALPACA_API_KEY and ALPACA_SECRET_KEY in GitHub Secrets to enable live Paper Trading orders.")
         return
+
+    executed = []
 
     # 1) Process exits first
     for s in signals:
         sym = s["symbol"]
         if sym in open_positions and s["exit_signal"]:
             print(f"Closing {sym} (10-day low exit)...")
-            # Cancel any open protective stop orders for this symbol first
             orders = alpaca_get(f"/v2/orders?status=open&symbols={sym}", headers)
             for o in orders:
                 alpaca_delete(f"/v2/orders/{o['id']}", headers)
             alpaca_delete(f"/v2/positions/{sym}", headers)
             open_positions.pop(sym, None)
+            executed.append(f"EXIT {sym} (10D Low)")
 
     # Refresh cash after exits
     acct = alpaca_get("/v2/account", headers)
@@ -291,7 +337,6 @@ def main():
                 "type": "market",
                 "time_in_force": "day",
             }, headers)
-            # Place GTC protective stop loss order
             alpaca_post("/v2/orders", {
                 "symbol": sym,
                 "qty": str(qty),
@@ -301,6 +346,20 @@ def main():
                 "time_in_force": "gtc",
             }, headers)
             cash -= qty * s["close"]
+            executed.append(f"BUY {qty} {sym} @ ~${s['close']:.2f} (SL ${s['stop_px']:.2f})")
+
+    # 3) Send daily phone/chat notification
+    now_tr = datetime.now(ZoneInfo("Europe/Istanbul")).strftime("%Y-%m-%d %H:%M TR")
+    title = f"Donchian 20/10 Report ({len(executed)} trades)"
+    body_parts = [
+        f"Time: {now_tr}",
+        f"Equity: ${equity:,.2f} | Cash: ${cash:,.2f}",
+        "Trades: " + (", ".join(executed) if executed else "None today"),
+        "",
+        "Signals:",
+        *scan_lines,
+    ]
+    send_notification(title, "\n".join(body_parts))
 
 
 if __name__ == "__main__":
