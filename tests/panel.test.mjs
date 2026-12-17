@@ -556,9 +556,9 @@ test("Contract E2E: actual docs/data snapshots and docs/index.html match panel e
   // Zero external CDN script or stylesheet dependencies
   assert.equal(/<(script|link)[^>]+https?:\/\//i.test(indexHtml), false);
 
-  // Module entrypoint and stylesheet
-  assert.ok(indexHtml.includes('<script type="module" src="./js/app.js"></script>'));
-  assert.ok(indexHtml.includes('<link rel="stylesheet" href="./styles.css" />'));
+  // Module entrypoint and stylesheet (allow optional ?v=... cache-busting query)
+  assert.match(indexHtml, /<script type="module" src="\.\/js\/app\.js(\?[^"]*)?"><\/script>/);
+  assert.match(indexHtml, /<link rel="stylesheet" href="\.\/styles\.css(\?[^"]*)?" \/>/);
 
   // Required DOM IDs referenced by app.js
   const requiredIds = [
