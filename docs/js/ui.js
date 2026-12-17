@@ -27,6 +27,9 @@ export function renderBotBadge(botId) {
   if (botId === "crypto_turnover") {
     return `<span class="badge badge-crypto">CRYPTO</span>`;
   }
+  if (botId === "turbo_margin") {
+    return `<span class="badge badge-turbo">TURBO L/S</span>`;
+  }
   return `<span class="badge badge-manual">MANUAL</span>`;
 }
 

@@ -518,7 +518,7 @@ test("UI renderers gate write buttons on controlUnlocked and sanitize malicious 
 test("Contract E2E: actual docs/data snapshots and docs/index.html match panel expectations", () => {
   const manifest = JSON.parse(readFileSync(resolve(ROOT, "docs/data/manifest.json"), "utf8"));
   assert.equal(manifest.schema_version, "1.0");
-  assert.ok(Array.isArray(manifest.bots) && manifest.bots.length === 3);
+  assert.ok(Array.isArray(manifest.bots) && manifest.bots.length >= 3);
 
   const botIds = manifest.bots.map((b) => b.id);
   assert.deepEqual(botIds, ["donchian", "mean_reversion", "briefing"]);

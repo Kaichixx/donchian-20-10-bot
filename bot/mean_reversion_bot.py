@@ -67,7 +67,7 @@ IBS_BUY_THRESH = 0.2
 RSI_EXIT_THRESH = 70.0
 DEFAULT_ALLOC_PCT = 0.40
 MAX_SINGLE_POS_PCT = 0.25  # Max 25% of Mean-Reversion sleeve per position
-USE_REGT_MARGIN = False
+USE_REGT_MARGIN = os.getenv("USE_REGT_MARGIN", "false").strip().lower() == "true"
 
 
 def compute_rsi_wilder(close: pd.Series, period: int = RSI_LEN) -> pd.Series:

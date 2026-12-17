@@ -43,16 +43,16 @@ CRYPTO_PAIRS: list[tuple[str, str]] = [
     ("XRP/USD", "XRP-USD"),
 ]
 
-CRYPTO_ALLOC_PCT = float(os.getenv("CRYPTO_ALLOC_PCT", "0.20"))
-MAX_SINGLE_POS_PCT = float(os.getenv("CRYPTO_MAX_SINGLE_POS_PCT", "0.40"))
+CRYPTO_ALLOC_PCT = float(os.getenv("CRYPTO_ALLOC_PCT", "0.40"))
+MAX_SINGLE_POS_PCT = float(os.getenv("CRYPTO_MAX_SINGLE_POS_PCT", "0.50"))
 MIN_ORDER_DOLLARS = 25.0
-ENTRY_KALMAN_THRESHOLD = 0.56
-EXIT_KALMAN_THRESHOLD = 0.46
+ENTRY_KALMAN_THRESHOLD = 0.52
+EXIT_KALMAN_THRESHOLD = 0.47
 ATR_PERIOD = 14
-TP_ATR_MULT = 2.5
-SL_ATR_MULT = 1.5
+TP_ATR_MULT = 2.0
+SL_ATR_MULT = 1.2
 FEE_PCT = 0.0025  # 25 bps round-trip spot crypto fee estimate
-EXPECTED_HOLD_HOURS = 8.0
+EXPECTED_HOLD_HOURS = 4.0
 
 
 def _compute_rsi2(close: pd.Series) -> pd.Series:

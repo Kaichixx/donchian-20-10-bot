@@ -2,8 +2,8 @@ name: 24/7 Crypto Turnover & Kalman Bot
 
 on:
   schedule:
-    # Runs every 4 hours 24/7 at off-peak :17 minute
-    - cron: '17 */4 * * *'
+    # Runs every 1 hour 24/7 at off-peak :17 minute (Full-Force Paper Mode)
+    - cron: '17 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -30,11 +30,11 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Crypto Turnover + Kalman Bot (20% sleeve)
+      - name: Run Crypto Turnover + Kalman Bot (40% sleeve, hourly 24/7)
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.20' }}
+          CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.40' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

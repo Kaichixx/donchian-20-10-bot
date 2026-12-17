@@ -1162,3 +1162,9 @@ a:focus-visible {
 .inv-cash {
   background: #475569;
 }
+
+.badge-turbo {
+  background: rgba(244, 63, 94, 0.18);
+  color: #fb7185;
+  border: 1px solid rgba(244, 63, 94, 0.45);
+}

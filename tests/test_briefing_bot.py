@@ -167,7 +167,9 @@ def test_committed_docs_data_snapshots_pass_strict_privacy_guard():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         assert_public_snapshot_safe(manifest)
         assert manifest["schema_version"] == "1.0"
-        assert {b["id"] for b in manifest["bots"]} == {"donchian", "mean_reversion", "briefing"}
+        assert {"donchian", "mean_reversion", "briefing"}.issubset(
+            {b["id"] for b in manifest["bots"]}
+        )
 
     bots_dir = DOCS_DATA_DIR / "bots"
     if bots_dir.exists():

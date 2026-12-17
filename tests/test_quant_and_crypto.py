@@ -110,3 +110,32 @@ def test_crypto_turnover_bot_dry_run_publishes_privacy_safe_snapshots(tmp_path: 
 @pytest.mark.parametrize("sym,expected", [("BTCUSD", "BTC/USD"), ("ETH/USD", "ETH/USD"), ("SOL-USD", "SOL/USD")])
 def test_normalize_crypto_symbol(sym: str, expected: str):
     assert crypto_turnover_bot._normalize_alpaca_crypto_symbol(sym) == expected
+
+
+def test_turbo_margin_bot_detects_long_and_short_and_publishes_telemetry(tmp_path: Path):
+    from bot import turbo_margin_bot
+
+    cid = common.make_client_order_id("turbo_", "short", "TQQQ")
+    assert cid.startswith("turbo_")
+    assert common.parse_bot_from_client_order_id(cid) == "turbo_margin"
+
+    up_df = _make_ohlcv(n=70, drift=0.004, start=50.0)
+    down_df = _make_ohlcv(n=70, drift=-0.004, start=50.0)
+
+    def fake_fetcher(sym: str):
+        return up_df if sym in {"TQQQ", "SOXL", "NVDA"} else down_df
+
+    client = common.AlpacaClient(api_key="", secret_key="")
+    snap = turbo_margin_bot.run_bot(
+        alpaca=client,
+        data_dir=tmp_path,
+        bar_fetcher=fake_fetcher,
+    )
+    assert snap["bot_id"] == "turbo_margin"
+    assert snap["summary"]["long_signals"] >= 1
+    assert snap["summary"]["short_signals"] >= 1
+    common.assert_public_snapshot_safe(snap)
+
+    telemetry = json.loads((tmp_path / "quant_telemetry.json").read_text(encoding="utf-8"))
+    sides = {r["side"] for r in telemetry["ranked_entries"]}
+    assert "LONG" in sides and "SHORT" in sides

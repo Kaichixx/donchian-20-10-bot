@@ -36,9 +36,16 @@ BOT_PREFIXES = {
     "donchian": "donchian_",
     "mean_reversion": "meanrev_",
     "crypto_turnover": "crypto_",
+    "turbo_margin": "turbo_",
 }
 
-MANIFEST_BOT_ORDER = ["donchian", "mean_reversion", "crypto_turnover", "briefing"]
+MANIFEST_BOT_ORDER = [
+    "turbo_margin",
+    "crypto_turnover",
+    "donchian",
+    "mean_reversion",
+    "briefing",
+]
 
 # Keys that must NEVER appear in public docs/data/*.json snapshots
 FORBIDDEN_PUBLIC_KEYS = frozenset({
@@ -148,6 +155,8 @@ def parse_bot_from_client_order_id(client_order_id: str | None) -> str:
         return "mean_reversion"
     if cid.startswith("crypto_"):
         return "crypto_turnover"
+    if cid.startswith("turbo_"):
+        return "turbo_margin"
     return "manual"
 
 

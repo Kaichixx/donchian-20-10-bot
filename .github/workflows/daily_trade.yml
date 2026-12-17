@@ -17,9 +17,10 @@ on:
         type: choice
         options:
           - all
+          - turbo_margin
+          - crypto_turnover
           - donchian
           - mean_reversion
-          - crypto_turnover
           - briefing
       test_order:
         description: 'Optional manual test order (never runs on schedule)'
@@ -59,7 +60,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Donchian 20/10 Trend Bot (50% sleeve)
+      - name: Run Donchian 20/10 Trend Bot (Reg T Margin Enabled)
         if: >-
           (github.event_name == 'schedule') ||
           (github.event.inputs.test_order != '' && github.event.inputs.test_order != 'none') ||
@@ -69,6 +70,7 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           DONCHIAN_ALLOC_PCT: ${{ vars.DONCHIAN_ALLOC_PCT || '0.50' }}
+          USE_REGT_MARGIN: 'true'
           TEST_ORDER: ${{ github.event.inputs.test_order || 'none' }}
           CRON_SCHEDULE: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -78,7 +80,7 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python -m bot.donchian_bot
 
-      - name: Run Mean-Reversion Bot (Connors RSI(2)+IBS, 30% sleeve)
+      - name: Run Mean-Reversion Bot (Connors RSI(2)+IBS, Reg T Margin Enabled)
         if: >-
           !cancelled() && ((github.event_name == 'schedule') ||
           ((github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
@@ -87,6 +89,7 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           MEANREV_ALLOC_PCT: ${{ vars.MEANREV_ALLOC_PCT || '0.30' }}
+          USE_REGT_MARGIN: 'true'
           CRON_SCHEDULE: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
@@ -95,7 +98,22 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python -m bot.mean_reversion_bot
 
-      - name: Run Crypto Turnover + Kalman Bot (24/7, 20% sleeve)
+      - name: Run Turbo Margin L/S Bot (Full-Force Paper 3x ETFs + Margin)
+        if: >-
+          !cancelled() && ((github.event_name == 'schedule') ||
+          ((github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
+           (github.event.inputs.bot == 'all' || github.event.inputs.bot == 'turbo_margin')))
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.0' }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python -m bot.turbo_margin_bot
+
+      - name: Run Crypto Turnover + Kalman Bot (24/7, 40% sleeve)
         if: >-
           !cancelled() && ((github.event_name == 'schedule') ||
           ((github.event.inputs.test_order == 'none' || github.event.inputs.test_order == '') &&
@@ -103,7 +121,7 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
-          CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.20' }}
+          CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.40' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

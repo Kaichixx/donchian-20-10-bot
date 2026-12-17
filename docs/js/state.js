@@ -30,7 +30,14 @@ export const BOT_META = Object.freeze({
     label: "CRYPTO",
     name: "Crypto Turnover + Kalman",
     prefix: "crypto_",
-    allocationPct: 20,
+    allocationPct: 40,
+  }),
+  turbo_margin: Object.freeze({
+    id: "turbo_margin",
+    label: "TURBO",
+    name: "Turbo Margin L/S (Full Force)",
+    prefix: "turbo_",
+    allocationPct: 300,
   }),
   manual: Object.freeze({
     id: "manual",
@@ -91,7 +98,7 @@ export function parseIsoUtcMs(ts) {
 }
 
 /**
- * Map an Alpaca `client_order_id` to 'donchian', 'mean_reversion', or 'manual'.
+ * Map an Alpaca `client_order_id` to 'donchian', 'mean_reversion', 'crypto_turnover', 'turbo_margin', or 'manual'.
  * Matches `bot/common.py:parse_bot_from_client_order_id` exact prefix rules.
  */
 export function parseBotFromClientOrderId(clientOrderId) {
@@ -110,6 +117,9 @@ export function parseBotFromClientOrderId(clientOrderId) {
   }
   if (cid.startsWith("crypto_")) {
     return "crypto_turnover";
+  }
+  if (cid.startsWith("turbo_")) {
+    return "turbo_margin";
   }
   return "manual";
 }

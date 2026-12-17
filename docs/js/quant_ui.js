@@ -56,10 +56,16 @@ export function renderTurnoverRankerHtml(telemetry, botFilter = "all") {
         ? `<span class="badge badge-open">${escapeHtml(String(r?.signal || "RANKED"))}</span>`
         : `<span class="badge badge-skip">SKIP NEG EDGE</span>`;
 
+      const side = String(r?.side || "LONG").toUpperCase();
+      const sideBadge =
+        side === "SHORT"
+          ? `<span class="badge badge-skip" style="margin-left:4px;">SHORT</span>`
+          : `<span class="badge badge-neutral" style="margin-left:4px;">LONG</span>`;
+
       return `
         <tr class="${isPos ? "" : "row-muted"}">
           <td class="mono muted">#${i + 1}</td>
-          <td class="mono"><strong>${escapeHtml(String(r?.symbol || "—"))}</strong></td>
+          <td class="mono"><strong>${escapeHtml(String(r?.symbol || "—"))}</strong>${sideBadge}</td>
           <td>${renderBotBadge(r?.bot)}</td>
           <td class="num mono">${formatNumber(pKalman, 1)}%</td>
           <td class="num mono ${scoreCls}">${edgePct >= 0 ? "+" : ""}${formatNumber(edgePct, 2)}%</td>
@@ -94,10 +100,11 @@ export function renderTurnoverRankerHtml(telemetry, botFilter = "all") {
 /**
  * Render the Multi-Factor Ensemble radial gauge + factor breakdown.
  */
-export function renderEnsembleGaugeHtml(telemetry, preferredBot = "crypto_turnover") {
+export function renderEnsembleGaugeHtml(telemetry, preferredBot = "turbo_margin") {
   const byBot = telemetry?.ensembles_by_bot || {};
   const ens =
     byBot[preferredBot] ||
+    byBot.turbo_margin ||
     byBot.crypto_turnover ||
     byBot.donchian ||
     byBot.mean_reversion ||

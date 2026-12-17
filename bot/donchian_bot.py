@@ -77,7 +77,7 @@ SL_ATR_MULT = 2.5
 DEFAULT_ALLOC_PCT = 0.60
 USE_FULL_BALANCE = True
 MAX_SINGLE_POS_PCT = 0.25  # Max 25% of Donchian sleeve per position
-USE_REGT_MARGIN = False
+USE_REGT_MARGIN = os.getenv("USE_REGT_MARGIN", "false").strip().lower() == "true"
 
 
 def compute_signals_from_df(
