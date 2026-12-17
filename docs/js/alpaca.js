@@ -8,7 +8,7 @@ export const PAPER_BASE_URL = "https://paper-api.alpaca.markets";
 export const PERIOD_TIMEFRAME_MAP = Object.freeze({
   "1D": "5Min",
   "1W": "15Min",
-  "1M": "1H",
+  "1M": "1D",
   "3M": "1D",
 });
 
