@@ -8,8 +8,8 @@ Rules (Daily, Long-Only):
 - Runs in DRY-RUN mode automatically if ALPACA_API_KEY / ALPACA_SECRET_KEY are unset.
 """
 
+import math
 import os
-import sys
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -40,77 +40,118 @@ def get_alpaca_headers():
     }
 
 
+def _raise_alpaca_error(r: requests.Response, method: str, path: str):
+    raise RuntimeError(f"Alpaca {method} {path} failed ({r.status_code}): {r.text}")
+
+
 def alpaca_get(path, headers):
     r = requests.get(f"{PAPER_BASE_URL}{path}", headers=headers, timeout=15)
-    r.raise_for_status()
+    if not r.ok:
+        _raise_alpaca_error(r, "GET", path)
     return r.json()
 
 
 def alpaca_post(path, payload, headers):
     r = requests.post(f"{PAPER_BASE_URL}{path}", json=payload, headers=headers, timeout=15)
-    r.raise_for_status()
+    if not r.ok:
+        _raise_alpaca_error(r, "POST", path)
     return r.json()
 
 
 def alpaca_delete(path, headers):
     r = requests.delete(f"{PAPER_BASE_URL}{path}", headers=headers, timeout=15)
-    if r.status_code not in (200, 204, 404):
-        r.raise_for_status()
+    if r.status_code == 404:
+        return
+    if not r.ok:
+        _raise_alpaca_error(r, "DELETE", path)
+
+
+def wait_for_order_fill(order_id: str, headers: dict, timeout_sec: int = 30) -> dict:
+    terminal_statuses = ("filled", "canceled", "expired", "rejected", "replaced")
+    order = {}
+    attempts = max(1, timeout_sec // 2)
+    for _ in range(attempts):
+        time.sleep(2)
+        order = alpaca_get(f"/v2/orders/{order_id}", headers)
+        if order.get("status") in terminal_statuses:
+            return order
+    return order
 
 
 def send_notification(title: str, body: str):
     """Send daily trade/status notification to ntfy, Telegram, and/or Discord if configured."""
+    configured = False
+
     ntfy_topic = os.getenv("NTFY_TOPIC", "").strip()
     if ntfy_topic:
+        configured = True
         try:
-            requests.post(
+            r = requests.post(
                 f"https://ntfy.sh/{ntfy_topic}",
                 data=body.encode("utf-8"),
                 headers={"Title": title},
                 timeout=10,
             )
+            r.raise_for_status()
             print(f"[NOTIFY] Sent to ntfy topic: {ntfy_topic}")
         except Exception as e:
-            print(f"[NOTIFY WARN] ntfy failed: {e}")
+            resp = getattr(e, "response", None)
+            detail = f" ({resp.status_code}): {resp.text}" if resp is not None else f": {e}"
+            print(f"[NOTIFY WARN] ntfy failed{detail}")
 
     tg_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     tg_chat = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if tg_token and tg_chat:
+        configured = True
         try:
-            requests.post(
+            r = requests.post(
                 f"https://api.telegram.org/bot{tg_token}/sendMessage",
                 json={"chat_id": tg_chat, "text": f"{title}\n\n{body}"},
                 timeout=10,
             )
+            r.raise_for_status()
             print("[NOTIFY] Sent to Telegram")
         except Exception as e:
-            print(f"[NOTIFY WARN] Telegram failed: {e}")
+            resp = getattr(e, "response", None)
+            detail = f" ({resp.status_code}): {resp.text}" if resp is not None else f": {e}"
+            print(f"[NOTIFY WARN] Telegram failed{detail}")
 
     discord_url = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
     if discord_url:
+        configured = True
         try:
-            requests.post(
+            r = requests.post(
                 discord_url,
                 json={"content": f"**{title}**\n```\n{body}\n```"},
                 timeout=10,
             )
+            r.raise_for_status()
             print("[NOTIFY] Sent to Discord")
         except Exception as e:
-            print(f"[NOTIFY WARN] Discord failed: {e}")
+            resp = getattr(e, "response", None)
+            detail = f" ({resp.status_code}): {resp.text}" if resp is not None else f": {e}"
+            print(f"[NOTIFY WARN] Discord failed{detail}")
+
+    if not configured:
+        print("[NOTIFY] No notification channel configured (set NTFY_TOPIC, TELEGRAM_*, or DISCORD_WEBHOOK_URL in GitHub Secrets).")
 
 
 def fetch_signals(symbol: str) -> dict:
     df = yf.download(symbol, period="18mo", interval="1d", auto_adjust=True, progress=False)
-    if df is None or len(df) < TREND_LEN + 5:
-        raise ValueError(f"Insufficient daily data for {symbol}")
+    if df is None or len(df) == 0:
+        raise ValueError(f"No daily data returned for {symbol}")
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     df = df.dropna(subset=["Open", "High", "Low", "Close"]).copy()
+    df = df[~df.index.duplicated(keep="last")]
 
     # Use last fully completed daily bar (exclude today's partial candle if market is open)
     now_ny = datetime.now(ZoneInfo("America/New_York"))
-    if df.index[-1].date() == now_ny.date() and now_ny.hour < 16:
+    if len(df) > 0 and df.index[-1].date() == now_ny.date() and now_ny.hour < 16:
         df = df.iloc[:-1]
+
+    if len(df) < TREND_LEN + 2:
+        raise ValueError(f"Insufficient daily data for {symbol} ({len(df)} bars)")
 
     df["SMA200"] = df["Close"].rolling(TREND_LEN).mean()
     df["High20"] = df["High"].rolling(ENTRY_LEN).max().shift(1)
@@ -130,6 +171,9 @@ def fetch_signals(symbol: str) -> dict:
     lo10 = float(last["Low10"])
     atr = float(last["ATR"])
 
+    if any(np.isnan(v) for v in (close, sma200, hi20, lo10, atr)):
+        raise ValueError(f"NaN indicator values computed for {symbol}")
+
     return {
         "symbol": symbol,
         "date": str(df.index[-1].date()),
@@ -138,7 +182,7 @@ def fetch_signals(symbol: str) -> dict:
         "hi20": hi20,
         "lo10": lo10,
         "atr": atr,
-        "stop_px": round(close - atr * SL_ATR_MULT, 2),
+        "stop_px": round(max(0.01, close - atr * SL_ATR_MULT), 2),
         "buy_signal": close > sma200 and close > hi20,
         "exit_signal": close < lo10,
         "bull_regime": close > sma200,
@@ -168,13 +212,7 @@ def run_test_order(test_mode: str, headers: dict):
         oid = order["id"]
         print(f"BUY ORDER SUBMITTED | ID: {oid} | Status: {order['status']}")
 
-        filled = order
-        for _ in range(6):
-            time.sleep(2)
-            filled = alpaca_get(f"/v2/orders/{oid}", headers)
-            if filled.get("status") == "filled":
-                break
-
+        filled = wait_for_order_fill(oid, headers, timeout_sec=12)
         if filled.get("status") != "filled":
             print(f"Order not yet filled (status={filled.get('status')}). Check Alpaca dashboard.")
             return
@@ -191,7 +229,8 @@ def run_test_order(test_mode: str, headers: dict):
         except Exception:
             pass
 
-        sell_qty_str = f"{sell_qty:.6f}".rstrip("0").rstrip(".")
+        sell_qty_floored = math.floor(sell_qty * 1_000_000) / 1_000_000
+        sell_qty_str = f"{sell_qty_floored:.6f}".rstrip("0").rstrip(".")
         tp_order = alpaca_post("/v2/orders", {
             "symbol": "BTC/USD",
             "qty": sell_qty_str,
@@ -225,18 +264,30 @@ def run_test_order(test_mode: str, headers: dict):
         for o in orders:
             fp = o.get("filled_avg_price") or "-"
             print(f"  {o['created_at'][:19]} | {o['symbol']} | {o['side'].upper()} {o['type']} | Status: {o['status']} | FillPx: {fp} | Limit: {o.get('limit_price') or '-'}")
+    elif test_mode == "test_notify":
+        now_tr = datetime.now(ZoneInfo("Europe/Istanbul")).strftime("%Y-%m-%d %H:%M TR")
+        send_notification("Donchian 20/10 Test Alert", f"Test notification successful at {now_tr}.")
+    else:
+        print(f"[WARN] Unknown TEST_ORDER mode: {test_mode}")
 
 
 def main():
     now_ny = datetime.now(ZoneInfo("America/New_York"))
     is_scheduled = os.getenv("GITHUB_EVENT_NAME", "") == "schedule"
+    cron_schedule = os.getenv("CRON_SCHEDULE", "").strip()
     test_mode = os.getenv("TEST_ORDER", "none").strip()
 
-    # Prevent duplicate execution during DST dual-cron window (run only 09:30-10:15 NY on schedule)
+    # Prevent duplicate execution during DST dual-cron window and absorb GitHub Actions cron delays
     if is_scheduled:
+        is_edt = now_ny.utcoffset().total_seconds() == -4 * 3600
+        expected_cron = "35 13 * * 1-5" if is_edt else "35 14 * * 1-5"
+        if cron_schedule and cron_schedule != expected_cron:
+            print(f"Skipping cron '{cron_schedule}' (active NY schedule is '{expected_cron}' for {now_ny.tzname()}).")
+            return
+
         mins = now_ny.hour * 60 + now_ny.minute
-        if not (9 * 60 + 25 <= mins <= 10 * 60 + 20):
-            print(f"Outside scheduled NY Open window ({now_ny.strftime('%H:%M %Z')}). Skipping.")
+        if not (9 * 60 + 30 <= mins <= 15 * 60 + 45):
+            print(f"Outside scheduled NY market window ({now_ny.strftime('%H:%M %Z')}). Skipping.")
             return
 
     headers = get_alpaca_headers()
@@ -245,7 +296,11 @@ def main():
 
     if not is_scheduled and test_mode != "none":
         if dry_run:
-            print("[DRY-RUN] Cannot place test order without Alpaca API keys.")
+            if test_mode == "test_notify":
+                now_tr = datetime.now(ZoneInfo("Europe/Istanbul")).strftime("%Y-%m-%d %H:%M TR")
+                send_notification("Donchian 20/10 Test Alert", f"Test notification successful at {now_tr}.")
+            else:
+                print("[DRY-RUN] Cannot place test order without Alpaca API keys.")
             return
         run_test_order(test_mode, headers)
         return
@@ -253,16 +308,18 @@ def main():
     open_positions = {}
     equity = 25000.0
     cash = 25000.0
+    market_open = False
 
     if not dry_run:
         clock = alpaca_get("/v2/clock", headers)
-        if is_scheduled and not clock.get("is_open", False):
+        market_open = bool(clock.get("is_open", False))
+        if is_scheduled and not market_open:
             print("US market is closed today (holiday/weekend). Exiting cleanly.")
             return
         acct = alpaca_get("/v2/account", headers)
         equity = float(acct["equity"])
         cash = float(acct["cash"])
-        print(f"Account Equity: ${equity:,.2f} | Cash: ${cash:,.2f}")
+        print(f"Account Equity: ${equity:,.2f} | Cash: ${cash:,.2f} | Market Open: {market_open}")
 
         for p in alpaca_get("/v2/positions", headers):
             open_positions[p["symbol"]] = {
@@ -302,51 +359,91 @@ def main():
         print("\n[DRY-RUN] Set ALPACA_API_KEY and ALPACA_SECRET_KEY in GitHub Secrets to enable live Paper Trading orders.")
         return
 
-    executed = []
+    if not market_open:
+        print("\n[INFO] US market is currently closed; skipping stock order execution.")
+        now_tr = datetime.now(ZoneInfo("Europe/Istanbul")).strftime("%Y-%m-%d %H:%M TR")
+        body_parts = [
+            f"Time: {now_tr}",
+            f"Equity: ${equity:,.2f} | Cash: ${cash:,.2f}",
+            "Trades: None (US market closed)",
+            "",
+            "Signals:",
+            *scan_lines,
+        ]
+        send_notification("Donchian 20/10 Scan (Market Closed)", "\n".join(body_parts))
+        return
 
-    # 1) Process exits first
+    executed = []
+    any_exited = False
+
+    # 1) Process exits first (atomic cancel + liquidate)
     for s in signals:
         sym = s["symbol"]
         if sym in open_positions and s["exit_signal"]:
             print(f"Closing {sym} (10-day low exit)...")
-            orders = alpaca_get(f"/v2/orders?status=open&symbols={sym}", headers)
-            for o in orders:
-                alpaca_delete(f"/v2/orders/{o['id']}", headers)
-            alpaca_delete(f"/v2/positions/{sym}", headers)
-            open_positions.pop(sym, None)
-            executed.append(f"EXIT {sym} (10D Low)")
+            try:
+                alpaca_delete(f"/v2/positions/{sym}?cancel_orders=true", headers)
+                open_positions.pop(sym, None)
+                executed.append(f"EXIT {sym} (10D Low)")
+                any_exited = True
+            except Exception as e:
+                print(f"[ERROR] Failed to close {sym}: {e}")
 
-    # Refresh cash after exits
+    if any_exited:
+        time.sleep(3)
+
+    # Refresh cash & open orders after exits
     acct = alpaca_get("/v2/account", headers)
+    equity = float(acct["equity"])
     cash = float(acct["cash"])
+    open_orders = alpaca_get("/v2/orders?status=open", headers)
+    pending_buys = {o["symbol"] for o in open_orders if o.get("side") == "buy"}
 
-    # 2) Process new entries with protective 2.5x ATR Stop Loss
+    # 2) Process new entries: wait for market fill, then attach GTC protective 2.5x ATR Stop Loss
     for s in signals:
         sym = s["symbol"]
-        if sym not in open_positions and s["buy_signal"]:
+        if sym not in open_positions and sym not in pending_buys and s["buy_signal"]:
             alloc = min(cash * 0.98, slot_budget)
             qty = int(alloc // s["close"])
             if qty <= 0:
                 print(f"Skipping {sym}: insufficient cash (${cash:,.2f}) for 1 share.")
                 continue
-            print(f"Buying {qty} shares of {sym} with protective stop @ ${s['stop_px']:.2f}...")
-            alpaca_post("/v2/orders", {
-                "symbol": sym,
-                "qty": str(qty),
-                "side": "buy",
-                "type": "market",
-                "time_in_force": "day",
-            }, headers)
-            alpaca_post("/v2/orders", {
-                "symbol": sym,
-                "qty": str(qty),
-                "side": "sell",
-                "type": "stop",
-                "stop_price": str(s["stop_px"]),
-                "time_in_force": "gtc",
-            }, headers)
-            cash -= qty * s["close"]
-            executed.append(f"BUY {qty} {sym} @ ~${s['close']:.2f} (SL ${s['stop_px']:.2f})")
+            print(f"Buying {qty} shares of {sym} (market day)...")
+            try:
+                buy_order = alpaca_post("/v2/orders", {
+                    "symbol": sym,
+                    "qty": str(qty),
+                    "side": "buy",
+                    "type": "market",
+                    "time_in_force": "day",
+                }, headers)
+                filled = wait_for_order_fill(buy_order["id"], headers, timeout_sec=30)
+                if filled.get("status") == "filled":
+                    fill_px = float(filled["filled_avg_price"])
+                    fill_qty = str(filled["filled_qty"])
+                    stop_px = round(max(0.01, fill_px - s["atr"] * SL_ATR_MULT), 2)
+                    print(f"Filled {fill_qty} {sym} @ ${fill_px:,.2f}; placing GTC stop @ ${stop_px:.2f}...")
+                    alpaca_post("/v2/orders", {
+                        "symbol": sym,
+                        "qty": fill_qty,
+                        "side": "sell",
+                        "type": "stop",
+                        "stop_price": str(stop_px),
+                        "time_in_force": "gtc",
+                    }, headers)
+                    cash -= float(fill_qty) * fill_px
+                    executed.append(f"BUY {fill_qty} {sym} @ ${fill_px:.2f} (SL ${stop_px:.2f})")
+                else:
+                    status = filled.get("status", "unknown")
+                    print(f"[WARN] {sym} buy not filled within 30s (status={status}); skipping stop order.")
+                    executed.append(f"PENDING BUY {qty} {sym} (status={status})")
+            except Exception as e:
+                print(f"[ERROR] Failed entry/stop for {sym}: {e}")
+
+    # Refresh account balances once more for exact post-trade notification
+    acct = alpaca_get("/v2/account", headers)
+    equity = float(acct["equity"])
+    cash = float(acct["cash"])
 
     # 3) Send daily phone/chat notification
     now_tr = datetime.now(ZoneInfo("Europe/Istanbul")).strftime("%Y-%m-%d %H:%M TR")

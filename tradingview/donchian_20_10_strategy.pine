@@ -32,28 +32,29 @@ var float stopPx = na
 
 // ===== Execution =====
 if longEntry
-    stopPx := close - atr * slAtrMult
+    stopPx := math.max(syminfo.mintick, close - atr * slAtrMult)
     strategy.entry("Long", strategy.long, alert_message="DONCHIAN BUY {{ticker}} @ {{close}}")
     strategy.exit("SL", from_entry="Long", stop=stopPx, alert_message="DONCHIAN STOP {{ticker}} @ {{close}}")
 
 if longExit
     strategy.close("Long", comment="10D Low Exit", alert_message="DONCHIAN EXIT {{ticker}} @ {{close}}")
 
-if strategy.position_size == 0
+if strategy.position_size == 0 and not longEntry
     stopPx := na
+    strategy.cancel("SL")
 
 // ===== Plots =====
 plot(sma200, "200 SMA", color=color.gray, linewidth=2)
 plot(hi20,   "20D High (Buy)",  color=color.new(color.green, 20), linewidth=1)
 plot(lo10,   "10D Low (Exit)",  color=color.new(color.orange, 20), linewidth=1)
-plot(strategy.position_size > 0 ? stopPx : na, "ATR Stop", color=color.red, style=plot.style_linebr, linewidth=2)
+plot(strategy.position_size > 0 or longEntry ? stopPx : na, "ATR Stop", color=color.red, style=plot.style_linebr, linewidth=2)
 
 bgcolor(bullRegime ? color.new(color.green, 95) : color.new(color.red, 95), title="200 SMA Regime")
 
 // ===== Live Dashboard (no calc_on_every_tick warning) =====
 var table dash = table.new(position.top_right, 2, 6, bgcolor=color.new(#131722, 15), border_width=1, border_color=color.new(color.gray, 65))
 if showDash and (barstate.islastconfirmedhistory or barstate.isrealtime)
-    float wr = strategy.closedtrades > 0 ? (strategy.wintrades / strategy.closedtrades) * 100.0 : na
+    float wr = strategy.closedtrades > 0 ? (float(strategy.wintrades) / float(strategy.closedtrades)) * 100.0 : na
     float pf = math.abs(strategy.grossloss) > 0 ? strategy.grossprofit / math.abs(strategy.grossloss) : na
     string status = strategy.position_size > 0 ? "LONG ACTIVE" : bullRegime ? "WAIT BREAKOUT" : "CASH (<200 SMA)"
     color stCol   = strategy.position_size > 0 ? color.green : bullRegime ? color.orange : color.gray
@@ -74,4 +75,4 @@ if showDash and (barstate.islastconfirmedhistory or barstate.isrealtime)
     table.cell(dash, 1, 4, (na(wr) ? "-" : str.tostring(wr, "#.1") + "%") + " | PF " + (na(pf) ? "-" : str.tostring(pf, "#.2")) + " (" + str.tostring(strategy.closedtrades) + ")", text_color=color.white, text_size=size.small, text_halign=text.align_right)
 
     table.cell(dash, 0, 5, "Net / Max DD", text_color=color.silver, text_size=size.small, text_halign=text.align_left)
-    table.cell(dash, 1, 5, "$" + str.tostring(strategy.netprofit, "#,###") + " | -$" + str.tostring(strategy.max_drawdown, "#,###"), text_color=strategy.netprofit >= 0 ? color.lime : color.red, text_size=size.small, text_halign=text.align_right)
+    table.cell(dash, 1, 5, "$" + str.tostring(strategy.netprofit, "#,##0") + " | -$" + str.tostring(strategy.max_drawdown, "#,##0"), text_color=strategy.netprofit >= 0 ? color.lime : color.red, text_size=size.small, text_halign=text.align_right)

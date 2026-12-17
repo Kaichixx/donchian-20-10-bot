@@ -3,7 +3,7 @@ name: Daily Donchian 20/10 Paper Trade
 on:
   schedule:
     # Runs Mon-Fri at 13:35 UTC (09:35 EDT) and 14:35 UTC (09:35 EST)
-    # The Python script checks America/New_York time so it only executes once per day.
+    # The Python script filters by CRON_SCHEDULE vs active NY DST so it executes once per trading day.
     - cron: '35 13 * * 1-5'
     - cron: '35 14 * * 1-5'
   workflow_dispatch:
@@ -16,19 +16,24 @@ on:
         options:
           - none
           - check_status
+          - test_notify
           - crypto_50_btc
           - crypto_10k_btc_tp
           - stock_1_aapl
+
+concurrency:
+  group: donchian-daily-trade
+  cancel-in-progress: false
 
 jobs:
   trade:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -40,6 +45,7 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           TEST_ORDER: ${{ github.event.inputs.test_order || 'none' }}
+          CRON_SCHEDULE: ${{ github.event.schedule }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
