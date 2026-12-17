@@ -329,14 +329,14 @@ def run_bot(
 
         equity = float(account.get("equity", 0.0) or 0.0)
         cash = float(account.get("cash", 0.0) or 0.0)
-        sleeve_budget = max(0.0, min(equity * sleeve_pct, cash))
+        sleeve_target = max(0.0, equity * sleeve_pct)
 
         # Compute current market value held by this bot
         price_by_sym = {r["symbol"]: r["close"] for r in analyses}
         bot_deployed = sum(
             qty * price_by_sym.get(sym, 0.0) for sym, qty in owned_by_sym.items() if qty > 0
         )
-        available_budget = max(0.0, sleeve_budget - bot_deployed)
+        available_budget = max(0.0, min(cash * 0.98, sleeve_target - bot_deployed))
         max_slot_dollars = equity * sleeve_pct * MAX_SINGLE_POS_PCT
 
         # 1. Exits first (free capital for higher-ranked setups)
