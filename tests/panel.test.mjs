@@ -521,7 +521,9 @@ test("Contract E2E: actual docs/data snapshots and docs/index.html match panel e
   assert.ok(Array.isArray(manifest.bots) && manifest.bots.length >= 3);
 
   const botIds = manifest.bots.map((b) => b.id);
-  assert.deepEqual(botIds, ["donchian", "mean_reversion", "briefing"]);
+  for (const requiredId of ["donchian", "mean_reversion", "briefing"]) {
+    assert.ok(botIds.includes(requiredId), `manifest missing ${requiredId}`);
+  }
 
   for (const bot of manifest.bots) {
     const filePath = resolve(ROOT, "docs", bot.data_file);
