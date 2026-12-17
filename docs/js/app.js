@@ -44,6 +44,16 @@ import {
 
 const controlGuard = createControlGuard();
 
+const RISK_STORAGE_KEY = "qd_risk_pressure_config";
+
+const RISK_PRESETS = {
+  safe: { label: "SAFE", leverage: 1.0, slotPct: 20, kalmanTrigger: 58, atrStop: 2.5 },
+  balanced: { label: "BALANCED", leverage: 1.5, slotPct: 25, kalmanTrigger: 56, atrStop: 2.0 },
+  aggressive: { label: "AGGRESSIVE", leverage: 2.0, slotPct: 30, kalmanTrigger: 54, atrStop: 1.5 },
+  full_force: { label: "FULL FORCE", leverage: 3.0, slotPct: 35, kalmanTrigger: 52, atrStop: 1.0 },
+  overdrive: { label: "BLOOD OVERDRIVE", leverage: 4.0, slotPct: 45, kalmanTrigger: 50, atrStop: 0.8 },
+};
+
 const state = {
   mode: "demo", // 'live' | 'demo'
   activeAccount: "main", // 'main' | 'kai'
@@ -63,6 +73,7 @@ const state = {
   positions: [],
   orders: [],
   history: null,
+  riskConfig: { ...RISK_PRESETS.full_force, preset: "full_force" },
   publicData: {
     manifest: null,
     donchian: null,
@@ -109,9 +120,17 @@ function updateModeAndControlUi() {
       modeBadge.className = "badge badge-demo";
     }
   }
+  const mainHas = Boolean(loadCredentials(globalThis.localStorage, "main").keyId);
+  const kaiHas = Boolean(loadCredentials(globalThis.localStorage, "kai").keyId);
   el("account-switcher")
     ?.querySelectorAll("button[data-account]")
-    .forEach((b) => b.classList.toggle("active", b.getAttribute("data-account") === state.activeAccount));
+    .forEach((b) => {
+      const slot = b.getAttribute("data-account");
+      const isActive = slot === state.activeAccount;
+      b.classList.toggle("active", isActive);
+      const hasKey = slot === "kai" ? kaiHas : mainHas;
+      b.textContent = `${slot.toUpperCase()} ${hasKey ? "●" : "○"}`;
+    });
 
   const unlocked = controlGuard.isUnlocked();
   const toggleBtn = el("btn-control-toggle");
@@ -208,6 +227,9 @@ function renderPortfolioSection() {
   }
 
   renderEquityChartSection();
+  if (typeof renderRiskPressurePanel === "function") {
+    renderRiskPressurePanel();
+  }
 }
 
 function renderEquityChartSection() {
@@ -511,18 +533,23 @@ function schedulePolling() {
 
 /* ---------- Modals ---------- */
 
-function openKeysModal() {
+function openKeysModal(slotArg) {
   const modal = el("modal-keys");
   const keyInput = el("input-key-id");
   const secretInput = el("input-secret-key");
+  const slotSel = el("modal-account-slot");
   const errEl = el("keys-error");
   if (!modal) return;
 
+  const slot = typeof slotArg === "string" ? (slotArg === "kai" ? "kai" : "main") : state.activeAccount;
+  state.activeAccount = slot;
+  if (slotSel) slotSel.value = slot;
+
   const titleEl = el("modal-keys-title");
   if (titleEl) {
-    titleEl.textContent = `Connect Alpaca Paper Keys (${state.activeAccount.toUpperCase()})`;
+    titleEl.textContent = `Connect Alpaca Paper Keys (${slot.toUpperCase()})`;
   }
-  const saved = loadCredentials(globalThis.localStorage, state.activeAccount);
+  const saved = loadCredentials(globalThis.localStorage, slot);
   if (keyInput) keyInput.value = saved.keyId;
   if (secretInput) secretInput.value = saved.secretKey;
   if (errEl) {
@@ -625,6 +652,116 @@ function requestControlAction(action, { title, message, details }) {
 
 /* ---------- Event Wiring ---------- */
 
+function computeRiskPressurePct(cfg) {
+  const levScore = ((cfg.leverage - 1.0) / 3.0) * 50; // 0..50
+  const slotScore = ((cfg.slotPct - 10) / 40) * 20; // 0..20
+  const kalmanScore = ((65 - cfg.kalmanTrigger) / 15) * 18; // 0..18
+  const atrScore = ((3.0 - cfg.atrStop) / 2.2) * 12; // 0..12
+  return Math.max(5, Math.min(100, Math.round(levScore + slotScore + kalmanScore + atrScore)));
+}
+
+function renderRiskPressurePanel() {
+  const cfg = state.riskConfig;
+  const pct = computeRiskPressurePct(cfg);
+  const label =
+    pct >= 90 ? "BLOOD OVERDRIVE" : pct >= 70 ? "FULL FORCE" : pct >= 48 ? "AGGRESSIVE" : pct >= 28 ? "BALANCED" : "SAFE";
+
+  const badge = el("risk-pressure-badge");
+  if (badge) badge.textContent = `PRESSURE ${pct}% · ${label}`;
+
+  const fill = el("risk-pressure-fill");
+  if (fill) fill.style.width = `${pct}%`;
+
+  const kpiSleeve = el("kpi-sleeve");
+  if (kpiSleeve) kpiSleeve.textContent = `${label} (${cfg.leverage.toFixed(1)}x)`;
+
+  const equity = safeFloat(state.account?.equity, 100000);
+  const maxDeploy = equity * cfg.leverage;
+  const deployEl = el("risk-deploy-readout");
+  if (deployEl) {
+    deployEl.textContent = `Max Paper Deploy: ~${formatCurrency(maxDeploy, 0)} · Slot: ${cfg.slotPct}% · Trigger: p≥${cfg.kalmanTrigger}%`;
+  }
+
+  const setVal = (id, text) => {
+    const node = el(id);
+    if (node) node.textContent = text;
+  };
+  setVal("val-leverage", `${cfg.leverage.toFixed(1)}x`);
+  setVal("val-slot", `${cfg.slotPct}%`);
+  setVal("val-kalman", `${cfg.kalmanTrigger}%`);
+  setVal("val-atr", `${cfg.atrStop.toFixed(1)}× ATR`);
+
+  const setSlider = (id, v) => {
+    const node = el(id);
+    if (node) node.value = String(v);
+  };
+  setSlider("slider-leverage", cfg.leverage);
+  setSlider("slider-slot", cfg.slotPct);
+  setSlider("slider-kalman", cfg.kalmanTrigger);
+  setSlider("slider-atr", cfg.atrStop);
+
+  el("risk-presets")
+    ?.querySelectorAll("button[data-preset]")
+    .forEach((b) => b.classList.toggle("active", b.getAttribute("data-preset") === cfg.preset));
+}
+
+function saveRiskConfig() {
+  try {
+    globalThis.localStorage?.setItem(RISK_STORAGE_KEY, JSON.stringify(state.riskConfig));
+  } catch {
+    // Ignore
+  }
+}
+
+function loadRiskConfig() {
+  try {
+    const raw = globalThis.localStorage?.getItem(RISK_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") {
+      state.riskConfig = {
+        ...RISK_PRESETS.full_force,
+        ...parsed,
+        leverage: Math.max(1.0, Math.min(4.0, safeFloat(parsed.leverage, 3.0))),
+        slotPct: Math.max(10, Math.min(50, safeFloat(parsed.slotPct, 35))),
+        kalmanTrigger: Math.max(50, Math.min(65, safeFloat(parsed.kalmanTrigger, 52))),
+        atrStop: Math.max(0.8, Math.min(3.0, safeFloat(parsed.atrStop, 1.0))),
+      };
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+async function switchAccountSlot(nextSlot, { openModalIfEmpty = true } = {}) {
+  const cleanSlot = nextSlot === "kai" ? "kai" : "main";
+  state.activeAccount = cleanSlot;
+  saveActiveAccountSlot(globalThis.localStorage, cleanSlot);
+  const creds = loadCredentials(globalThis.localStorage, cleanSlot);
+  if (creds.keyId && creds.secretKey) {
+    state.client = new AlpacaBrowserClient(creds);
+    state.mode = "live";
+    showBanner(`Switched to ${cleanSlot.toUpperCase()} Alpaca Paper account.`, "success");
+    updateModeAndControlUi();
+    state.inFlight = false;
+    await refreshPortfolioData();
+  } else {
+    state.client = null;
+    state.mode = "demo";
+    updateModeAndControlUi();
+    state.inFlight = false;
+    await refreshPortfolioData();
+    showBanner(
+      `${cleanSlot.toUpperCase()} has no saved Paper keys in this browser yet — paste your ${cleanSlot.toUpperCase()} keys below to connect live.`,
+      "info"
+    );
+    if (openModalIfEmpty) {
+      openKeysModal(cleanSlot);
+    }
+  }
+}
+
+
 function bindEvents() {
   el("btn-dismiss-banner")?.addEventListener("click", hideBanner);
 
@@ -649,27 +786,65 @@ function bindEvents() {
     const btn = ev.target.closest("button[data-account]");
     if (!btn) return;
     const nextSlot = btn.getAttribute("data-account") === "kai" ? "kai" : "main";
-    if (nextSlot === state.activeAccount) return;
-    state.activeAccount = nextSlot;
-    saveActiveAccountSlot(globalThis.localStorage, nextSlot);
-    const creds = loadCredentials(globalThis.localStorage, nextSlot);
-    if (creds.keyId && creds.secretKey) {
-      state.client = new AlpacaBrowserClient(creds);
-      state.mode = "live";
-      showBanner(`Switched to ${nextSlot.toUpperCase()} Alpaca Paper account.`, "success");
-    } else {
-      state.client = null;
-      state.mode = "demo";
-      showBanner(
-        `Switched to ${nextSlot.toUpperCase()} slot (click "Connect Alpaca Keys" to save ${nextSlot.toUpperCase()} keys locally).`,
-        "info"
-      );
-    }
-    updateModeAndControlUi();
-    await refreshPortfolioData();
+    await switchAccountSlot(nextSlot, { openModalIfEmpty: true });
   });
 
-  el("btn-connect-keys")?.addEventListener("click", openKeysModal);
+  // Modal account slot dropdown sync
+  el("modal-account-slot")?.addEventListener("change", (ev) => {
+    const slot = ev.target.value === "kai" ? "kai" : "main";
+    state.activeAccount = slot;
+    saveActiveAccountSlot(globalThis.localStorage, slot);
+    const saved = loadCredentials(globalThis.localStorage, slot);
+    const keyInput = el("input-key-id");
+    const secretInput = el("input-secret-key");
+    const titleEl = el("modal-keys-title");
+    if (keyInput) keyInput.value = saved.keyId;
+    if (secretInput) secretInput.value = saved.secretKey;
+    if (titleEl) titleEl.textContent = `Connect Alpaca Paper Keys (${slot.toUpperCase()})`;
+    updateModeAndControlUi();
+  });
+
+  // Risk & Force Pressure presets + sliders
+  el("risk-presets")?.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-preset]");
+    if (!btn) return;
+    const key = btn.getAttribute("data-preset");
+    if (!key || !RISK_PRESETS[key]) return;
+    state.riskConfig = { ...RISK_PRESETS[key], preset: key };
+    saveRiskConfig();
+    renderRiskPressurePanel();
+  });
+
+  const bindRiskSlider = (id, prop, parseFn) => {
+    el(id)?.addEventListener("input", (ev) => {
+      state.riskConfig[prop] = parseFn(ev.target.value);
+      state.riskConfig.preset = "custom";
+      saveRiskConfig();
+      renderRiskPressurePanel();
+    });
+  };
+  bindRiskSlider("slider-leverage", "leverage", (v) => Number(v));
+  bindRiskSlider("slider-slot", "slotPct", (v) => Number(v));
+  bindRiskSlider("slider-kalman", "kalmanTrigger", (v) => Number(v));
+  bindRiskSlider("slider-atr", "atrStop", (v) => Number(v));
+
+  el("btn-copy-risk-vars")?.addEventListener("click", async () => {
+    const cfg = state.riskConfig;
+    const text = [
+      `TURBO_MAX_LEVERAGE=${cfg.leverage.toFixed(1)}`,
+      `TURBO_MAX_SLOT_PCT=${(cfg.slotPct / 100).toFixed(2)}`,
+      `CRYPTO_ALLOC_PCT=${Math.min(0.6, cfg.slotPct / 100).toFixed(2)}`,
+      `DONCHIAN_ALLOC_PCT=0.50`,
+    ].join("\n");
+    try {
+      await navigator.clipboard?.writeText(text);
+      showBanner("Copied GitHub Repo Variables to clipboard! Paste into Settings → Variables → Actions.", "success");
+    } catch {
+      showBanner(`Set these in GitHub Variables: ${text.replace(/\n/g, " | ")}`, "info");
+    }
+  });
+
+  el("btn-connect-keys")?.addEventListener("click", () => openKeysModal(state.activeAccount));
   el("btn-close-keys-modal")?.addEventListener("click", closeKeysModal);
 
   el("btn-demo-mode")?.addEventListener("click", () => {
@@ -887,11 +1062,13 @@ function init() {
     state.mode = "demo";
   }
 
+  loadRiskConfig();
   bindEvents();
   updateDualClock();
   state.clockTimer = setInterval(updateDualClock, 1000);
 
   updateModeAndControlUi();
+  renderRiskPressurePanel();
   loadPublicSnapshots();
   refreshPortfolioData();
   schedulePolling();

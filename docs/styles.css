@@ -1558,3 +1558,226 @@ body::after {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   BLOODLINE CRIMSON OVERRIDE + RISK PRESSURE PANEL STYLES
+   ========================================================================== */
+
+:root {
+  --jarvis-cyan: #dc2626;
+  --jarvis-cyan-bright: #ff1e42;
+  --jarvis-bg: #050203;
+  --jarvis-panel: rgba(16, 4, 7, 0.84);
+  --jarvis-border: rgba(220, 38, 38, 0.34);
+}
+
+body {
+  background-color: #050203 !important;
+  background-image:
+    linear-gradient(rgba(220, 38, 38, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(220, 38, 38, 0.06) 1px, transparent 1px),
+    radial-gradient(ellipse 85% 55% at 50% -10%, rgba(185, 28, 28, 0.28), transparent 68%),
+    radial-gradient(ellipse 65% 45% at 92% 100%, rgba(153, 27, 27, 0.2), transparent 62%) !important;
+}
+
+body::after {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(220, 38, 38, 0.07) 50%,
+    transparent
+  ) !important;
+}
+
+.top-header {
+  background: linear-gradient(180deg, rgba(28, 5, 10, 0.94), rgba(12, 3, 5, 0.9)) !important;
+  border: 1px solid rgba(220, 38, 38, 0.48) !important;
+  box-shadow:
+    0 0 32px rgba(220, 38, 38, 0.18),
+    inset 0 1px 0 rgba(255, 30, 66, 0.28) !important;
+}
+
+.brand-title {
+  color: #fff1f2 !important;
+  text-shadow: 0 0 16px rgba(220, 38, 38, 0.72) !important;
+}
+
+.jarvis-core-icon {
+  filter: drop-shadow(0 0 10px rgba(220, 38, 38, 0.85)) !important;
+}
+
+.hud-ticker-wrap {
+  background: rgba(14, 3, 6, 0.9) !important;
+  border-color: rgba(220, 38, 38, 0.38) !important;
+  box-shadow: inset 0 0 20px rgba(185, 28, 28, 0.16) !important;
+}
+
+.hud-ticker-wrap::before {
+  background: linear-gradient(90deg, #0e0306, transparent) !important;
+}
+
+.hud-ticker-wrap::after {
+  background: linear-gradient(270deg, #0e0306, transparent) !important;
+}
+
+.hud-ticker-sep {
+  color: rgba(239, 68, 68, 0.5) !important;
+}
+
+.card,
+.kpi-card {
+  background: rgba(16, 4, 7, 0.84) !important;
+  border: 1px solid rgba(220, 38, 38, 0.32) !important;
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 30, 66, 0.14) !important;
+}
+
+.card:hover,
+.kpi-card:hover {
+  border-color: rgba(255, 30, 66, 0.65) !important;
+  box-shadow:
+    0 10px 34px rgba(0, 0, 0, 0.65),
+    0 0 24px rgba(220, 38, 38, 0.24),
+    inset 0 1px 0 rgba(255, 77, 109, 0.28) !important;
+}
+
+.card::before {
+  border-top-color: #dc2626 !important;
+  border-left-color: #dc2626 !important;
+}
+
+.card::after {
+  border-bottom-color: #ff1e42 !important;
+  border-right-color: #ff1e42 !important;
+}
+
+.card-title {
+  color: #ffe4e6 !important;
+}
+
+.card-title::before {
+  color: #ef4444 !important;
+}
+
+.clock-chip {
+  border-color: rgba(220, 38, 38, 0.48) !important;
+  background: rgba(24, 5, 9, 0.9) !important;
+  box-shadow: 0 0 14px rgba(220, 38, 38, 0.2) !important;
+}
+
+.btn-primary,
+.pill-btn.active {
+  background: linear-gradient(135deg, #991b1b, #dc2626) !important;
+  border-color: #ef4444 !important;
+  color: #fff1f2 !important;
+  box-shadow: 0 0 14px rgba(220, 38, 38, 0.38) !important;
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, #b91c1c, #ef4444) !important;
+}
+
+.ensemble-ring-svg {
+  filter: drop-shadow(0 0 14px rgba(220, 38, 38, 0.45)) !important;
+}
+
+.kalman-svg polyline:last-of-type {
+  filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.9)) !important;
+}
+
+.trace-cursor {
+  background: #ef4444 !important;
+}
+
+/* Risk & Force Pressure Control Panel */
+.risk-panel-card {
+  margin-bottom: 18px;
+}
+
+.risk-pressure-meter {
+  margin-bottom: 14px;
+}
+
+.risk-meter-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.78rem;
+  margin-bottom: 6px;
+}
+
+.risk-meter-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(127, 29, 29, 0.35);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  overflow: hidden;
+}
+
+.risk-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7f1d1d 0%, #dc2626 55%, #ff1e42 100%);
+  box-shadow: 0 0 16px rgba(255, 30, 66, 0.75);
+  transition: width 0.25s ease;
+}
+
+.risk-sliders-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 900px) {
+  .risk-sliders-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .risk-sliders-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.risk-slider-box {
+  background: rgba(28, 6, 11, 0.75);
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.risk-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  color: #fecdd3;
+}
+
+.risk-slider-head strong {
+  color: #ff4d6d;
+}
+
+.blood-slider {
+  width: 100%;
+  accent-color: #dc2626;
+  cursor: pointer;
+}
+
+.risk-actions-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(220, 38, 38, 0.22);
+}

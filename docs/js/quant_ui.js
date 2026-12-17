@@ -163,11 +163,11 @@ export function renderEnsembleGaugeHtml(telemetry, preferredBot = "turbo_margin"
       <div class="ensemble-ring-wrap">
         <svg viewBox="0 0 140 140" class="ensemble-ring-svg" role="img" aria-label="Ensemble consensus ${pUpPct}% up">
           <g class="jarvis-orbit-slow">
-            <circle cx="70" cy="70" r="67" fill="none" stroke="rgba(56,189,248,0.28)" stroke-width="1" stroke-dasharray="6 4" />
+            <circle cx="70" cy="70" r="67" fill="none" stroke="rgba(220,38,38,0.45)" stroke-width="1.2" stroke-dasharray="6 4" />
             ${spokesSvg}
           </g>
           <g class="jarvis-orbit-rev">
-            <circle cx="70" cy="70" r="35" fill="none" stroke="rgba(103,232,249,0.25)" stroke-width="1" stroke-dasharray="3 5" />
+            <circle cx="70" cy="70" r="35" fill="none" stroke="rgba(255,30,66,0.42)" stroke-width="1" stroke-dasharray="3 5" />
           </g>
           <circle cx="70" cy="70" r="${radius}" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="7"></circle>
           <circle
@@ -180,7 +180,7 @@ export function renderEnsembleGaugeHtml(telemetry, preferredBot = "turbo_margin"
             transform="rotate(-90 70 70)"
           ></circle>
           <text x="70" y="67" text-anchor="middle" fill="#f8fafc" font-size="16" font-weight="700" class="mono">${pUpPct}%</text>
-          <text x="70" y="82" text-anchor="middle" fill="#67e8f9" font-size="8.5" class="mono">p_Up CORE</text>
+          <text x="70" y="82" text-anchor="middle" fill="#fca5a5" font-size="8.5" class="mono">p_Up CORE</text>
         </svg>
         <div class="ensemble-meta">
           <div class="mono"><strong>${escapeHtml(String(ens.symbol || "—"))}</strong> ${renderBotBadge(ens.bot)}</div>
@@ -253,8 +253,8 @@ export function renderKalmanChartSvg(telemetry, preferredBot = "crypto_turnover"
     <svg viewBox="0 0 ${w} ${h}" class="kalman-svg" role="img" aria-label="Kalman filter probability curve, latest ${latestPct}%">
       <defs>
         <linearGradient id="kalmanAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32" />
-          <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.01" />
+          <stop offset="0%" stop-color="#dc2626" stop-opacity="0.38" />
+          <stop offset="100%" stop-color="#dc2626" stop-opacity="0.02" />
         </linearGradient>
       </defs>
       <line x1="${padL}" y1="${y50}" x2="${w - padR}" y2="${y50}" stroke="rgba(148,163,184,0.25)" stroke-dasharray="3 3" />
@@ -263,11 +263,11 @@ export function renderKalmanChartSvg(telemetry, preferredBot = "crypto_turnover"
       <text x="4" y="${Number(y56) + 3}" fill="#4ade80" font-size="9" class="mono">56%</text>
       <polygon points="${areaPoints}" fill="url(#kalmanAreaGrad)" />
       <polyline fill="none" stroke="rgba(245,158,11,0.45)" stroke-width="1.3" stroke-dasharray="3 3" points="${rawPoints}" />
-      <polyline fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${kalmanPoints}" />
-      <circle cx="${latestX}" cy="${latestY}" r="4" fill="none" stroke="#38bdf8" stroke-width="1.5" class="kalman-ping" />
-      <circle cx="${latestX}" cy="${latestY}" r="3.8" fill="#67e8f9" stroke="#030712" stroke-width="1.5" />
-      <text x="${w - padR}" y="12" text-anchor="end" fill="#67e8f9" font-size="10" class="mono">Kalman p = ${latestPct}%</text>
-      <text x="${padL}" y="${h - 5}" fill="#64748b" font-size="9" class="mono">Amber dashed: raw p · Cyan glow: 1D Logit Kalman (Q=0.06, R=0.30)</text>
+      <polyline fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${kalmanPoints}" />
+      <circle cx="${latestX}" cy="${latestY}" r="4" fill="none" stroke="#ff1e42" stroke-width="1.6" class="kalman-ping" />
+      <circle cx="${latestX}" cy="${latestY}" r="3.8" fill="#fca5a5" stroke="#050203" stroke-width="1.5" />
+      <text x="${w - padR}" y="12" text-anchor="end" fill="#fca5a5" font-size="10" class="mono">Kalman p = ${latestPct}%</text>
+      <text x="${padL}" y="${h - 5}" fill="#9ca3af" font-size="9" class="mono">Amber dashed: raw p · Blood-Red glow: 1D Logit Kalman (Q=0.06, R=0.30)</text>
     </svg>
   `;
 }

@@ -14,13 +14,13 @@
         <div class="brand-group">
           <h1 class="brand-title">
             <svg class="jarvis-core-icon" viewBox="0 0 40 40" aria-hidden="true">
-              <circle class="jarvis-ring-outer" cx="20" cy="20" r="17" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="10 5" />
-              <circle class="jarvis-ring-inner" cx="20" cy="20" r="11" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="6 4" />
-              <circle class="jarvis-core-dot" cx="20" cy="20" r="4.5" fill="#67e8f9" />
+              <circle class="jarvis-ring-outer" cx="20" cy="20" r="17" fill="none" stroke="#dc2626" stroke-width="1.9" stroke-dasharray="10 5" />
+              <circle class="jarvis-ring-inner" cx="20" cy="20" r="11" fill="none" stroke="#ff1e42" stroke-width="1.6" stroke-dasharray="6 4" />
+              <circle class="jarvis-core-dot" cx="20" cy="20" r="4.5" fill="#fca5a5" />
             </svg>
-            JARVIS // QUANT DESK HUD
+            JARVIS // BLOODLINE QUANT HUD
           </h1>
-          <span id="mode-badge" class="badge badge-demo">DEMO MODE</span>
+          <span id="mode-badge" class="badge badge-demo">DEMO · MAIN</span>
           <span id="market-status-badge" class="badge badge-closed">MARKET —</span>
         </div>
 
@@ -68,7 +68,7 @@
     <!-- Live Scrolling HUD Ticker Tape -->
     <div id="hud-ticker-container" class="hud-ticker-wrap" aria-label="Live top-ranked quant signals">
       <div class="hud-ticker-track">
-        <span class="hud-ticker-item mono">JARVIS QUANT DESK // INITIALIZING LIVE TELEMETRY LINK...</span>
+        <span class="hud-ticker-item mono">JARVIS BLOODLINE HUD // INITIALIZING LIVE TELEMETRY LINK...</span>
       </div>
     </div>
 
@@ -106,10 +106,88 @@
         <span id="kpi-positions-sub" class="kpi-sub">Multi-Bot Ledger</span>
       </article>
       <article class="kpi-card">
-        <span class="kpi-label">Paper Mode</span>
-        <span id="kpi-sleeve" class="kpi-value num" style="font-size:1.0rem;color:#fb7185;">FULL FORCE (3x)</span>
-        <span class="kpi-sub">Turbo L/S · Crypto · Donchian · MR</span>
+        <span class="kpi-label">Force Mode</span>
+        <span id="kpi-sleeve" class="kpi-value num" style="font-size:1.0rem;color:#ff4d6d;">FULL FORCE (3.0x)</span>
+        <span id="kpi-force-sub" class="kpi-sub">Turbo L/S · Crypto · Donchian · MR</span>
       </article>
+    </section>
+
+    <!-- Force & Risk Pressure Control Panel -->
+    <section class="card risk-panel-card" aria-labelledby="heading-risk-pressure">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 id="heading-risk-pressure" class="card-title">Force &amp; Risk Pressure Control</h2>
+          <span id="risk-pressure-badge" class="badge badge-turbo">PRESSURE 78% · FULL FORCE</span>
+        </div>
+        <div id="risk-presets" class="pill-bar" role="group" aria-label="Risk pressure presets">
+          <button type="button" class="pill-btn" data-preset="safe">SAFE 1x</button>
+          <button type="button" class="pill-btn" data-preset="balanced">BALANCED 1.5x</button>
+          <button type="button" class="pill-btn" data-preset="aggressive">AGGRESSIVE 2x</button>
+          <button type="button" class="pill-btn active" data-preset="full_force">FULL FORCE 3x</button>
+          <button type="button" class="pill-btn" data-preset="overdrive">OVERDRIVE 4x</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="risk-pressure-meter">
+          <div class="risk-meter-labels">
+            <span class="mono muted">PRESSURE INDEX</span>
+            <span id="risk-deploy-readout" class="mono" style="color:#fca5a5;">Max Paper Deploy: ~$300,000 · Slot: 35%</span>
+          </div>
+          <div class="risk-meter-track">
+            <div id="risk-pressure-fill" class="risk-meter-fill" style="width:78%;"></div>
+          </div>
+        </div>
+
+        <div class="risk-sliders-grid">
+          <label class="risk-slider-box">
+            <div class="risk-slider-head">
+              <span>Force / Leverage Cap</span>
+              <strong id="val-leverage" class="mono">3.0x</strong>
+            </div>
+            <input id="slider-leverage" type="range" min="1.0" max="4.0" step="0.1" value="3.0" class="blood-slider" />
+          </label>
+
+          <label class="risk-slider-box">
+            <div class="risk-slider-head">
+              <span>Max Single Position Slot</span>
+              <strong id="val-slot" class="mono">35%</strong>
+            </div>
+            <input id="slider-slot" type="range" min="10" max="50" step="5" value="35" class="blood-slider" />
+          </label>
+
+          <label class="risk-slider-box">
+            <div class="risk-slider-head">
+              <span>Kalman Entry Trigger</span>
+              <strong id="val-kalman" class="mono">52%</strong>
+            </div>
+            <input id="slider-kalman" type="range" min="50" max="65" step="1" value="52" class="blood-slider" />
+          </label>
+
+          <label class="risk-slider-box">
+            <div class="risk-slider-head">
+              <span>Stop-Loss ATR Distance</span>
+              <strong id="val-atr" class="mono">1.0× ATR</strong>
+            </div>
+            <input id="slider-atr" type="range" min="0.8" max="3.0" step="0.1" value="1.0" class="blood-slider" />
+          </label>
+        </div>
+
+        <div class="risk-actions-row">
+          <span class="muted" style="font-size:0.76rem;">
+            Saved locally to your HUD. Sync to scheduled bots via GitHub Repo Variables:
+          </span>
+          <div class="controls-bar">
+            <button id="btn-copy-risk-vars" type="button" class="btn btn-xs">Copy Bot Env Vars</button>
+            <a
+              href="https://github.com/Kaichixx/donchian-20-10-bot/settings/variables/actions"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-xs btn-primary"
+              style="text-decoration:none;"
+            >Open GitHub Variables ↗</a>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Simultaneous Positions, Live Order Stream, and Equity Curve -->
@@ -402,6 +480,13 @@
           <strong>Privacy Guarantee:</strong> Keys are saved <strong>ONLY</strong> in your browser's
           <code>localStorage</code> and sent directly from your browser to
           <code>paper-api.alpaca.markets</code> — never sent to GitHub.
+        </div>
+        <div class="form-field">
+          <label for="modal-account-slot">Account Slot</label>
+          <select id="modal-account-slot" class="select-control" style="width:100%;">
+            <option value="main">MAIN Paper Account</option>
+            <option value="kai">KAI Paper Account</option>
+          </select>
         </div>
         <div class="form-field">
           <label for="input-key-id">APCA-API-KEY-ID (Paper)</label>
