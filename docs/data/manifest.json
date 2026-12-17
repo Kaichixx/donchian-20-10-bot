@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-17T17:10:22Z",
+  "updated_at": "2026-12-17T21:56:43Z",
   "bots": [
     {
       "id": "donchian",
@@ -10,7 +10,7 @@
       "prefix": "donchian_",
       "data_file": "data/bots/donchian.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T17:10:22Z"
+      "last_run_at": "2026-12-17T21:56:39Z"
     },
     {
       "id": "mean_reversion",
@@ -19,8 +19,8 @@
       "allocation_pct": 40,
       "prefix": "meanrev_",
       "data_file": "data/bots/mean_reversion.json",
-      "status": "ready",
-      "last_run_at": "2026-12-17T17:00:00Z"
+      "status": "ok",
+      "last_run_at": "2026-12-17T21:56:41Z"
     },
     {
       "id": "briefing",
@@ -29,8 +29,8 @@
       "allocation_pct": 0,
       "prefix": null,
       "data_file": "data/bots/briefing.json",
-      "status": "ready",
-      "last_run_at": "2026-12-17T17:00:00Z"
+      "status": "ok",
+      "last_run_at": "2026-12-17T21:56:43Z"
     }
   ]
 }
