@@ -1029,12 +1029,12 @@ test("GitHubActionsClient syncs variables (PATCH->404->POST), triggers workflows
   assert.ok(orchHtml.includes('data-action="run-workflow"'));
 });
 
-test("Execution Terminal DOM IDs and v6 service worker contract match", () => {
+test("Execution Terminal DOM IDs and v7 service worker contract match", () => {
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
   const swSrc = readFileSync(resolve(ROOT, "docs/sw.js"), "utf8");
   const appSrc = readFileSync(resolve(ROOT, "docs/js/app.js"), "utf8");
-  assert.ok(swSrc.includes("t-core-hud-v6"));
-  assert.ok(indexHtml.includes("?v=20261218c"));
+  assert.ok(swSrc.includes("t-core-hud-v7"));
+  assert.ok(indexHtml.includes("?v=20261218d"));
   assert.equal(/<(script|link)[^>]+https?:\/\//i.test(indexHtml), false);
 
   for (const id of [
@@ -1731,3 +1731,25 @@ test("AI telemetry summary, speech helpers, ticket parser, and thread renderer w
 
 
 
+
+test("Command sidebar nav targets and option proxies resolve to real HUD elements", async () => {
+  const { SIDEBAR_NAV, SIDEBAR_ACTIONS, renderSidebarHtml } = await import("../docs/js/sidebar.js");
+  const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
+  assert.ok(indexHtml.includes('src="./js/sidebar.js?v=20261218d"'));
+  assert.ok(SIDEBAR_NAV.length >= 10);
+  for (const n of SIDEBAR_NAV) {
+    if (n.target.startsWith("#")) {
+      assert.ok(indexHtml.includes(`id="${n.target.slice(1)}"`), `Missing sidebar target ${n.target}`);
+    } else {
+      assert.ok(indexHtml.includes(n.target.replace(/^\./, "")), `Missing sidebar class target ${n.target}`);
+    }
+  }
+  for (const a of SIDEBAR_ACTIONS) {
+    assert.ok(indexHtml.includes(`id="${a.proxy}"`), `Missing proxied button ${a.proxy}`);
+  }
+  const html = renderSidebarHtml();
+  assert.ok(html.includes('data-sb-nav="overview"'));
+  assert.ok(html.includes('id="btn-sidebar-collapse"'));
+  assert.ok(html.includes("releases/tag/android-latest"));
+  assert.equal(/<script/i.test(html), false);
+});
