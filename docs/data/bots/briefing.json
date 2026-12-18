@@ -3,7 +3,7 @@
   "bot_id": "briefing",
   "name": "VIX & Market Briefing",
   "type": "briefing",
-  "updated_at": "2026-12-18T07:38:20Z",
+  "updated_at": "2026-12-18T08:13:52Z",
   "vix": {
     "value": 20.38,
     "change_pct": -14.26,
@@ -94,7 +94,7 @@
       "title": "Asian stock markets head into weekend on AI-backed rally",
       "publisher": "AFP",
       "link": "https://finance.yahoo.com/markets/world-indices/articles/asian-stock-markets-head-weekend-024227207.html",
-      "published_at": "2026-12-18T02:42:27Z",
+      "published_at": "2026-12-18T07:41:17Z",
       "symbol": "AAPL"
     },
     {
