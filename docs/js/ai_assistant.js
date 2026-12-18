@@ -11,21 +11,22 @@ import {
   formatSignedCurrency,
   formatSignedPercent,
   safeFloat,
-} from "./state.js?v=20261218b";
+} from "./state.js?v=20261218c";
 
 export const AI_PROVIDERS = Object.freeze({
   gemini: Object.freeze({
     id: "gemini",
     label: "Google Gemini (AI Studio)",
     defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    defaultModel: "gemini-3.8-flash",
+    defaultModel: "gemini-3.5-flash-lite",
     models: Object.freeze([
-      { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Fast · Recommended)" },
-      { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Ultra-Fast · Low Cost)" },
+      { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Fastest · Free-Tier Recommended)" },
+      { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Smart · Higher Token Use)" },
       { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (Fast Frontier)" },
       { id: "gemini-4-neon", label: "Gemini 4 Neon (High Intelligence)" },
       { id: "gemini-4-carbon", label: "Gemini 4 Carbon (Deep Reasoning)" },
       { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite (Legacy Budget)" },
+      { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (Routes to 3.5 Flash-Lite)" },
     ]),
   }),
   openai_compat: Object.freeze({
@@ -41,6 +42,13 @@ export const AI_PROVIDERS = Object.freeze({
     ]),
   }),
 });
+
+export const GEMINI_FALLBACK_MODELS = Object.freeze([
+  "gemini-3.5-flash-lite",
+  "gemini-2.5-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-2.5-flash",
+]);
 
 export const AI_QUICK_PROMPTS = Object.freeze([
   {
@@ -106,6 +114,47 @@ export function sanitizeAiBaseUrl(url, fallback = AI_PROVIDERS.gemini.defaultBas
   } catch {
     return fallback;
   }
+}
+
+export function normalizeGeminiContents(messages = [], { audioData = null, audioMimeType = "audio/webm" } = {}) {
+  const contents = [];
+  for (const m of Array.isArray(messages) ? messages : []) {
+    if (!m || m.role === "error") continue;
+    const role = m.role === "assistant" || m.role === "model" ? "model" : "user";
+    const text = String(m.text || "").trim();
+    if (!text) continue;
+    const last = contents[contents.length - 1];
+    if (last && last.role === role) {
+      last.parts.push({ text });
+    } else {
+      contents.push({ role, parts: [{ text }] });
+    }
+  }
+
+  let sliced = contents.slice(-14);
+  while (sliced.length > 0 && sliced[0].role === "model") {
+    sliced.shift();
+  }
+
+  if (audioData) {
+    const cleanB64 = String(audioData).replace(/^data:[^;]+;base64,/, "").trim();
+    const audioPart = {
+      inlineData: {
+        mimeType: String(audioMimeType || "audio/webm").split(";")[0] || "audio/webm",
+        data: cleanB64,
+      },
+    };
+    if (sliced.length > 0 && sliced[sliced.length - 1].role === "user") {
+      sliced[sliced.length - 1].parts.push(audioPart);
+    } else {
+      sliced.push({
+        role: "user",
+        parts: [{ text: "Listen to this spoken voice question and answer concisely." }, audioPart],
+      });
+    }
+  }
+
+  return sliced;
 }
 
 export class AiAssistantClient {
@@ -195,13 +244,13 @@ export class AiAssistantClient {
       }
       if (resp.status === 404) {
         throw new AiApiError(
-          `Model or endpoint not found (404): ${cleanMsg}. Click Fetch Models or select Gemini 3.8 Flash.`,
+          `Model or endpoint not found (404): ${cleanMsg}. Click Fetch Models or select Gemini 3.5 Flash-Lite.`,
           { status: 404, code: "NOT_FOUND" }
         );
       }
       if (resp.status === 429) {
         throw new AiApiError(
-          `Rate limited (429): ${cleanMsg}. Retry shortly or switch to Flash-Lite.`,
+          `Rate limited (429): ${cleanMsg}. Retry shortly or switch to Gemini 3.5 Flash-Lite.`,
           { status: 429, code: "RATE_LIMIT" }
         );
       }
@@ -255,13 +304,144 @@ export class AiAssistantClient {
       .filter((m) => Boolean(m.id));
   }
 
+  async _sendGeminiOnce(
+    modelId,
+    { contents, systemPrompt = "", maxOutputTokens = 4096, useThinkingLow = true } = {}
+  ) {
+    const cap = Math.max(256, Math.min(8192, safeFloat(maxOutputTokens, 4096)));
+    const generationConfig = { maxOutputTokens: cap };
+    if (useThinkingLow && /^gemini-(3|4)/i.test(modelId) && !/lite/i.test(modelId)) {
+      generationConfig.thinkingConfig = { thinkingLevel: "LOW" };
+    }
+
+    const body = { contents, generationConfig };
+    if (systemPrompt) {
+      body.systemInstruction = { parts: [{ text: String(systemPrompt) }] };
+    }
+
+    const url = `${this.baseUrl}/models/${encodeURIComponent(modelId)}:generateContent`;
+    let data;
+    try {
+      data = await this._fetchJson(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": this.apiKey,
+        },
+        body,
+      });
+    } catch (err) {
+      if (
+        useThinkingLow &&
+        err instanceof AiApiError &&
+        err.status === 400 &&
+        /thinking|level|config|argument/i.test(err.message)
+      ) {
+        return await this._sendGeminiOnce(modelId, {
+          contents,
+          systemPrompt,
+          maxOutputTokens: cap,
+          useThinkingLow: false,
+        });
+      }
+      throw err;
+    }
+
+    const blockReason = data?.promptFeedback?.blockReason;
+    if (blockReason && (!Array.isArray(data?.candidates) || !data.candidates.length)) {
+      throw new AiApiError(`Gemini blocked request (${blockReason}).`, {
+        status: 400,
+        code: "BLOCKED",
+      });
+    }
+
+    const cand = data?.candidates?.[0] || {};
+    const finishReason = String(cand.finishReason || "");
+    const thoughtsTokens = Number(data?.usageMetadata?.thoughtsTokenCount || 0);
+    const parts = cand?.content?.parts || [];
+    const text = parts
+      .filter((p) => !p?.thought && typeof p?.text === "string")
+      .map((p) => p.text)
+      .join("")
+      .trim();
+
+    if (!text && finishReason === "MAX_TOKENS" && cap < 8192) {
+      return await this._sendGeminiOnce(modelId, {
+        contents,
+        systemPrompt,
+        maxOutputTokens: 8192,
+        useThinkingLow: false,
+      });
+    }
+
+    if (!text) {
+      const reasonNote = finishReason
+        ? ` (finishReason=${finishReason}${thoughtsTokens ? `, thoughtsTokens=${thoughtsTokens}` : ""})`
+        : "";
+      throw new AiApiError(
+        `Gemini (${modelId}) returned empty visible text${reasonNote}. Try Gemini 3.5 Flash-Lite.`,
+        { status: 200, code: "EMPTY_RESPONSE" }
+      );
+    }
+
+    return {
+      text,
+      model: modelId,
+      provider: "gemini",
+      usage: data?.usageMetadata || null,
+    };
+  }
+
   async testConnection() {
-    const models = await this.listModels();
+    this._requireReady();
+    if (this.provider === "gemini") {
+      const models = await this.listModels();
+      let resolvedModel = this.model;
+      if (models.length > 0 && !models.some((m) => m.id === this.model)) {
+        const fb = GEMINI_FALLBACK_MODELS.find((id) => models.some((m) => m.id === id));
+        const anyGemini = models.find((m) => /gemini/i.test(m.id));
+        resolvedModel = fb || anyGemini?.id || models[0].id;
+      }
+
+      const prevModel = this.model;
+      this.model = resolvedModel;
+      try {
+        const ping = await this.sendMessage({
+          messages: [{ role: "user", text: "Reply with the single word: OK." }],
+          maxOutputTokens: 256,
+        });
+        resolvedModel = ping.model || resolvedModel;
+      } finally {
+        this.model = prevModel;
+      }
+
+      return {
+        ok: true,
+        provider: "gemini",
+        modelCount: models.length,
+        models,
+        resolvedModel,
+      };
+    }
+
+    let models = [];
+    try {
+      models = await this.listModels();
+    } catch (err) {
+      if (!(err instanceof AiApiError && (err.status === 404 || err.status === 405))) {
+        throw err;
+      }
+    }
+    await this.sendMessage({
+      messages: [{ role: "user", text: "Reply with OK." }],
+      maxOutputTokens: 64,
+    });
     return {
       ok: true,
-      provider: this.provider,
+      provider: "openai_compat",
       modelCount: models.length,
       models,
+      resolvedModel: this.model,
     };
   }
 
@@ -271,35 +451,13 @@ export class AiAssistantClient {
     audioData = null,
     audioMimeType = "audio/webm",
     temperature = 0.4,
-    maxOutputTokens = 700,
+    maxOutputTokens = 4096,
+    disableFallback = false,
   } = {}) {
     this._requireReady();
-    const recent = (Array.isArray(messages) ? messages : []).slice(-14);
 
     if (this.provider === "gemini") {
-      const contents = recent.map((m) => ({
-        role: m?.role === "assistant" ? "model" : "user",
-        parts: [{ text: String(m?.text || "") }],
-      }));
-
-      if (audioData) {
-        const cleanB64 = String(audioData).replace(/^data:[^;]+;base64,/, "").trim();
-        const audioPart = {
-          inlineData: {
-            mimeType: String(audioMimeType || "audio/webm").split(";")[0] || "audio/webm",
-            data: cleanB64,
-          },
-        };
-        if (contents.length > 0 && contents[contents.length - 1].role === "user") {
-          contents[contents.length - 1].parts.push(audioPart);
-        } else {
-          contents.push({
-            role: "user",
-            parts: [{ text: "Listen to this voice message and answer concisely." }, audioPart],
-          });
-        }
-      }
-
+      const contents = normalizeGeminiContents(messages, { audioData, audioMimeType });
       if (contents.length === 0) {
         throw new AiApiError("Enter a message or record voice audio first.", {
           status: 400,
@@ -307,55 +465,42 @@ export class AiAssistantClient {
         });
       }
 
-      const body = {
-        contents,
-        generationConfig: {
-          temperature: safeFloat(temperature, 0.4),
-          maxOutputTokens: Math.max(64, Math.min(4096, safeFloat(maxOutputTokens, 700))),
-        },
-      };
-      if (systemPrompt) {
-        body.systemInstruction = { parts: [{ text: String(systemPrompt) }] };
+      const candidates = disableFallback
+        ? [this.model]
+        : [this.model, ...GEMINI_FALLBACK_MODELS.filter((m) => m !== this.model)];
+
+      let firstError = null;
+      let lastError = null;
+      for (let i = 0; i < candidates.length; i += 1) {
+        const candidateModel = candidates[i];
+        try {
+          const res = await this._sendGeminiOnce(candidateModel, {
+            contents,
+            systemPrompt,
+            maxOutputTokens,
+            useThinkingLow: true,
+          });
+          if (i > 0) {
+            res.fallbackFrom = this.model;
+          }
+          return res;
+        } catch (err) {
+          if (!firstError) firstError = err;
+          lastError = err;
+          const status = err?.status || 0;
+          const code = err?.code || "";
+          const retryable =
+            status === 404 || status === 429 || status === 503 || code === "EMPTY_RESPONSE";
+          const fatalAuth =
+            status === 401 ||
+            status === 403 ||
+            (status === 400 && /api[\s_]?key|invalid.*key|permission/i.test(err?.message || ""));
+          if (!retryable || fatalAuth) {
+            throw err;
+          }
+        }
       }
-
-      const url = `${this.baseUrl}/models/${encodeURIComponent(this.model)}:generateContent`;
-      const data = await this._fetchJson(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": this.apiKey,
-        },
-        body,
-      });
-
-      const blockReason = data?.promptFeedback?.blockReason;
-      if (blockReason && (!Array.isArray(data?.candidates) || !data.candidates.length)) {
-        throw new AiApiError(`Gemini blocked request (${blockReason}).`, {
-          status: 400,
-          code: "BLOCKED",
-        });
-      }
-
-      const parts = data?.candidates?.[0]?.content?.parts || [];
-      const text = parts
-        .filter((p) => !p?.thought && typeof p?.text === "string")
-        .map((p) => p.text)
-        .join("")
-        .trim();
-
-      if (!text) {
-        throw new AiApiError("Gemini returned an empty response.", {
-          status: 200,
-          code: "EMPTY_RESPONSE",
-        });
-      }
-
-      return {
-        text,
-        model: this.model,
-        provider: "gemini",
-        usage: data?.usageMetadata || null,
-      };
+      throw lastError || firstError;
     }
 
     if (audioData) {
@@ -365,10 +510,13 @@ export class AiAssistantClient {
       );
     }
 
-    const mapped = recent.map((m) => ({
-      role: m?.role === "assistant" ? "assistant" : "user",
-      content: String(m?.text || ""),
-    }));
+    const mapped = (Array.isArray(messages) ? messages : [])
+      .filter((m) => m && m.role !== "error" && String(m.text || "").trim().length > 0)
+      .slice(-14)
+      .map((m) => ({
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: String(m.text || ""),
+      }));
     if (mapped.length === 0) {
       throw new AiApiError("Enter a message first.", {
         status: 400,
@@ -383,6 +531,7 @@ export class AiAssistantClient {
     const headers = { "Content-Type": "application/json" };
     if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
 
+    const outCap = maxOutputTokens === 4096 ? 1200 : safeFloat(maxOutputTokens, 1200);
     const data = await this._fetchJson(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers,
@@ -390,7 +539,7 @@ export class AiAssistantClient {
         model: this.model,
         messages: chatMessages,
         temperature: safeFloat(temperature, 0.4),
-        max_tokens: Math.max(64, Math.min(4096, safeFloat(maxOutputTokens, 700))),
+        max_tokens: Math.max(64, Math.min(4096, outCap)),
       },
     });
 
@@ -585,22 +734,110 @@ export function extractSuggestedTicketAction(text = "") {
   };
 }
 
+export function buildLocalQuantReply(prompt = "", snapshot = {}, { language = "auto" } = {}) {
+  const isTr = detectSpeechLang(prompt, language) === "tr-TR";
+  const slotLabel = String(snapshot?.activeAccount || "main").toUpperCase();
+  const modeLabel = String(snapshot?.mode || "demo").toUpperCase();
+  const acct = snapshot?.account || {};
+  const eq = safeFloat(acct?.equity, 0);
+  const lastEq = safeFloat(acct?.last_equity ?? eq, eq);
+  const dayPnl = eq - lastEq;
+  const dayPct = lastEq > 0 ? (dayPnl / lastEq) * 100 : 0;
+  const bp = safeFloat(acct?.buying_power, 0);
+  const positions = Array.isArray(snapshot?.attributedPositions) ? snapshot.attributedPositions : [];
+  const heat = snapshot?.portfolioHeat || {};
+  const heatPct = safeFloat(heat?.heatPct, 0);
+  const stopUsd = safeFloat(heat?.whatIfAllStopsHitUsd, 0);
+  const stopPct = safeFloat(heat?.whatIfAllStopsHitPct, 0);
+  const unstopped = Number(heat?.unstoppedCount || 0);
+  const pub = snapshot?.publicData || {};
+  const brief = pub?.briefing || {};
+  const vix = safeFloat(brief?.vix?.close, 0);
+  const regime = String(brief?.regime || "NEUTRAL");
+  const lab = pub?.evidence?.research_lab || {};
+  const gmm = lab?.gmm_regime || {};
+  const q = String(prompt || "").toLowerCase();
+
+  if (/(risk|heat|stop|drawdown|concentrat|audit|zarar|tehlike|stoploss)/.test(q)) {
+    const gmmNote = gmm?.current_regime
+      ? `${gmm.current_regime} (${safeFloat(gmm.current_risk_scale, 1).toFixed(2)}x)`
+      : "N/A";
+    const breakerNote = snapshot?.circuitBreaker?.tripped
+      ? isTr
+        ? " Günlük zarar devre kesici devrede!"
+        : " Daily loss circuit breaker is TRIPPED."
+      : "";
+    if (isTr) {
+      return `${slotLabel} hesabı için portföy riski yüzde ${heatPct.toFixed(2)} seviyesinde ve tüm stoplar vurulursa ${formatCurrency(stopUsd, 0)} (yüzde ${stopPct.toFixed(2)}) kayıp olur. ${heat?.stoppedCount || 0} stop korumalı ve ${unstopped} korumasız pozisyon var; Two Sigma rejimi ${gmmNote}.${breakerNote}`;
+    }
+    return `Portfolio heat on ${slotLabel} is ${heatPct.toFixed(2)}% of equity, with ${formatCurrency(stopUsd, 0)} (${stopPct.toFixed(2)}%) at risk if all protective stops trigger. You have ${heat?.stoppedCount || 0} stopped and ${unstopped} unstopped positions under Two Sigma GMM regime ${gmmNote}.${breakerNote}`;
+  }
+
+  if (/(signal|radar|entry|trade|crypto|donchian|meanrev|turbo|sinyal|kripto|firsat|fırsat|islem|işlem)/.test(q)) {
+    const ranked = Array.isArray(pub?.quant_telemetry?.ranked_candidates)
+      ? pub.quant_telemetry.ranked_candidates.slice(0, 3)
+      : [];
+    if (!ranked.length) {
+      return isTr
+        ? "Şu anda Capital Turnover sıralamasında aktif aday sinyal görünmüyor."
+        : "There are no active ranked candidates in the Capital Turnover scanner right now.";
+    }
+    const items = ranked
+      .map(
+        (c) =>
+          `${c.symbol} (${c.bot || "quant"} ${c.side || c.signal || "BUY"}, Kalman yüzde ${(safeFloat(c.p_kalman, 0.5) * 100).toFixed(0)}, ${safeFloat(c.score_bps_per_hr, 0).toFixed(1)} bps/saat)`
+      )
+      .join("; ");
+    return isTr
+      ? `Öne çıkan Capital Turnover sinyalleri: ${items}.`
+      : `Top ranked Capital Turnover signals right now are ${items}.`;
+  }
+
+  if (/(research|paper|hrp|tsmom|gmm|pbo|brier|oos|araştırma|arastirma|backtest|promote|makale)/.test(q)) {
+    const sbs = Array.isArray(lab?.side_by_side) ? lab.side_by_side : [];
+    const promoted = sbs
+      .filter((r) => String(r.verdict || "").includes("PROMOTE"))
+      .map((r) => `${r.research_name} (Sharpe ${safeFloat(r.research_sharpe, 0).toFixed(2)})`);
+    const shadow = sbs
+      .filter((r) => !String(r.verdict || "").includes("PROMOTE"))
+      .map((r) => r.research_name);
+    const pboDon = safeFloat(lab?.overfitting_pbo?.donchian?.pbo_pct, 0).toFixed(1);
+    if (isTr) {
+      return `Araştırma kütüphanesinde OOS onaylı modeller: ${promoted.join(", ") || "yok"}. Gölge modda kalanlar: ${shadow.join(", ") || "yok"}. Donchian aşırı uyum riski PBO yüzde ${pboDon}.`;
+    }
+    return `In Research Library OOS testing, READY TO PROMOTE models are ${promoted.join(" and ") || "none"}. Shadow-only models remain ${shadow.join(" and ") || "none"}, with Donchian CSCV overfitting risk at ${pboDon}% PBO.`;
+  }
+
+  const topPos = positions.slice(0, 2).map((p) => `${p.symbol} (${formatSignedCurrency(p.unrealizedPl)})`).join(", ");
+  if (isTr) {
+    return `${modeLabel} ${slotLabel} hesabında bakiye ${formatCurrency(eq)}, günlük kar zarar ${formatSignedCurrency(dayPnl)} (yüzde ${dayPct.toFixed(2)}), alım gücü ${formatCurrency(bp)}. ${positions.length} açık pozisyon${topPos ? ` (${topPos})` : ""}, portföy riski yüzde ${heatPct.toFixed(2)} ve VIX ${vix ? vix.toFixed(1) : "—"} (${regime}) seviyesinde.`;
+  }
+  return `${modeLabel} ${slotLabel} equity is ${formatCurrency(eq)}, day P&L is ${formatSignedCurrency(dayPnl)} (${formatSignedPercent(dayPct)}), and buying power is ${formatCurrency(bp)}. You hold ${positions.length} open positions${topPos ? ` led by ${topPos}` : ""}, portfolio heat is ${heatPct.toFixed(2)}%, and VIX regime is ${vix ? vix.toFixed(1) : "—"} (${regime}).`;
+}
+
 export function renderAiMessagesHtml(messages = []) {
   const list = Array.isArray(messages) ? messages : [];
   if (!list.length) {
-    return `<div class="empty-state">Tap <strong>🎙 Tap to Talk</strong> or type below. Ask Jarvis about your equity, open risk, signals, or OOS Research Library verdicts.</div>`;
+    return `<div class="empty-state">Tap <strong>🎙 Tap to Talk</strong> or ask below for instant Local Quant voice briefings — or click <strong>⚙ Link Gemini / AI</strong> for full Gemini AI conversations.</div>`;
   }
 
   return list
     .map((m, idx) => {
-      const role = m?.role === "user" ? "user" : "assistant";
+      const role = m?.role === "user" ? "user" : m?.role === "error" ? "error" : "assistant";
       const rawText = String(m?.text || "");
       const ticket = role === "assistant" ? extractSuggestedTicketAction(rawText) : null;
       const cleanBody = rawText.replace(/\[TICKET\s+[^\]]+\]/gi, "").trim();
       const escapedBody = escapeHtml(cleanBody).replace(/\n/g, "<br>");
       const ts = escapeHtml(m?.tsLabel || "");
-      const modelTag =
-        role === "assistant" && m?.model ? `<span class="ai-msg-model mono">${escapeHtml(m.model)}</span>` : "";
+      const modelLabel =
+        role === "assistant" && m?.model
+          ? m?.fallbackFrom
+            ? `${m.model} (fallback)`
+            : m.model
+          : "";
+      const modelTag = modelLabel
+        ? `<span class="ai-msg-model mono">${escapeHtml(modelLabel)}</span>`
+        : "";
 
       const actionsHtml =
         role === "assistant"
@@ -614,12 +851,21 @@ export function renderAiMessagesHtml(messages = []) {
               }
             </div>
           `
+          : role === "error"
+          ? `
+            <div class="ai-msg-actions">
+              <button type="button" class="btn btn-xs btn-primary" data-action="ai-open-link">⚙ Fix Key / Model</button>
+            </div>
+          `
           : "";
+
+      const roleHeader =
+        role === "user" ? "YOU" : role === "error" ? "ERROR · DIAGNOSTIC" : "JARVIS · AI";
 
       return `
         <article class="ai-msg ai-msg-${role}">
           <div class="ai-msg-head">
-            <span class="ai-msg-role mono">${role === "user" ? "YOU" : "JARVIS · AI"}</span>
+            <span class="ai-msg-role mono">${roleHeader}</span>
             <div class="controls-bar" style="gap:6px;">
               ${modelTag}
               ${ts ? `<span class="mono muted" style="font-size:0.7rem;">${ts}</span>` : ""}

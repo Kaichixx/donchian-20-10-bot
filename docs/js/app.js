@@ -10,17 +10,17 @@ import {
   generateDemoBars,
   getDemoSnapshot,
   isCryptoSymbol,
-} from "./alpaca.js?v=20261218b";
-import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261218b";
+} from "./alpaca.js?v=20261218c";
+import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261218c";
 import {
   formatBarReadoutHtml,
   renderCandlestickChartSvg,
-} from "./live_chart.js?v=20261218b";
+} from "./live_chart.js?v=20261218c";
 import {
   GitHubActionsClient,
   summarizeBotHeartbeats,
   WORKFLOW_FILES,
-} from "./github_api.js?v=20261218b";
+} from "./github_api.js?v=20261218c";
 import {
   appendAuditEntry,
   attributePositions,
@@ -66,7 +66,7 @@ import {
   saveTheme,
   saveTradeNote,
   STORAGE_KEYS,
-} from "./state.js?v=20261218b";
+} from "./state.js?v=20261218c";
 import {
   renderBotOrchestrationHtml,
   renderBriefingParts,
@@ -74,7 +74,7 @@ import {
   renderMeanRevRowsHtml,
   renderOrdersHtml,
   renderPositionsHtml,
-} from "./ui.js?v=20261218b";
+} from "./ui.js?v=20261218c";
 import {
   renderActivityMatrixHtml,
   renderCryptoRadarRowsHtml,
@@ -84,7 +84,7 @@ import {
   renderKalmanChartSvg,
   renderTickerTapeHtml,
   renderTurnoverRankerHtml,
-} from "./quant_ui.js?v=20261218b";
+} from "./quant_ui.js?v=20261218c";
 import {
   renderCalibrationHtml,
   renderResearchLibraryHtml,
@@ -92,17 +92,18 @@ import {
   renderSleevePerformanceHtml,
   renderTradeJournalHtml,
   renderWalkForwardHeatmapHtml,
-} from "./evidence_ui.js?v=20261218b";
+} from "./evidence_ui.js?v=20261218c";
 import {
   AI_PROVIDERS,
   AI_QUICK_PROMPTS,
   AiAssistantClient,
   buildHudContextSummary,
+  buildLocalQuantReply,
   buildSystemInstruction,
   detectSpeechLang,
   prepareTextForSpeech,
   renderAiMessagesHtml,
-} from "./ai_assistant.js?v=20261218b";
+} from "./ai_assistant.js?v=20261218c";
 
 const controlGuard = createControlGuard();
 
@@ -210,6 +211,9 @@ const state = {
     audioChunks: [],
     maxRecordTimer: null,
     handsFreeTimer: null,
+    ttsWatchdogTimer: null,
+    ttsUnlocked: false,
+    lastError: "",
     availableVoices: [],
     collapsed: false,
   },
@@ -2618,6 +2622,7 @@ function bindEvents() {
   el("btn-ai-clear-chat")?.addEventListener("click", () => {
     stopAllVoiceActivity({ endHandsFree: false });
     state.ai.messages = [];
+    setAiInlineError("");
     renderAiCopilotUi();
   });
 
@@ -2627,10 +2632,12 @@ function bindEvents() {
   });
 
   el("btn-ai-talk")?.addEventListener("click", () => {
+    unlockSpeechSynthesis();
     startVoiceCapture();
   });
 
   el("btn-ai-handsfree")?.addEventListener("click", () => {
+    unlockSpeechSynthesis();
     const next = !state.ai.config.voice.handsFree;
     state.ai.config.voice.handsFree = next;
     if (next) state.ai.config.voice.autoSpeak = true;
@@ -2648,6 +2655,7 @@ function bindEvents() {
   });
 
   el("btn-ai-autospeak")?.addEventListener("click", () => {
+    unlockSpeechSynthesis();
     state.ai.config.voice.autoSpeak = !state.ai.config.voice.autoSpeak;
     if (!state.ai.config.voice.autoSpeak) {
       globalThis.speechSynthesis?.cancel?.();
@@ -2688,6 +2696,7 @@ function bindEvents() {
   el("ai-quick-prompts")?.addEventListener("click", (ev) => {
     const btn = ev.target.closest("button[data-ai-prompt]");
     if (!btn) return;
+    unlockSpeechSynthesis();
     const pid = btn.getAttribute("data-ai-prompt") || "";
     const found = AI_QUICK_PROMPTS.find((q) => q.id === pid);
     if (found) {
@@ -2697,6 +2706,7 @@ function bindEvents() {
 
   el("form-ai-chat")?.addEventListener("submit", (ev) => {
     ev.preventDefault();
+    unlockSpeechSynthesis();
     const inp = el("input-ai-prompt");
     const txt = String(inp?.value || "").trim();
     if (!txt) return;
@@ -2707,9 +2717,15 @@ function bindEvents() {
   el("ai-chat-thread")?.addEventListener("click", (ev) => {
     const speakBtn = ev.target.closest("button[data-action='ai-speak-msg']");
     if (speakBtn) {
+      unlockSpeechSynthesis();
       const idx = Number(speakBtn.getAttribute("data-msg-idx"));
       const msg = Number.isInteger(idx) ? state.ai.messages[idx] : null;
       if (msg?.text) speakAiText(msg.text, { resumeHandsFree: false });
+      return;
+    }
+    const linkBtn = ev.target.closest("button[data-action='ai-open-link']");
+    if (linkBtn) {
+      openAiLinkModal();
       return;
     }
     const ticketBtn = ev.target.closest("button[data-action='ai-load-ticket']");
@@ -2734,9 +2750,7 @@ function bindEvents() {
   });
 
   el("btn-ai-fetch-models")?.addEventListener("click", async () => {
-    const prov = el("select-ai-provider")?.value === "openai_compat" ? "openai_compat" : "gemini";
-    const key = String(el("input-ai-api-key")?.value || "").trim() || state.ai.config.apiKey;
-    const baseUrl = String(el("input-ai-base-url")?.value || "").trim() || AI_PROVIDERS[prov].defaultBaseUrl;
+    const { prov, apiKey, baseUrl } = readAiModalForm();
     const errEl = el("ai-link-error");
     const okEl = el("ai-link-success");
     const btn = el("btn-ai-fetch-models");
@@ -2744,7 +2758,7 @@ function bindEvents() {
     if (okEl) okEl.classList.add("hidden");
     if (btn) btn.disabled = true;
     try {
-      const probe = new AiAssistantClient({ provider: prov, apiKey: key, baseUrl });
+      const probe = new AiAssistantClient({ provider: prov, apiKey, baseUrl });
       const models = await probe.listModels();
       if (models.length > 0) {
         const curModel = el("select-ai-model")?.value || AI_PROVIDERS[prov].defaultModel;
@@ -2768,25 +2782,51 @@ function bindEvents() {
     clearAiCredentials(globalThis.localStorage, globalThis.sessionStorage);
     state.ai.config.apiKey = "";
     syncAiClientFromConfig();
+    setAiInlineError("");
     if (el("input-ai-api-key")) el("input-ai-api-key").value = "";
     if (el("ai-link-error")) el("ai-link-error").classList.add("hidden");
     if (el("ai-link-success")) el("ai-link-success").classList.add("hidden");
     renderAiCopilotUi();
-    showBanner("AI API key cleared from browser storage.", "info");
+    showBanner("AI API key cleared. Local Quant Voice remains active.", "info");
+  });
+
+  el("btn-save-ai-direct")?.addEventListener("click", () => {
+    const { prov, meta, apiKey, model, baseUrl, sessionOnly } = readAiModalForm();
+    const errEl = el("ai-link-error");
+    if (errEl) errEl.classList.add("hidden");
+    try {
+      const client = new AiAssistantClient({ provider: prov, apiKey, model, baseUrl });
+      if (!client.hasKey()) {
+        throw new Error("Paste an API key first (or use localhost for keyless local LLM).");
+      }
+      const nextCfg = {
+        ...state.ai.config,
+        provider: prov,
+        apiKey,
+        sessionOnly,
+        model,
+        baseUrl: client.baseUrl,
+      };
+      if (!saveAiConfig(globalThis.localStorage, nextCfg, { sessionStore: globalThis.sessionStorage })) {
+        throw new Error("Could not store AI key in browser storage.");
+      }
+      state.ai.config = loadAiConfig(globalThis.localStorage, globalThis.sessionStorage);
+      syncAiClientFromConfig();
+      setAiInlineError("");
+      renderAiCopilotUi();
+      closeAiLinkModal();
+      showBanner(`Saved ${meta.label} (${model}) without connection test.`, "success");
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = err?.message || "Could not save settings.";
+        errEl.classList.remove("hidden");
+      }
+    }
   });
 
   el("form-ai-link")?.addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    const prov = el("select-ai-provider")?.value === "openai_compat" ? "openai_compat" : "gemini";
-    const meta = AI_PROVIDERS[prov];
-    const enteredKey = String(el("input-ai-api-key")?.value || "").trim();
-    const apiKey = enteredKey || state.ai.config.apiKey || "";
-    const customModel = String(el("input-ai-custom-model")?.value || "").trim();
-    const selectedModel = String(el("select-ai-model")?.value || "").trim();
-    const model = customModel || selectedModel || meta.defaultModel;
-    const baseUrl = String(el("input-ai-base-url")?.value || "").trim() || meta.defaultBaseUrl;
-    const sessionOnly = Boolean(el("chk-ai-session-only")?.checked);
-
+    const { prov, meta, apiKey, model, baseUrl, sessionOnly } = readAiModalForm();
     const errEl = el("ai-link-error");
     const okEl = el("ai-link-success");
     const saveBtn = el("btn-save-ai-link");
@@ -2797,12 +2837,13 @@ function bindEvents() {
     try {
       const testClient = new AiAssistantClient({ provider: prov, apiKey, model, baseUrl });
       const probe = await testClient.testConnection();
+      const verifiedModel = probe.resolvedModel || model;
       const nextCfg = {
         ...state.ai.config,
         provider: prov,
         apiKey,
         sessionOnly,
-        model,
+        model: verifiedModel,
         baseUrl: testClient.baseUrl,
       };
       const saved = saveAiConfig(globalThis.localStorage, nextCfg, {
@@ -2813,10 +2854,11 @@ function bindEvents() {
       }
       state.ai.config = loadAiConfig(globalThis.localStorage, globalThis.sessionStorage);
       syncAiClientFromConfig();
+      setAiInlineError("");
       renderAiCopilotUi();
       closeAiLinkModal();
       showBanner(
-        `Linked ${meta.label} (${model}) — ${probe.modelCount} models available${sessionOnly ? " (session-only)" : ""}.`,
+        `Linked & verified ${meta.label} (${verifiedModel})${sessionOnly ? " [session-only]" : ""}.`,
         "success"
       );
     } catch (err) {
@@ -2828,6 +2870,19 @@ function bindEvents() {
       if (saveBtn) saveBtn.disabled = false;
     }
   });
+}
+
+function readAiModalForm() {
+  const prov = el("select-ai-provider")?.value === "openai_compat" ? "openai_compat" : "gemini";
+  const meta = AI_PROVIDERS[prov];
+  const enteredKey = String(el("input-ai-api-key")?.value || "").trim();
+  const apiKey = enteredKey || state.ai.config.apiKey || "";
+  const customModel = String(el("input-ai-custom-model")?.value || "").trim();
+  const selectedModel = String(el("select-ai-model")?.value || "").trim();
+  const model = customModel || selectedModel || meta.defaultModel;
+  const baseUrl = String(el("input-ai-base-url")?.value || "").trim() || meta.defaultBaseUrl;
+  const sessionOnly = Boolean(el("chk-ai-session-only")?.checked);
+  return { prov, meta, apiKey, model, baseUrl, sessionOnly };
 }
 
 function syncAiClientFromConfig() {
@@ -2843,6 +2898,38 @@ function saveAiVoicePrefs() {
   saveAiConfig(globalThis.localStorage, state.ai.config, {
     sessionStore: globalThis.sessionStorage,
   });
+}
+
+function setAiInlineError(msg = "") {
+  const clean = String(msg || "").trim();
+  state.ai.lastError = clean;
+  const box = el("ai-inline-error");
+  if (!box) return;
+  if (clean) {
+    box.textContent = clean;
+    box.classList.remove("hidden");
+  } else {
+    box.textContent = "";
+    box.classList.add("hidden");
+  }
+}
+
+function unlockSpeechSynthesis() {
+  if (state.ai.ttsUnlocked) return;
+  try {
+    const synth = globalThis.speechSynthesis;
+    const Utter = globalThis.SpeechSynthesisUtterance;
+    synth?.resume?.();
+    if (synth && Utter) {
+      const silent = new Utter(" ");
+      silent.volume = 0;
+      silent.rate = 2;
+      synth.speak(silent);
+      state.ai.ttsUnlocked = true;
+    }
+  } catch {
+    // Non-fatal in headless / restricted environments
+  }
 }
 
 function getSpeechRecognitionCtor() {
@@ -2945,8 +3032,18 @@ function renderAiCopilotUi() {
       badge.textContent = `${cfg.provider === "gemini" ? "GEMINI" : "AI"} · ${cfg.model}`;
       badge.className = "badge badge-live";
     } else {
-      badge.textContent = "UNLINKED · CLICK LINK GEMINI";
+      badge.textContent = "LOCAL VOICE · LINK GEMINI";
       badge.className = "badge badge-demo";
+    }
+  }
+
+  const errBox = el("ai-inline-error");
+  if (errBox) {
+    if (state.ai.lastError) {
+      errBox.textContent = state.ai.lastError;
+      errBox.classList.remove("hidden");
+    } else {
+      errBox.classList.add("hidden");
     }
   }
 
@@ -2979,9 +3076,9 @@ function renderAiCopilotUi() {
     } else if (vState === "speaking") {
       stateLbl.textContent = "SPEAKING · TAP STOP OR TALK TO INTERRUPT";
     } else if (!hasKey) {
-      stateLbl.textContent = "READY · LINK GEMINI TO SPEAK";
+      stateLbl.textContent = "LOCAL QUANT VOICE READY · LINK GEMINI FOR FULL AI";
     } else if (cfg.voice.handsFree) {
-      stateLbl.textContent = "HANDS-FREE ARMED · TAP TO TALK";
+      stateLbl.textContent = `HANDS-FREE ARMED · ${cfg.model.toUpperCase()}`;
     } else {
       stateLbl.textContent = `ONLINE · ${cfg.model.toUpperCase()}`;
     }
@@ -2993,7 +3090,7 @@ function renderAiCopilotUi() {
       state.ai.interimText ||
       (hasKey
         ? "Tap 🎙 Tap to Talk (or 📞 Hands-Free) to speak in English or Türkçe."
-        : "Click ⚙ Link Gemini / AI above to paste your Google AI Studio key.");
+        : "Voice briefings work offline now via Local Quant — click ⚙ Link Gemini / AI for full Gemini AI.");
   }
 
   const talkBtn = el("btn-ai-talk");
@@ -3047,6 +3144,10 @@ function stopAllVoiceActivity({ endHandsFree = false } = {}) {
   if (state.ai.maxRecordTimer) {
     clearTimeout(state.ai.maxRecordTimer);
     state.ai.maxRecordTimer = null;
+  }
+  if (state.ai.ttsWatchdogTimer) {
+    clearTimeout(state.ai.ttsWatchdogTimer);
+    state.ai.ttsWatchdogTimer = null;
   }
   if (state.ai.recognition) {
     try {
@@ -3104,8 +3205,14 @@ function speakAiText(rawText, { resumeHandsFree = false } = {}) {
 
   try {
     synth.cancel();
+    synth.resume?.();
   } catch {
     // Ignore cancel failures
+  }
+
+  if (state.ai.ttsWatchdogTimer) {
+    clearTimeout(state.ai.ttsWatchdogTimer);
+    state.ai.ttsWatchdogTimer = null;
   }
 
   const lang = detectSpeechLang(cleaned, state.ai.config.voice.language);
@@ -3128,7 +3235,14 @@ function speakAiText(rawText, { resumeHandsFree = false } = {}) {
   state.ai.interimText = cleaned.slice(0, 140);
   renderAiCopilotUi();
 
+  let finished = false;
   const onDone = () => {
+    if (finished) return;
+    finished = true;
+    if (state.ai.ttsWatchdogTimer) {
+      clearTimeout(state.ai.ttsWatchdogTimer);
+      state.ai.ttsWatchdogTimer = null;
+    }
     if (state.ai.voiceState === "speaking") {
       state.ai.voiceState = "idle";
     }
@@ -3140,129 +3254,33 @@ function speakAiText(rawText, { resumeHandsFree = false } = {}) {
   };
   utter.onend = onDone;
   utter.onerror = onDone;
+  state.ai.ttsWatchdogTimer = setTimeout(onDone, Math.max(12000, cleaned.length * 110));
   synth.speak(utter);
 }
 
-async function startVoiceCapture() {
-  if (!state.ai.client?.hasKey?.()) {
+async function startMediaRecorderCapture(noticeText = "") {
+  if (state.ai.config.provider !== "gemini" || !state.ai.client?.hasKey?.()) {
+    const errMsg =
+      "Android WebView / raw mic recording requires a linked Google Gemini API key (or tap Quick Prompts / type below for Local Quant answers).";
     state.ai.config.voice.handsFree = false;
     saveAiVoicePrefs();
+    setAiInlineError(errMsg);
     renderAiCopilotUi();
-    openAiLinkModal("Link your Gemini (or OpenAI-compatible) API key first to talk with Jarvis.");
-    return;
-  }
-  if (state.ai.busy) return;
-
-  // Toggle stop when user taps Talk button while already capturing
-  if (state.ai.voiceState === "listening") {
-    if (state.ai.mediaRecorder?.state === "recording") {
-      if (state.ai.maxRecordTimer) {
-        clearTimeout(state.ai.maxRecordTimer);
-        state.ai.maxRecordTimer = null;
-      }
-      state.ai.mediaRecorder.stop();
-      return;
-    }
-    if (state.ai.recognition) {
-      try {
-        state.ai.recognition.stop();
-      } catch {
-        stopAllVoiceActivity({ endHandsFree: false });
-      }
-      return;
-    }
-  }
-
-  try {
-    globalThis.speechSynthesis?.cancel?.();
-  } catch {
-    // Ignore synth cancel errors
-  }
-
-  const SR = getSpeechRecognitionCtor();
-  const micEngine = state.ai.config.voice.micEngine || "auto";
-  const useWebSpeech = micEngine === "webspeech" ? Boolean(SR) : micEngine === "gemini_audio" ? false : Boolean(SR);
-
-  if (useWebSpeech && SR) {
-    const rec = new SR();
-    rec.lang = state.ai.config.voice.language === "tr-TR" ? "tr-TR" : "en-US";
-    rec.interimResults = true;
-    rec.continuous = false;
-    rec.maxAlternatives = 1;
-    let finalTranscript = "";
-    state.ai.recognition = rec;
-    state.ai.voiceState = "listening";
-    state.ai.interimText = "Listening...";
-    renderAiCopilotUi();
-
-    rec.onresult = (ev) => {
-      let interim = "";
-      for (let i = ev.resultIndex || 0; i < (ev.results?.length || 0); i += 1) {
-        const res = ev.results[i];
-        const part = String(res?.[0]?.transcript || "");
-        if (res?.isFinal) {
-          finalTranscript += `${part} `;
-        } else {
-          interim += part;
-        }
-      }
-      state.ai.interimText = (finalTranscript + interim).trim() || "Listening...";
-      renderAiCopilotUi();
-    };
-
-    rec.onerror = (ev) => {
-      const code = String(ev?.error || "");
-      if (rec._cancelledByUser || code === "aborted") return;
-      state.ai.recognition = null;
-      state.ai.voiceState = "idle";
-      state.ai.interimText = "";
-      if (code === "not-allowed" || code === "service-not-allowed") {
-        state.ai.config.voice.handsFree = false;
-        saveAiVoicePrefs();
-        showBanner("Microphone permission denied. Allow mic access or switch Mic Engine / type below.", "error");
-      } else if (code !== "no-speech") {
-        showBanner(`Voice recognition error (${code}). Try Gemini Native Audio engine or type your question.`, "error");
-      }
-      renderAiCopilotUi();
-    };
-
-    rec.onend = () => {
-      state.ai.recognition = null;
-      if (rec._cancelledByUser) return;
-      const spoken = (finalTranscript || (state.ai.interimText !== "Listening..." ? state.ai.interimText : "")).trim();
-      state.ai.interimText = "";
-      if (spoken) {
-        submitAiTurn({ text: spoken, viaVoice: true });
-      } else {
-        state.ai.voiceState = "idle";
-        renderAiCopilotUi();
-      }
-    };
-
-    try {
-      rec.start();
-    } catch {
-      state.ai.recognition = null;
-      state.ai.voiceState = "idle";
-      renderAiCopilotUi();
-      showBanner("Could not start Speech Recognition in this browser.", "error");
-    }
+    openAiLinkModal(errMsg);
     return;
   }
 
-  // Fallback / Explicit Native Gemini Audio Recording via MediaRecorder
-  if (state.ai.config.provider !== "gemini") {
-    showBanner("Raw microphone recording requires Google Gemini (or use Web Speech in Chrome/Edge/Android).", "info");
-    return;
-  }
   const mediaDevices = globalThis.navigator?.mediaDevices;
   const Recorder = globalThis.MediaRecorder;
   if (!mediaDevices?.getUserMedia || !Recorder) {
-    showBanner("Microphone recording API is unavailable in this browser. Type your message below.", "error");
+    const errMsg = "Microphone MediaRecorder API is unavailable in this browser. Type below or tap a Quick Prompt.";
+    setAiInlineError(errMsg);
+    renderAiCopilotUi();
     return;
   }
 
   try {
+    setAiInlineError("");
     const stream = await mediaDevices.getUserMedia({ audio: true });
     state.ai.mediaStream = stream;
     const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
@@ -3271,7 +3289,8 @@ async function startVoiceCapture() {
     state.ai.mediaRecorder = recorder;
     state.ai.audioChunks = [];
     state.ai.voiceState = "listening";
-    state.ai.interimText = "Recording voice for Gemini · Tap ⏹ Send / Stop Mic when finished...";
+    state.ai.interimText =
+      noticeText || "Recording voice for Gemini · Tap ⏹ Send / Stop Mic when finished...";
     renderAiCopilotUi();
 
     recorder.ondataavailable = (ev) => {
@@ -3321,48 +3340,220 @@ async function startVoiceCapture() {
     state.ai.interimText = "";
     state.ai.config.voice.handsFree = false;
     saveAiVoicePrefs();
+    const errMsg = `Microphone permission failed: ${err?.message || "Permission denied"}. On Android, allow Microphone for T Core in App Settings.`;
+    setAiInlineError(errMsg);
     renderAiCopilotUi();
-    showBanner(`Microphone access error: ${err?.message || "Permission denied"}`, "error");
+    showBanner(errMsg, "error");
   }
+}
+
+async function startVoiceCapture() {
+  if (state.ai.busy) return;
+
+  // Toggle stop when user taps Talk button while already capturing
+  if (state.ai.voiceState === "listening") {
+    if (state.ai.mediaRecorder?.state === "recording") {
+      if (state.ai.maxRecordTimer) {
+        clearTimeout(state.ai.maxRecordTimer);
+        state.ai.maxRecordTimer = null;
+      }
+      state.ai.mediaRecorder.stop();
+      return;
+    }
+    if (state.ai.recognition) {
+      try {
+        state.ai.recognition.stop();
+      } catch {
+        stopAllVoiceActivity({ endHandsFree: false });
+      }
+      return;
+    }
+  }
+
+  try {
+    globalThis.speechSynthesis?.cancel?.();
+  } catch {
+    // Ignore synth cancel errors
+  }
+
+  const isCapacitor = Boolean(globalThis.Capacitor);
+  const SR = getSpeechRecognitionCtor();
+  const micEngine = state.ai.config.voice.micEngine || "auto";
+  const hasGeminiKey =
+    state.ai.config.provider === "gemini" && Boolean(state.ai.client?.hasKey?.());
+
+  // Inside Capacitor Android WebView, webkitSpeechRecognition fails silently or bypasses BridgeWebChromeClient;
+  // route auto mode directly to getUserMedia -> Gemini Native Audio when Gemini is linked.
+  if (micEngine === "auto" && isCapacitor && hasGeminiKey) {
+    await startMediaRecorderCapture("Android App Mic · Recording for Gemini (tap ⏹ Send / Stop Mic when done)...");
+    return;
+  }
+
+  const useWebSpeech =
+    micEngine === "webspeech" ? Boolean(SR) : micEngine === "gemini_audio" ? false : Boolean(SR);
+
+  if (useWebSpeech && SR) {
+    const rec = new SR();
+    rec.lang = state.ai.config.voice.language === "tr-TR" ? "tr-TR" : "en-US";
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    let finalTranscript = "";
+    state.ai.recognition = rec;
+    state.ai.voiceState = "listening";
+    state.ai.interimText = "Listening...";
+    setAiInlineError("");
+    renderAiCopilotUi();
+
+    rec.onresult = (ev) => {
+      let interim = "";
+      for (let i = ev.resultIndex || 0; i < (ev.results?.length || 0); i += 1) {
+        const res = ev.results[i];
+        const part = String(res?.[0]?.transcript || "");
+        if (res?.isFinal) {
+          finalTranscript += `${part} `;
+        } else {
+          interim += part;
+        }
+      }
+      state.ai.interimText = (finalTranscript + interim).trim() || "Listening...";
+      renderAiCopilotUi();
+    };
+
+    rec.onerror = (ev) => {
+      const code = String(ev?.error || "");
+      if (rec._cancelledByUser || code === "aborted") return;
+      state.ai.recognition = null;
+      state.ai.voiceState = "idle";
+      state.ai.interimText = "";
+
+      const canFallbackToAudio =
+        hasGeminiKey &&
+        micEngine !== "webspeech" &&
+        ["network", "service-not-allowed", "audio-capture", "language-not-supported", "not-allowed"].includes(code);
+
+      if (canFallbackToAudio) {
+        startMediaRecorderCapture(
+          `Web Speech (${code}) unavailable — switched to Gemini Audio recording. Speak now & tap ⏹ Send / Stop Mic.`
+        );
+        return;
+      }
+
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        state.ai.config.voice.handsFree = false;
+        saveAiVoicePrefs();
+      }
+      if (code !== "no-speech") {
+        const errMsg = `Voice recognition error (${code}). Type below or switch Mic Engine to Gemini Native Audio.`;
+        setAiInlineError(errMsg);
+        showBanner(errMsg, "error");
+      }
+      renderAiCopilotUi();
+    };
+
+    rec.onend = () => {
+      state.ai.recognition = null;
+      if (rec._cancelledByUser) return;
+      const spoken = (finalTranscript || (state.ai.interimText !== "Listening..." ? state.ai.interimText : "")).trim();
+      state.ai.interimText = "";
+      if (spoken) {
+        submitAiTurn({ text: spoken, viaVoice: true });
+      } else {
+        state.ai.voiceState = "idle";
+        renderAiCopilotUi();
+      }
+    };
+
+    try {
+      rec.start();
+    } catch (err) {
+      state.ai.recognition = null;
+      state.ai.voiceState = "idle";
+      renderAiCopilotUi();
+      if (hasGeminiKey && micEngine !== "webspeech") {
+        await startMediaRecorderCapture("Speech recognition fallback · Recording voice for Gemini...");
+      } else {
+        const errMsg = `Could not start Speech Recognition (${err?.message || "unsupported"}). Type below or link Gemini.`;
+        setAiInlineError(errMsg);
+        showBanner(errMsg, "error");
+      }
+    }
+    return;
+  }
+
+  await startMediaRecorderCapture();
 }
 
 async function submitAiTurn({ text = "", audioData = null, audioMimeType = "audio/webm", viaVoice = false } = {}) {
   const cleanText = String(text || "").trim();
-  if (!state.ai.client?.hasKey?.()) {
-    openAiLinkModal("Link your Gemini (or custom LLM) API key first.");
-    return;
-  }
   if (state.ai.busy || (!cleanText && !audioData)) return;
 
+  const tsLabel = formatTimestampTR(new Date().toISOString());
+  setAiInlineError("");
   state.ai.messages.push({
     role: "user",
     text: cleanText || "🎙 [Voice Audio Message]",
-    tsLabel: formatTimestampTR(new Date().toISOString()),
+    tsLabel,
   });
   state.ai.messages = state.ai.messages.slice(-24);
   state.ai.busy = true;
   state.ai.voiceState = "thinking";
-  state.ai.interimText = "Sending request to AI...";
+  state.ai.interimText = "Analyzing live portfolio telemetry...";
   renderAiCopilotUi();
 
-  try {
-    const attributed = attributePositions(state.positions, state.orders);
-    const eq = safeFloat(state.account?.equity, 100000);
-    const ctxSummary = buildHudContextSummary({
-      mode: state.mode,
-      activeAccount: state.activeAccount,
+  const attributed = attributePositions(state.positions, state.orders);
+  const eq = safeFloat(state.account?.equity, 100000);
+  const snapshot = {
+    mode: state.mode,
+    activeAccount: state.activeAccount,
+    account: state.account,
+    attributedPositions: attributed,
+    orders: state.orders,
+    riskConfig: state.riskConfig,
+    circuitBreaker: checkCircuitBreaker({
       account: state.account,
-      attributedPositions: attributed,
-      orders: state.orders,
-      riskConfig: state.riskConfig,
-      circuitBreaker: checkCircuitBreaker({
-        account: state.account,
-        maxDailyLossPct: state.riskConfig.maxDailyLossPct,
-      }),
-      portfolioHeat: computeLivePortfolioHeat({ attributedPositions: attributed, equity: eq }),
-      publicData: state.publicData,
+      maxDailyLossPct: state.riskConfig.maxDailyLossPct,
+    }),
+    portfolioHeat: computeLivePortfolioHeat({ attributedPositions: attributed, equity: eq }),
+    publicData: state.publicData,
+  };
+
+  if (!state.ai.client?.hasKey?.()) {
+    state.ai.busy = false;
+    state.ai.voiceState = "idle";
+    state.ai.interimText = "";
+    if (audioData) {
+      const errMsg =
+        "Voice audio recording requires a linked Gemini API key (text & Web Speech work offline in Local Quant mode). Click ⚙ Link Gemini / AI.";
+      state.ai.messages.push({ role: "error", text: errMsg, tsLabel });
+      setAiInlineError(errMsg);
+      renderAiCopilotUi();
+      openAiLinkModal(errMsg);
+      return;
+    }
+
+    const localText = buildLocalQuantReply(cleanText || "briefing", snapshot, {
+      language: state.ai.config.voice.language || "auto",
     });
-    const voiceMode = Boolean(viaVoice || state.ai.config.voice.handsFree || state.ai.config.voice.autoSpeak);
+    state.ai.messages.push({
+      role: "assistant",
+      text: localText,
+      model: "LOCAL QUANT",
+      tsLabel,
+    });
+    state.ai.messages = state.ai.messages.slice(-24);
+    renderAiCopilotUi();
+    if (viaVoice || state.ai.config.voice.autoSpeak) {
+      speakAiText(localText, { resumeHandsFree: Boolean(state.ai.config.voice.handsFree) });
+    }
+    return;
+  }
+
+  try {
+    const ctxSummary = buildHudContextSummary(snapshot);
+    const voiceMode = Boolean(
+      viaVoice || state.ai.config.voice.handsFree || state.ai.config.voice.autoSpeak
+    );
     const systemPrompt = buildSystemInstruction(ctxSummary, {
       voiceMode,
       language: state.ai.config.voice.language || "auto",
@@ -3370,7 +3561,7 @@ async function submitAiTurn({ text = "", audioData = null, audioMimeType = "audi
       includeLiveContext: state.ai.config.voice.includeLiveContext !== false,
     });
 
-    const apiMessages = state.ai.messages.slice(0, -1);
+    const apiMessages = state.ai.messages.slice(0, -1).filter((m) => m.role !== "error");
     apiMessages.push({
       role: "user",
       text:
@@ -3387,10 +3578,17 @@ async function submitAiTurn({ text = "", audioData = null, audioMimeType = "audi
       audioMimeType,
     });
 
+    if (reply.fallbackFrom && reply.model && reply.model !== state.ai.config.model) {
+      state.ai.config.model = reply.model;
+      saveAiVoicePrefs();
+      syncAiClientFromConfig();
+    }
+
     state.ai.messages.push({
       role: "assistant",
       text: reply.text,
       model: reply.model,
+      fallbackFrom: reply.fallbackFrom || "",
       tsLabel: formatTimestampTR(new Date().toISOString()),
     });
     state.ai.messages = state.ai.messages.slice(-24);
@@ -3404,11 +3602,23 @@ async function submitAiTurn({ text = "", audioData = null, audioMimeType = "audi
       speakAiText(reply.text, { resumeHandsFree: Boolean(state.ai.config.voice.handsFree) });
     }
   } catch (err) {
+    const errMsg = err?.message || "AI Copilot request failed.";
+    if (err?.status === 401 || err?.status === 403 || err?.code === "MISSING_KEY") {
+      state.ai.config.voice.handsFree = false;
+      saveAiVoicePrefs();
+    }
     state.ai.busy = false;
     state.ai.voiceState = "idle";
     state.ai.interimText = "";
+    state.ai.messages.push({
+      role: "error",
+      text: errMsg,
+      tsLabel: formatTimestampTR(new Date().toISOString()),
+    });
+    state.ai.messages = state.ai.messages.slice(-24);
+    setAiInlineError(errMsg);
     renderAiCopilotUi();
-    showBanner(err?.message || "AI Copilot request failed.", "error");
+    showBanner(errMsg, "error");
   }
 }
 

@@ -783,10 +783,13 @@ import {
 } from "../docs/js/evidence_ui.js";
 import {
   AiAssistantClient,
+  GEMINI_FALLBACK_MODELS,
   buildHudContextSummary,
+  buildLocalQuantReply,
   buildSystemInstruction,
   detectSpeechLang,
   extractSuggestedTicketAction,
+  normalizeGeminiContents,
   prepareTextForSpeech,
   renderAiMessagesHtml,
   sanitizeAiBaseUrl,
@@ -1026,12 +1029,12 @@ test("GitHubActionsClient syncs variables (PATCH->404->POST), triggers workflows
   assert.ok(orchHtml.includes('data-action="run-workflow"'));
 });
 
-test("Execution Terminal DOM IDs and v5 service worker contract match", () => {
+test("Execution Terminal DOM IDs and v6 service worker contract match", () => {
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
   const swSrc = readFileSync(resolve(ROOT, "docs/sw.js"), "utf8");
   const appSrc = readFileSync(resolve(ROOT, "docs/js/app.js"), "utf8");
-  assert.ok(swSrc.includes("t-core-hud-v5"));
-  assert.ok(indexHtml.includes("?v=20261218b"));
+  assert.ok(swSrc.includes("t-core-hud-v6"));
+  assert.ok(indexHtml.includes("?v=20261218c"));
   assert.equal(/<(script|link)[^>]+https?:\/\//i.test(indexHtml), false);
 
   for (const id of [
@@ -1070,11 +1073,13 @@ test("Execution Terminal DOM IDs and v5 service worker contract match", () => {
     "btn-ai-handsfree",
     "btn-ai-stop-voice",
     "btn-ai-link-key",
+    "ai-inline-error",
     "form-ai-chat",
     "modal-ai-link",
     "form-ai-link",
     "input-ai-api-key",
     "chk-ai-session-only",
+    "btn-save-ai-direct",
   ]) {
     assert.ok(indexHtml.includes(`id="${id}"`), `Missing execution terminal DOM id="${id}"`);
   }
@@ -1365,6 +1370,7 @@ test("saveAiConfig / loadAiConfig / clearAiCredentials isolate sessionOnly keys 
   };
   const local = mkStore();
   const sess = mkStore();
+  assert.equal(loadAiConfig(local, sess).model, "gemini-3.5-flash-lite");
 
   assert.equal(
     saveAiConfig(
@@ -1487,6 +1493,9 @@ test("AiAssistantClient calls Gemini & OpenAI-compat safely, sends audio inlineD
   assert.equal(reqBody.systemInstruction.parts[0].text, "SYSTEM");
   assert.equal(reqBody.contents[0].parts[1].inlineData.mimeType, "audio/webm");
   assert.equal(reqBody.contents[0].parts[1].inlineData.data, "ZmFrZWF1ZGlv");
+  assert.equal(reqBody.generationConfig.maxOutputTokens, 4096);
+  assert.equal(reqBody.generationConfig.thinkingConfig?.thinkingLevel, "LOW");
+  assert.equal(reqBody.generationConfig.temperature, undefined);
 
   const errClient = new AiAssistantClient({
     provider: "gemini",
@@ -1508,6 +1517,144 @@ test("AiAssistantClient calls Gemini & OpenAI-compat safely, sends audio inlineD
   const oaiReply = await oai.sendMessage({ messages: [{ role: "user", text: "hi" }], systemPrompt: "SYS" });
   assert.equal(oaiReply.text, "OpenAI-compat ok.");
   assert.equal(calls[calls.length - 1].headers.Authorization, "Bearer sk-test-oai-1234");
+});
+
+test("Gemini normalization, thinking/MAX_TOKENS retries, 429 fallback, and testConnection ping work", async () => {
+  assert.ok(Array.isArray(GEMINI_FALLBACK_MODELS));
+  assert.equal(GEMINI_FALLBACK_MODELS[0], "gemini-3.5-flash-lite");
+
+  const normalized = normalizeGeminiContents([
+    { role: "assistant", text: "Stale leading greeting" },
+    { role: "user", text: "First user turn" },
+    { role: "error", text: "Previous transient error" },
+    { role: "user", text: "Retry after error" },
+    { role: "assistant", text: "Model reply" },
+  ]);
+  assert.equal(normalized.length, 2);
+  assert.equal(normalized[0].role, "user");
+  assert.equal(normalized[0].parts.length, 2);
+  assert.equal(normalized[1].role, "model");
+
+  // 1) Lite model omits thinkingConfig and testConnection runs both /models and :generateContent
+  const pingCalls = [];
+  const liteClient = new AiAssistantClient({
+    provider: "gemini",
+    apiKey: "AIzaTestLite999",
+    model: "gemini-3.5-flash-lite",
+    fetchImpl: async (url, opts) => {
+      const body = opts.body ? JSON.parse(opts.body) : null;
+      pingCalls.push({ url, method: opts.method, body });
+      if (url.includes("/models?") || url.endsWith("/models")) {
+        return {
+          status: 200,
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              models: [{ name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"] }],
+            }),
+        };
+      }
+      return {
+        status: 200,
+        ok: true,
+        text: async () => JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "OK" }] } }] }),
+      };
+    },
+  });
+  const pingResult = await liteClient.testConnection();
+  assert.equal(pingResult.ok, true);
+  assert.equal(pingResult.resolvedModel, "gemini-3.5-flash-lite");
+  assert.ok(pingCalls.some((c) => c.url.includes("/models")));
+  const genPing = pingCalls.find((c) => c.url.includes(":generateContent"));
+  assert.ok(genPing);
+  assert.equal(genPing.body.generationConfig.thinkingConfig, undefined);
+
+  // 2) HTTP 400 rejecting thinkingConfig retries cleanly without thinkingConfig
+  let thinkAttempts = 0;
+  const retry400Client = new AiAssistantClient({
+    provider: "gemini",
+    apiKey: "AIzaTest400",
+    model: "gemini-3.8-flash",
+    fetchImpl: async (_url, opts) => {
+      thinkAttempts += 1;
+      const body = JSON.parse(opts.body);
+      if (thinkAttempts === 1) {
+        assert.equal(body.generationConfig.thinkingConfig?.thinkingLevel, "LOW");
+        return {
+          status: 400,
+          ok: false,
+          text: async () => JSON.stringify({ error: { message: 'Unknown name "thinkingConfig": Cannot find field.' } }),
+        };
+      }
+      assert.equal(body.generationConfig.thinkingConfig, undefined);
+      return {
+        status: 200,
+        ok: true,
+        text: async () => JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "Recovered after 400" }] } }] }),
+      };
+    },
+  });
+  const r400 = await retry400Client.sendMessage({ messages: [{ role: "user", text: "status" }] });
+  assert.equal(r400.text, "Recovered after 400");
+  assert.equal(thinkAttempts, 2);
+
+  // 3) MAX_TOKENS with empty parts retries once and succeeds
+  let maxTokAttempts = 0;
+  const retryMaxTokClient = new AiAssistantClient({
+    provider: "gemini",
+    apiKey: "AIzaTestMaxTok",
+    model: "gemini-3.8-flash",
+    fetchImpl: async () => {
+      maxTokAttempts += 1;
+      if (maxTokAttempts === 1) {
+        return {
+          status: 200,
+          ok: true,
+          text: async () => JSON.stringify({
+            candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ thought: true, text: "thinking..." }] } }],
+            usageMetadata: { thoughtsTokenCount: 700 },
+          }),
+        };
+      }
+      return {
+        status: 200,
+        ok: true,
+        text: async () => JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "Recovered after MAX_TOKENS" }] } }] }),
+      };
+    },
+  });
+  const rMaxTok = await retryMaxTokClient.sendMessage({ messages: [{ role: "user", text: "brief" }], disableFallback: true });
+  assert.equal(rMaxTok.text, "Recovered after MAX_TOKENS");
+  assert.equal(maxTokAttempts, 2);
+
+  // 4) Rate limit 429 automatically falls back to working Gemini model and reports fallbackFrom
+  const triedModels = [];
+  const fallbackClient = new AiAssistantClient({
+    provider: "gemini",
+    apiKey: "AIzaTestFallback",
+    model: "gemini-3.8-flash",
+    fetchImpl: async (url) => {
+      const m = url.match(/models\/([^:]+):generateContent/);
+      if (m) triedModels.push(m[1]);
+      if (url.includes("gemini-3.8-flash:generateContent")) {
+        return {
+          status: 429,
+          ok: false,
+          text: async () => JSON.stringify({ error: { message: "Quota exceeded for gemini-3.8-flash" } }),
+        };
+      }
+      return {
+        status: 200,
+        ok: true,
+        text: async () => JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "Fallback answer ok" }] } }] }),
+      };
+    },
+  });
+  const fbReply = await fallbackClient.sendMessage({ messages: [{ role: "user", text: "hello" }] });
+  assert.equal(fbReply.text, "Fallback answer ok");
+  assert.equal(fbReply.model, "gemini-3.5-flash-lite");
+  assert.equal(fbReply.fallbackFrom, "gemini-3.8-flash");
+  assert.deepEqual(triedModels, ["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
 });
 
 test("AI telemetry summary, speech helpers, ticket parser, and thread renderer work safely", () => {
@@ -1547,15 +1694,38 @@ test("AI telemetry summary, speech helpers, ticket parser, and thread renderer w
 
   const threadHtml = renderAiMessagesHtml([
     { role: "user", text: "<script>alert(1)</script>", tsLabel: "10:00" },
-    { role: "assistant", text: 'Use <img src=x onerror=alert(1)> cautiously [TICKET symbol=SPY side=buy]', model: "gemini-3.8-flash", tsLabel: "10:01" },
+    { role: "assistant", text: 'Use <img src=x onerror=alert(1)> cautiously [TICKET symbol=SPY side=buy]', model: "gemini-3.5-flash-lite", fallbackFrom: "gemini-3.8-flash", tsLabel: "10:01" },
+    { role: "error", text: "Quota <img src=x> exceeded", model: "gemini-3.8-flash", tsLabel: "10:02" },
   ]);
   assert.equal(threadHtml.includes("<script>"), false);
   assert.equal(threadHtml.includes("<img src=x"), false);
   assert.ok(threadHtml.includes("&lt;script&gt;"));
+  assert.ok(threadHtml.includes("&lt;img src=x&gt;"));
   assert.ok(threadHtml.includes('data-action="ai-load-ticket"'));
   assert.ok(threadHtml.includes('data-symbol="SPY"'));
   assert.ok(threadHtml.includes('data-side="buy"'));
+  assert.ok(threadHtml.includes("ai-msg-error"));
+  assert.ok(threadHtml.includes('data-action="ai-open-link"'));
+  assert.ok(threadHtml.includes("gemini-3.5-flash-lite (fallback)"));
   assert.equal(threadHtml.includes("[TICKET symbol=SPY"), false);
+
+  const localSnap = {
+    mode: "live",
+    activeAccount: "kai",
+    account: { equity: "1025000", last_equity: "1000000", buying_power: "2400000", cash: "450000" },
+    attributedPositions: [{ symbol: "NVDA", side: "long", qty: 100, avgEntryPrice: 130, currentPrice: 140, unrealizedPl: 1000, unrealizedPlpc: 0.077, stopPrice: 125, tpPrice: 165, bots: ["donchian"] }],
+    orders: [],
+    riskConfig: { label: "FULL FORCE", leverage: 3, slotPct: 35, pausedBots: { mean_reversion: true } },
+    portfolioHeat: { heatPct: 2.1, totalRiskUsd: 21500, whatIfAllStopsHitUsd: 15000, whatIfAllStopsHitPct: 1.46, stoppedCount: 1, unstoppedCount: 0 },
+    publicData: { briefing: { date: "2026-12-18", vix: { close: 18.4 }, regime: "RISK ON" } },
+  };
+  const enLocal = buildLocalQuantReply("Give me a quick portfolio and risk summary", localSnap);
+  assert.ok(enLocal.length > 20);
+  assert.ok(enLocal.includes("NVDA") || enLocal.includes("1,025,000") || enLocal.includes("$"));
+
+  const trLocal = buildLocalQuantReply("Bugün hesap ve risk özeti nedir?", localSnap, { language: "tr-TR" });
+  assert.ok(trLocal.length > 20);
+  assert.ok(trLocal.toLowerCase().includes("risk") || trLocal.includes("KAI") || trLocal.includes("15,000"));
 });
 
 

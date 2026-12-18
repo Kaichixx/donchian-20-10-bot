@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261218b" />
+  <link rel="stylesheet" href="./styles.css?v=20261218c" />
 </head>
 <body>
   <div class="app-shell">
@@ -218,8 +218,10 @@
           <button type="button" class="pill-btn" data-ai-prompt="research_proof">Research OOS Proof</button>
         </div>
 
+        <div id="ai-inline-error" class="modal-error hidden" role="alert" style="margin-bottom:8px;"></div>
+
         <div id="ai-chat-thread" class="ai-chat-thread" aria-live="polite">
-          <div class="empty-state">Tap <strong>🎙 Tap to Talk</strong> or type below. Ask Jarvis about your equity, open risk, signals, or OOS Research Library verdicts.</div>
+          <div class="empty-state">Tap <strong>🎙 Tap to Talk</strong> or ask below for instant Local Quant voice briefings — or click <strong>⚙ Link Gemini / AI</strong> for full Gemini AI conversations.</div>
         </div>
 
         <form id="form-ai-chat" class="ai-chat-form" autocomplete="off">
@@ -1077,7 +1079,7 @@
         </div>
         <div class="form-field">
           <label for="input-ai-custom-model">Custom Model ID (optional — overrides dropdown if filled)</label>
-          <input id="input-ai-custom-model" type="text" class="input-control mono" placeholder="e.g. gemini-3.8-flash or gemini-4-hydrogen" />
+          <input id="input-ai-custom-model" type="text" class="input-control mono" placeholder="e.g. gemini-3.5-flash-lite or gemini-3.8-flash" />
         </div>
         <div id="ai-baseurl-wrap" class="form-field">
           <label for="input-ai-base-url">API Base URL</label>
@@ -1087,12 +1089,13 @@
         <div id="ai-link-success" class="confirm-details mono hidden" role="status"></div>
         <div class="modal-actions" style="padding: 8px 0 0; border-top: none;">
           <button id="btn-clear-ai-key" type="button" class="btn btn-danger">Clear Key</button>
+          <button id="btn-save-ai-direct" type="button" class="btn">Save Without Test</button>
           <button id="btn-save-ai-link" type="submit" class="btn btn-primary">Save &amp; Test Link</button>
         </div>
       </form>
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261218b"></script>
+  <script type="module" src="./js/app.js?v=20261218c"></script>
 </body>
 </html>

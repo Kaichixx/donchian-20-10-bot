@@ -752,7 +752,7 @@ export function loadAiConfig(localStore, sessionStore = null) {
     String(localStore?.getItem?.(STORAGE_KEYS.aiProvider) || "").trim() === "openai_compat"
       ? "openai_compat"
       : "gemini";
-  const defaultModel = provider === "openai_compat" ? "gpt-4o-mini" : "gemini-3.8-flash";
+  const defaultModel = provider === "openai_compat" ? "gpt-4o-mini" : "gemini-3.5-flash-lite";
   const defaultBaseUrl =
     provider === "openai_compat"
       ? "https://api.openai.com/v1"
@@ -811,7 +811,7 @@ export function loadAiConfig(localStore, sessionStore = null) {
 export function saveAiConfig(localStore, config = {}, { sessionStore = null } = {}) {
   try {
     const provider = config?.provider === "openai_compat" ? "openai_compat" : "gemini";
-    const defaultModel = provider === "openai_compat" ? "gpt-4o-mini" : "gemini-3.8-flash";
+    const defaultModel = provider === "openai_compat" ? "gpt-4o-mini" : "gemini-3.5-flash-lite";
     const defaultBaseUrl =
       provider === "openai_compat"
         ? "https://api.openai.com/v1"

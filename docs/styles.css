@@ -2901,6 +2901,25 @@ html[data-theme="light"] .ai-msg-assistant .ai-msg-role {
   color: #1d4ed8 !important;
 }
 
+.ai-msg-error {
+  align-self: stretch;
+  background: rgba(127, 29, 29, 0.34);
+  border-color: rgba(248, 113, 113, 0.65);
+}
+
+.ai-msg-error .ai-msg-role {
+  color: #fca5a5;
+}
+
+html[data-theme="light"] .ai-msg-error {
+  background: #fef2f2 !important;
+  border-color: #ef4444 !important;
+}
+
+html[data-theme="light"] .ai-msg-error .ai-msg-role {
+  color: #b91c1c !important;
+}
+
 @media (max-width: 680px) {
   .ai-voice-stage {
     padding: 10px;

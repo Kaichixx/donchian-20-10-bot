@@ -12,8 +12,8 @@ import {
   formatTimestampTR,
   safeFloat,
   sanitizeUrl,
-} from "./state.js?v=20261218b";
-import { renderBotBadge } from "./ui.js?v=20261218b";
+} from "./state.js?v=20261218c";
+import { renderBotBadge } from "./ui.js?v=20261218c";
 
 const CURVE_META = [
   { key: "combined", group: "sleeves", label: "Combined Multi-Sleeve", color: "#fbbf24", width: 2.3 },
