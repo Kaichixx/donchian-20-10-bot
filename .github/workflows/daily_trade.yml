@@ -79,6 +79,11 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           DONCHIAN_ALLOC_PCT: ${{ vars.DONCHIAN_ALLOC_PCT || '0.50' }}
+          BOT_PAUSED_DONCHIAN: ${{ vars.BOT_PAUSED_DONCHIAN || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           USE_REGT_MARGIN: 'true'
           TEST_ORDER: ${{ github.event.inputs.test_order || 'none' }}
           CRON_SCHEDULE: ${{ github.event.schedule }}
@@ -99,6 +104,11 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
           DONCHIAN_ALLOC_PCT: ${{ vars.DONCHIAN_ALLOC_PCT || '0.50' }}
+          BOT_PAUSED_DONCHIAN: ${{ vars.BOT_PAUSED_DONCHIAN || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           USE_REGT_MARGIN: 'true'
           TEST_ORDER: ${{ github.event.inputs.test_order || 'none' }}
           CRON_SCHEDULE: ${{ github.event.schedule }}
@@ -124,6 +134,11 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           MEANREV_ALLOC_PCT: ${{ vars.MEANREV_ALLOC_PCT || '0.30' }}
+          BOT_PAUSED_MEANREV: ${{ vars.BOT_PAUSED_MEANREV || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           USE_REGT_MARGIN: 'true'
           CRON_SCHEDULE: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -143,6 +158,11 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
           MEANREV_ALLOC_PCT: ${{ vars.MEANREV_ALLOC_PCT || '0.30' }}
+          BOT_PAUSED_MEANREV: ${{ vars.BOT_PAUSED_MEANREV || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           USE_REGT_MARGIN: 'true'
           CRON_SCHEDULE: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -167,6 +187,13 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.5' }}
+          TURBO_MAX_SLOT_PCT: ${{ vars.TURBO_MAX_SLOT_PCT || '0.35' }}
+          BOT_PAUSED_TURBO: ${{ vars.BOT_PAUSED_TURBO || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          KALMAN_ENTRY_TRIGGER: ${{ vars.KALMAN_ENTRY_TRIGGER || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -183,6 +210,13 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
           TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.5' }}
+          TURBO_MAX_SLOT_PCT: ${{ vars.TURBO_MAX_SLOT_PCT || '0.35' }}
+          BOT_PAUSED_TURBO: ${{ vars.BOT_PAUSED_TURBO || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          KALMAN_ENTRY_TRIGGER: ${{ vars.KALMAN_ENTRY_TRIGGER || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -194,7 +228,8 @@ jobs:
             echo "[KAI] ALPACA_API_KEY_KAI not configured; skipping."
           fi
 
-      - name: '[MAIN] Run Crypto Turnover + Kalman Bot (24/7, 40% sleeve)'
+      - name: '[MAIN] Run Crypto Turnover + Kalman Bot (24/7, 95% sleeve)'
+        continue-on-error: true
         if: >-
           !cancelled() && ((github.event_name == 'schedule') ||
           ((github.event.inputs.account != 'kai') &&
@@ -204,13 +239,19 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.95' }}
+          BOT_PAUSED_CRYPTO: ${{ vars.BOT_PAUSED_CRYPTO || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          KALMAN_ENTRY_TRIGGER: ${{ vars.KALMAN_ENTRY_TRIGGER || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python -m bot.crypto_turnover_bot
 
-      - name: '[KAI] Run Crypto Turnover + Kalman Bot (24/7, 40% sleeve)'
+      - name: '[KAI] Run Crypto Turnover + Kalman Bot (24/7, 95% sleeve)'
         if: >-
           !cancelled() && ((github.event_name == 'schedule') ||
           ((github.event.inputs.account != 'main') &&
@@ -220,6 +261,12 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
           CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.95' }}
+          BOT_PAUSED_CRYPTO: ${{ vars.BOT_PAUSED_CRYPTO || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          KALMAN_ENTRY_TRIGGER: ${{ vars.KALMAN_ENTRY_TRIGGER || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

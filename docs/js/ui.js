@@ -45,6 +45,9 @@ function renderPositionAttribution(pos) {
     if (pos.botShares.crypto_turnover > 0) {
       parts.push(`CR ${formatQty(pos.botShares.crypto_turnover)}`);
     }
+    if (pos.botShares.turbo_margin > 0) {
+      parts.push(`TB ${formatQty(pos.botShares.turbo_margin)}`);
+    }
     if (pos.botShares.manual > 0) {
       parts.push(`MAN ${formatQty(pos.botShares.manual)}`);
     }
@@ -62,7 +65,7 @@ function renderPositionAttribution(pos) {
 
 /**
  * Render Simultaneous Open Positions table HTML.
- * Close buttons are rendered ONLY when `controlUnlocked === true`.
+ * Close / trim / SL-TP buttons are rendered ONLY when `controlUnlocked === true`.
  */
 export function renderPositionsHtml(attributedPositions = [], controlUnlocked = false) {
   if (!Array.isArray(attributedPositions) || attributedPositions.length === 0) {
@@ -72,19 +75,30 @@ export function renderPositionsHtml(attributedPositions = [], controlUnlocked = 
   const rows = attributedPositions
     .map((pos) => {
       const pnlClass = pos.unrealizedPl >= 0 ? "pos" : "neg";
-      const stopCell =
-        pos.stopPrice !== null
-          ? `<span class="mono">${escapeHtml(formatCurrency(pos.stopPrice))}</span>
-             <span class="share-breakdown mono ${pos.stopDistPct !== null && pos.stopDistPct > -2 ? "neg" : "muted"}">${escapeHtml(formatSignedPercent(pos.stopDistPct))}</span>`
-          : `<span class="muted">No Stop</span>`;
+      const stopParts = [];
+      if (pos.stopPrice !== null && pos.stopPrice !== undefined) {
+        stopParts.push(`<span class="mono">SL ${escapeHtml(formatCurrency(pos.stopPrice))}</span>`);
+        stopParts.push(
+          `<span class="share-breakdown mono ${pos.stopDistPct !== null && Math.abs(pos.stopDistPct) < 2 ? "neg" : "muted"}">${escapeHtml(formatSignedPercent(pos.stopDistPct))}</span>`
+        );
+      }
+      if (pos.tpPrice !== null && pos.tpPrice !== undefined) {
+        stopParts.push(`<span class="share-breakdown mono pos">TP ${escapeHtml(formatCurrency(pos.tpPrice))}</span>`);
+      }
+      const stopCell = stopParts.length > 0 ? stopParts.join("") : `<span class="muted">No Stop</span>`;
 
       const actionCell = controlUnlocked
-        ? `<td><button type="button" class="btn btn-danger btn-xs" data-action="close-position" data-symbol="${escapeHtml(pos.symbol)}">Close</button></td>`
+        ? `<td class="pos-actions-cell">
+             <button type="button" class="btn btn-secondary btn-xs" data-action="trim-position" data-symbol="${escapeHtml(pos.symbol)}" data-pct="25" title="Trim 25%">25%</button>
+             <button type="button" class="btn btn-secondary btn-xs" data-action="trim-position" data-symbol="${escapeHtml(pos.symbol)}" data-pct="50" title="Trim 50%">50%</button>
+             <button type="button" class="btn btn-secondary btn-xs" data-action="edit-sltp" data-symbol="${escapeHtml(pos.symbol)}" title="Edit Stop-Loss / Take-Profit">SL/TP</button>
+             <button type="button" class="btn btn-danger btn-xs" data-action="close-position" data-symbol="${escapeHtml(pos.symbol)}">Close</button>
+           </td>`
         : "";
 
       return `
         <tr>
-          <td class="symbol-cell">${escapeHtml(pos.symbol)}</td>
+          <td class="symbol-cell"><button type="button" class="btn-link mono" data-chart-symbol="${escapeHtml(pos.symbol)}">${escapeHtml(pos.symbol)}</button></td>
           <td>${renderPositionAttribution(pos)}</td>
           <td class="num">${escapeHtml(formatQty(pos.qty))}</td>
           <td class="num">${escapeHtml(formatCurrency(pos.avgEntryPrice))}</td>
@@ -237,7 +251,7 @@ export function renderDonchianRowsHtml(signals = [], { search = "", sort = "sign
     : list;
 
   if (filtered.length === 0) {
-    return `<tr><td colspan="8" class="empty-state">No Donchian signals match filter.</td></tr>`;
+    return `<tr><td colspan="9" class="empty-state">No Donchian signals match filter.</td></tr>`;
   }
 
   const priorityScore = (s) => {
@@ -261,11 +275,12 @@ export function renderDonchianRowsHtml(signals = [], { search = "", sort = "sign
 
   return filtered
     .map((s) => {
+      const sym = String(s?.symbol || "—");
       const dist = safeFloat(s?.dist_to_hi20_pct, Number.NaN);
       const distClass = Number.isFinite(dist) && dist >= -2 ? "pos" : "muted";
       return `
         <tr>
-          <td class="symbol-cell">${escapeHtml(s?.symbol || "—")}</td>
+          <td class="symbol-cell"><button type="button" class="btn-link mono" data-chart-symbol="${escapeHtml(sym)}">${escapeHtml(sym)}</button></td>
           <td class="num">${escapeHtml(formatNumber(s?.close))}</td>
           <td class="num ${s?.bull_regime ? "pos" : "muted"}">${escapeHtml(formatNumber(s?.sma200))}</td>
           <td class="num">${escapeHtml(formatNumber(s?.hi20))}</td>
@@ -273,6 +288,7 @@ export function renderDonchianRowsHtml(signals = [], { search = "", sort = "sign
           <td class="num ${distClass}">${escapeHtml(formatSignedPercent(dist))}</td>
           <td class="num">${escapeHtml(formatNumber(s?.stop_px))}</td>
           <td>${renderSignalBadge(s?.action, s?.buy_signal, s?.exit_signal)}</td>
+          <td><button type="button" class="btn btn-xs btn-exec" data-action="quick-trade" data-symbol="${escapeHtml(sym)}" data-side="buy" data-bot="donchian" data-price="${safeFloat(s?.close, "")}" data-stop="${safeFloat(s?.stop_px, "")}" title="Pre-fill ticket for ${escapeHtml(sym)}">⚡</button></td>
         </tr>
       `;
     })
@@ -284,18 +300,19 @@ export function renderDonchianRowsHtml(signals = [], { search = "", sort = "sign
  */
 export function renderMeanRevRowsHtml(signals = []) {
   if (!Array.isArray(signals) || signals.length === 0) {
-    return `<tr><td colspan="8" class="empty-state">Awaiting first scheduled Mean-Reversion scan.</td></tr>`;
+    return `<tr><td colspan="9" class="empty-state">Awaiting first scheduled Mean-Reversion scan.</td></tr>`;
   }
 
   return signals
     .map((s) => {
+      const sym = String(s?.symbol || "—");
       const rsi2 = safeFloat(s?.rsi2, Number.NaN);
       const ibs = safeFloat(s?.ibs, Number.NaN);
       const rsiClass = Number.isFinite(rsi2) && rsi2 < 10 ? "pos" : Number.isFinite(rsi2) && rsi2 > 70 ? "neg" : "";
       const ibsClass = Number.isFinite(ibs) && ibs < 0.2 ? "pos" : "";
       return `
         <tr>
-          <td class="symbol-cell">${escapeHtml(s?.symbol || "—")}</td>
+          <td class="symbol-cell"><button type="button" class="btn-link mono" data-chart-symbol="${escapeHtml(sym)}">${escapeHtml(sym)}</button></td>
           <td class="num">${escapeHtml(formatNumber(s?.close))}</td>
           <td class="num ${s?.bull_regime ? "pos" : "muted"}">${escapeHtml(formatNumber(s?.sma200))}</td>
           <td class="num">${escapeHtml(formatNumber(s?.sma5))}</td>
@@ -303,6 +320,7 @@ export function renderMeanRevRowsHtml(signals = []) {
           <td class="num ${ibsClass}">${escapeHtml(formatNumber(ibs, 2))}</td>
           <td class="num">${escapeHtml(formatNumber(s?.stop_px))}</td>
           <td>${renderSignalBadge(s?.action, s?.buy_signal, s?.exit_signal)}</td>
+          <td><button type="button" class="btn btn-xs btn-exec" data-action="quick-trade" data-symbol="${escapeHtml(sym)}" data-side="buy" data-bot="mean_reversion" data-price="${safeFloat(s?.close, "")}" data-stop="${safeFloat(s?.stop_px, "")}" title="Pre-fill ticket for ${escapeHtml(sym)}">⚡</button></td>
         </tr>
       `;
     })
@@ -412,3 +430,95 @@ export function renderBriefingParts(briefing) {
 
   return { vixHtml, indicesHtml, breadthHtml, headlinesHtml };
 }
+
+/**
+ * Render Bot Orchestration & Heartbeat cards (workflow status, ON/PAUSE kill switch, Run Now trigger).
+ */
+export function renderBotOrchestrationHtml({
+  heartbeats = [],
+  pausedBots = {},
+  hasPat = false,
+  controlUnlocked = false,
+} = {}) {
+  const bots = [
+    {
+      id: "turbo_margin",
+      label: "TURBO L/S",
+      envKey: "BOT_PAUSED_TURBO",
+      workflow: "turbo_margin.yml",
+      schedule: "Every 30m RTH",
+      heartbeatKey: "turbo_margin",
+    },
+    {
+      id: "crypto_turnover",
+      label: "CRYPTO 24/7",
+      envKey: "BOT_PAUSED_CRYPTO",
+      workflow: "crypto_turnover.yml",
+      schedule: "Hourly 24/7",
+      heartbeatKey: "crypto_turnover",
+    },
+    {
+      id: "donchian",
+      label: "DONCHIAN 20/10",
+      envKey: "BOT_PAUSED_DONCHIAN",
+      workflow: "daily_trade.yml",
+      schedule: "Daily RTH",
+      heartbeatKey: "daily_trade",
+    },
+    {
+      id: "mean_reversion",
+      label: "MEAN-REV RSI(2)",
+      envKey: "BOT_PAUSED_MEANREV",
+      workflow: "daily_trade.yml",
+      schedule: "Daily RTH",
+      heartbeatKey: "daily_trade",
+    },
+  ];
+
+  const hbByKey = new Map((Array.isArray(heartbeats) ? heartbeats : []).map((h) => [h.key, h]));
+
+  return bots
+    .map((b) => {
+      const paused = Boolean(pausedBots?.[b.id]);
+      const hb = hbByKey.get(b.heartbeatKey);
+      let statusBadge = `<span class="badge badge-neutral">WAIT</span>`;
+      let timeText = "No runs fetched";
+      if (hb && hb.status !== "unknown") {
+        if (hb.running) {
+          statusBadge = `<span class="badge badge-demo">RUNNING</span>`;
+        } else if (hb.ok) {
+          statusBadge = `<span class="badge badge-open">OK · #${escapeHtml(String(hb.runNumber || ""))}</span>`;
+        } else {
+          statusBadge = `<span class="badge badge-exit">${escapeHtml(String(hb.conclusion || "FAIL").toUpperCase())}</span>`;
+        }
+        if (hb.updatedAt) {
+          timeText = formatTimestampTR(hb.updatedAt);
+        }
+      }
+
+      const toggleCls = paused ? "btn-warning" : "btn-ghost-pos";
+      const toggleText = paused ? "PAUSED" : "ACTIVE";
+      const runDisabled = !hasPat || !controlUnlocked;
+      const runTitle = !hasPat
+        ? "Add GitHub PAT in GitHub Sync to trigger remotely"
+        : !controlUnlocked
+        ? "Unlock Control Mode first"
+        : `Trigger ${b.workflow} now`;
+
+      return `
+        <div class="orch-bot-tile ${paused ? "orch-bot-paused" : ""}">
+          <div class="orch-bot-top">
+            <span class="orch-bot-name">${escapeHtml(b.label)}</span>
+            ${statusBadge}
+          </div>
+          <div class="orch-bot-meta mono">${escapeHtml(b.schedule)} · ${escapeHtml(timeText)}</div>
+          <div class="orch-bot-actions">
+            <button type="button" class="btn btn-xs ${toggleCls}" data-action="toggle-bot-pause" data-bot-id="${escapeHtml(b.id)}">${toggleText}</button>
+            <button type="button" class="btn btn-xs btn-primary" data-action="run-workflow" data-workflow="${escapeHtml(b.workflow)}" data-bot-id="${escapeHtml(b.id)}" ${runDisabled ? "disabled" : ""} title="${escapeHtml(runTitle)}">▶ Run Now</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+

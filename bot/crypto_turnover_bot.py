@@ -176,9 +176,14 @@ def analyze_crypto_pair(
     last_rsi2 = float(rsi2.iloc[-1])
     last_ibs = float(ibs.iloc[-1])
 
+    sl_mult = max(0.4, common.get_env_float("ATR_STOP_MULT", SL_ATR_MULT))
+    raw_k_trig = common.get_env_float("KALMAN_ENTRY_TRIGGER", ENTRY_KALMAN_THRESHOLD)
+    entry_thresh = raw_k_trig / 100.0 if raw_k_trig > 1.0 else raw_k_trig
+    entry_thresh = max(0.50, min(0.85, entry_thresh))
+
     atr_pct_dec = max(last_atr / last_close, 0.004) if last_close > 0 else 0.015
     tp_pct_dec = TP_ATR_MULT * atr_pct_dec
-    sl_pct_dec = SL_ATR_MULT * atr_pct_dec
+    sl_pct_dec = sl_mult * atr_pct_dec
     stop_price = max(last_close * (1.0 - sl_pct_dec), 0.0001)
     tp_price = last_close * (1.0 + tp_pct_dec)
 
@@ -193,7 +198,7 @@ def analyze_crypto_pair(
     bull_regime = last_close > last_ema50
     if not turnover["positive_edge"]:
         signal = "SKIP_NEG_EDGE"
-    elif bull_regime and latest_k["kalman_p"] >= ENTRY_KALMAN_THRESHOLD:
+    elif bull_regime and latest_k["kalman_p"] >= entry_thresh:
         signal = "BUY"
     elif latest_k["kalman_p"] < EXIT_KALMAN_THRESHOLD or last_close < last_low10:
         signal = "EXIT"
@@ -255,7 +260,7 @@ def run_bot(
 ) -> dict[str, Any]:
     """Execute one cycle of the 24/7 Crypto Turnover + Kalman bot."""
     client = alpaca or common.AlpacaClient()
-    sleeve_pct = CRYPTO_ALLOC_PCT if alloc_pct is None else float(alloc_pct)
+    sleeve_pct = common.get_env_float("CRYPTO_ALLOC_PCT", CRYPTO_ALLOC_PCT) if alloc_pct is None else float(alloc_pct)
     now_dt = now or datetime.now(UTC)
     now_iso = common.utc_now_iso(now_dt)
     fetcher = bar_fetcher or download_crypto_bars
@@ -374,73 +379,119 @@ def run_bot(
                 except (RuntimeError, ValueError, KeyError, TypeError, OSError) as exc:
                     print(f"[CRYPTO WARN] Exit failed for {sym}: {exc}")
 
-        # 2. Entries in Capital-Turnover Rank order
-        for row in analyses:
-            sym = row["symbol"]
-            if not row["positive_edge"]:
-                trace_entries.append(
-                    quant_engine.make_trace_entry(
-                        bot=BOT_ID,
-                        symbol=sym,
-                        action="SKIP_NEG_EDGE",
-                        score_bps_per_hr=row["score_bps_per_hr"],
-                        p_kalman=row["p_kalman"],
-                        reason=f"Negative turnover score ({row['score_bps_per_hr']:+.2f} bps/h)",
-                        timestamp=now_iso,
-                    )
-                )
-                continue
+        guard = common.check_entry_guardrails(account, positions, BOT_ID)
 
-            if row["signal"] != "BUY":
-                continue
-            if owned_by_sym.get(sym, 0.0) > 0 or sym in pending_buy_syms:
-                continue
-
-            notional = min(available_budget, max_slot_dollars, MAX_ORDER_NOTIONAL_DOLLARS)
-            if notional < MIN_ORDER_DOLLARS:
-                trace_entries.append(
-                    quant_engine.make_trace_entry(
-                        bot=BOT_ID,
-                        symbol=sym,
-                        action="SKIP_BUDGET",
-                        score_bps_per_hr=row["score_bps_per_hr"],
-                        p_kalman=row["p_kalman"],
-                        reason="20% crypto sleeve fully allocated",
-                        timestamp=now_iso,
+        # 2. Entries in Capital-Turnover Rank order (gated by Guardrails)
+        if not guard["allowed"]:
+            print(f"[GUARDRAIL] {guard['reason']}; skipping Crypto new entries.")
+            trace_entries.append(
+                quant_engine.make_trace_entry(
+                    bot=BOT_ID,
+                    symbol="CRYPTO",
+                    action=guard["action"],
+                    score_bps_per_hr=0.0,
+                    p_kalman=0.5,
+                    reason=guard["reason"],
+                    timestamp=now_iso,
+                )
+            )
+        else:
+            open_count = len(positions)
+            max_open = guard["max_open_positions"]
+            for row in analyses:
+                sym = row["symbol"]
+                if not row["positive_edge"]:
+                    trace_entries.append(
+                        quant_engine.make_trace_entry(
+                            bot=BOT_ID,
+                            symbol=sym,
+                            action="SKIP_NEG_EDGE",
+                            score_bps_per_hr=row["score_bps_per_hr"],
+                            p_kalman=row["p_kalman"],
+                            reason=f"Negative turnover score ({row['score_bps_per_hr']:+.2f} bps/h)",
+                            timestamp=now_iso,
+                        )
                     )
-                )
-                continue
+                    continue
 
-            cid = common.make_client_order_id(BOT_PREFIX, "entry", sym, now=now_dt)
-            try:
-                client.submit_order(
-                    {
-                        "symbol": sym,
-                        "notional": f"{notional:.2f}",
-                        "side": "buy",
-                        "type": "market",
-                        "time_in_force": "gtc",
-                        "client_order_id": cid,
-                    }
-                )
-                available_budget -= notional
-                actions_taken.append(f"BUY {sym} (score {row['score_bps_per_hr']:+.2f} bps/h)")
-                trace_entries.append(
-                    quant_engine.make_trace_entry(
-                        bot=BOT_ID,
-                        symbol=sym,
-                        action="BUY",
-                        score_bps_per_hr=row["score_bps_per_hr"],
-                        p_kalman=row["p_kalman"],
-                        reason=(
-                            f"Ranked BUY | p_Kalman={row['p_kalman']*100:.1f}% | "
-                            f"TP +{row['tp_pct']:.1f}% / SL -{row['sl_pct']:.1f}%"
-                        ),
-                        timestamp=now_iso,
+                if common.normalize_symbol_key(sym) in guard["blacklist"]:
+                    trace_entries.append(
+                        quant_engine.make_trace_entry(
+                            bot=BOT_ID,
+                            symbol=sym,
+                            action="SKIP_BLACKLIST",
+                            score_bps_per_hr=row["score_bps_per_hr"],
+                            p_kalman=row["p_kalman"],
+                            reason="Blocked by TICKER_BLACKLIST guardrail",
+                            timestamp=now_iso,
+                        )
                     )
-                )
-            except (RuntimeError, ValueError, KeyError, TypeError, OSError) as exc:
-                print(f"[CRYPTO WARN] Entry failed for {sym}: {exc}")
+                    continue
+
+                if row["signal"] != "BUY":
+                    continue
+                if owned_by_sym.get(sym, 0.0) > 0 or sym in pending_buy_syms:
+                    continue
+                if max_open > 0 and open_count >= max_open:
+                    trace_entries.append(
+                        quant_engine.make_trace_entry(
+                            bot=BOT_ID,
+                            symbol=sym,
+                            action="MAX_POSITIONS_CAP",
+                            score_bps_per_hr=row["score_bps_per_hr"],
+                            p_kalman=row["p_kalman"],
+                            reason=f"Max Open Positions cap reached ({open_count}/{max_open})",
+                            timestamp=now_iso,
+                        )
+                    )
+                    break
+
+                notional = min(available_budget, max_slot_dollars, MAX_ORDER_NOTIONAL_DOLLARS)
+                if notional < MIN_ORDER_DOLLARS:
+                    trace_entries.append(
+                        quant_engine.make_trace_entry(
+                            bot=BOT_ID,
+                            symbol=sym,
+                            action="SKIP_BUDGET",
+                            score_bps_per_hr=row["score_bps_per_hr"],
+                            p_kalman=row["p_kalman"],
+                            reason=f"{round(sleeve_pct * 100)}% crypto sleeve fully allocated",
+                            timestamp=now_iso,
+                        )
+                    )
+                    continue
+
+                cid = common.make_client_order_id(BOT_PREFIX, "entry", sym, now=now_dt)
+                try:
+                    client.submit_order(
+                        {
+                            "symbol": sym,
+                            "notional": f"{notional:.2f}",
+                            "side": "buy",
+                            "type": "market",
+                            "time_in_force": "gtc",
+                            "client_order_id": cid,
+                        }
+                    )
+                    available_budget -= notional
+                    open_count += 1
+                    actions_taken.append(f"BUY {sym} (score {row['score_bps_per_hr']:+.2f} bps/h)")
+                    trace_entries.append(
+                        quant_engine.make_trace_entry(
+                            bot=BOT_ID,
+                            symbol=sym,
+                            action="BUY",
+                            score_bps_per_hr=row["score_bps_per_hr"],
+                            p_kalman=row["p_kalman"],
+                            reason=(
+                                f"Ranked BUY | p_Kalman={row['p_kalman']*100:.1f}% | "
+                                f"TP +{row['tp_pct']:.1f}% / SL -{row['sl_pct']:.1f}%"
+                            ),
+                            timestamp=now_iso,
+                        )
+                    )
+                except (RuntimeError, ValueError, KeyError, TypeError, OSError) as exc:
+                    print(f"[CRYPTO WARN] Entry failed for {sym}: {exc}")
     else:
         for row in analyses:
             if not row["positive_edge"]:

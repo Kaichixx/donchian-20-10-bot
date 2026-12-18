@@ -5,6 +5,16 @@ on:
     # Runs every 30 minutes during US market hours Mon-Fri (13:17 - 20:47 UTC)
     - cron: '17,47 13-20 * * 1-5'
   workflow_dispatch:
+    inputs:
+      account:
+        description: 'Which Alpaca Paper account(s) to run'
+        required: false
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - main
+          - kai
 
 permissions:
   contents: write
@@ -32,10 +42,19 @@ jobs:
 
       - name: '[MAIN] Run Turbo Margin L/S Bot (3x ETFs + High-Beta Margin)'
         continue-on-error: true
+        if: >-
+          (github.event_name == 'schedule') || (github.event.inputs.account != 'kai')
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.5' }}
+          TURBO_MAX_SLOT_PCT: ${{ vars.TURBO_MAX_SLOT_PCT || '0.35' }}
+          BOT_PAUSED_TURBO: ${{ vars.BOT_PAUSED_TURBO || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          KALMAN_ENTRY_TRIGGER: ${{ vars.KALMAN_ENTRY_TRIGGER || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -43,11 +62,19 @@ jobs:
         run: python -m bot.turbo_margin_bot
 
       - name: '[KAI] Run Turbo Margin L/S Bot (3x ETFs + High-Beta Margin)'
-        if: ${{ !cancelled() }}
+        if: >-
+          !cancelled() && ((github.event_name == 'schedule') || (github.event.inputs.account != 'main'))
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
           TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.5' }}
+          TURBO_MAX_SLOT_PCT: ${{ vars.TURBO_MAX_SLOT_PCT || '0.35' }}
+          BOT_PAUSED_TURBO: ${{ vars.BOT_PAUSED_TURBO || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          KALMAN_ENTRY_TRIGGER: ${{ vars.KALMAN_ENTRY_TRIGGER || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

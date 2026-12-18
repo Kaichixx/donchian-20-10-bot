@@ -173,8 +173,13 @@ def analyze_turbo_symbol(
     last_atr = float(atr.iloc[-1]) if not pd.isna(atr.iloc[-1]) else last_close * 0.01
     atr_pct_dec = max(last_atr / last_close, 0.003) if last_close > 0 else 0.01
 
+    sl_mult = max(0.4, common.get_env_float("ATR_STOP_MULT", SL_ATR_MULT))
+    raw_k_trig = common.get_env_float("KALMAN_ENTRY_TRIGGER", ENTRY_KALMAN_EDGE)
+    kalman_edge = raw_k_trig / 100.0 if raw_k_trig > 1.0 else raw_k_trig
+    kalman_edge = max(0.50, min(0.85, kalman_edge))
+
     tp_pct_dec = TP_ATR_MULT * atr_pct_dec
-    sl_pct_dec = SL_ATR_MULT * atr_pct_dec
+    sl_pct_dec = sl_mult * atr_pct_dec
 
     long_turnover = quant_engine.compute_turnover_score(
         p_up=p_up,
@@ -209,7 +214,7 @@ def analyze_turbo_symbol(
 
     if not best_turnover["positive_edge"]:
         signal = "SKIP_NEG_EDGE"
-    elif aligned_trend and p_dir >= ENTRY_KALMAN_EDGE:
+    elif aligned_trend and p_dir >= kalman_edge:
         signal = f"BUY_{side}" if side == "LONG" else "SHORT_ENTRY"
     else:
         signal = f"WATCH_{side}"
@@ -290,87 +295,121 @@ def run_bot(
             positions = client.get_positions()
             orders = client.get_orders(status="open", limit=200)
 
+            lev_mult = common.get_env_float("TURBO_MAX_LEVERAGE", MAX_GROSS_EXPOSURE_MULT)
+            slot_pct = common.get_env_float("TURBO_MAX_SLOT_PCT", MAX_SINGLE_SLOT_PCT)
+            guard = common.check_entry_guardrails(account, positions, BOT_ID)
+
             equity = float(account.get("equity", 0.0) or 0.0)
             buying_power = float(account.get("buying_power", 0.0) or 0.0)
-            gross_cap = min(buying_power * 0.92, equity * MAX_GROSS_EXPOSURE_MULT)
+            gross_cap = min(buying_power * 0.92, equity * lev_mult)
 
-            pos_by_sym = {str(p.get("symbol", "")).upper(): p for p in positions}
-            open_order_syms = {str(o.get("symbol", "")).upper() for o in orders}
+            pos_by_sym = {common.normalize_symbol_key(p.get("symbol", "")): p for p in positions}
+            open_order_syms = {common.normalize_symbol_key(o.get("symbol", "")) for o in orders}
             current_gross = sum(abs(float(p.get("market_value", 0.0) or 0.0)) for p in positions)
             avail_bp = max(0.0, gross_cap - current_gross)
-            slot_dollars = min(gross_cap * MAX_SINGLE_SLOT_PCT, equity * 0.85)
+            slot_dollars = min(gross_cap * slot_pct, equity * 0.95)
 
-            # Flip or exit existing turbo-managed positions if signal flipped hard against them
             active_count = len(positions)
+            global_cap = guard["max_open_positions"]
+            eff_max_pos = min(MAX_CONCURRENT_POSITIONS, global_cap) if global_cap > 0 else MAX_CONCURRENT_POSITIONS
 
-            for row in analyses:
-                sym = row["symbol"]
-                if not row["positive_edge"]:
-                    trace_entries.append(
-                        quant_engine.make_trace_entry(
-                            bot=BOT_ID,
-                            symbol=sym,
-                            action="SKIP_NEG_EDGE",
-                            score_bps_per_hr=row["score_bps_per_hr"],
-                            p_kalman=row["p_kalman"],
-                            reason=f"Negative turnover ({row['score_bps_per_hr']:+.2f} bps/h)",
-                            timestamp=now_iso,
+            if not guard["allowed"]:
+                print(f"[GUARDRAIL] {guard['reason']}; skipping Turbo Margin entries.")
+                trace_entries.append(
+                    quant_engine.make_trace_entry(
+                        bot=BOT_ID,
+                        symbol="DESK",
+                        action=guard["action"],
+                        score_bps_per_hr=0.0,
+                        p_kalman=0.5,
+                        reason=guard["reason"],
+                        timestamp=now_iso,
+                    )
+                )
+            else:
+                for row in analyses:
+                    sym = row["symbol"]
+                    if not row["positive_edge"]:
+                        trace_entries.append(
+                            quant_engine.make_trace_entry(
+                                bot=BOT_ID,
+                                symbol=sym,
+                                action="SKIP_NEG_EDGE",
+                                score_bps_per_hr=row["score_bps_per_hr"],
+                                p_kalman=row["p_kalman"],
+                                reason=f"Negative turnover ({row['score_bps_per_hr']:+.2f} bps/h)",
+                                timestamp=now_iso,
+                            )
                         )
-                    )
-                    continue
+                        continue
 
-                if row["signal"] not in {"BUY_LONG", "SHORT_ENTRY"}:
-                    continue
-                if sym in pos_by_sym or sym in open_order_syms:
-                    continue
-                if active_count >= MAX_CONCURRENT_POSITIONS:
-                    break
-
-                notional = min(avail_bp, slot_dollars)
-                qty = int(notional // row["close"])
-                if qty < 1 or notional < MIN_ORDER_DOLLARS:
-                    continue
-
-                side_str = "buy" if row["side"] == "LONG" else "sell"
-                action_tag = "long" if side_str == "buy" else "short"
-                cid = common.make_client_order_id(BOT_PREFIX, action_tag, sym, now=now_dt)
-
-                # Submit bracket order (Entry + Take Profit + Hard Stop)
-                order_payload: dict[str, Any] = {
-                    "symbol": sym,
-                    "qty": str(qty),
-                    "side": side_str,
-                    "type": "market",
-                    "time_in_force": "day",
-                    "order_class": "bracket",
-                    "take_profit": {"limit_price": f"{row['tp_price']:.2f}"},
-                    "stop_loss": {"stop_price": f"{row['stop_price']:.2f}"},
-                    "client_order_id": cid,
-                }
-                try:
-                    client.submit_order(order_payload)
-                    avail_bp -= qty * row["close"]
-                    active_count += 1
-                    actions_taken.append(
-                        f"{row['side']} {qty} {sym} @ ~${row['close']:.2f} "
-                        f"(TP ${row['tp_price']:.2f} / SL ${row['stop_price']:.2f})"
-                    )
-                    trace_entries.append(
-                        quant_engine.make_trace_entry(
-                            bot=BOT_ID,
-                            symbol=sym,
-                            action=f"TURBO_{row['side']}",
-                            score_bps_per_hr=row["score_bps_per_hr"],
-                            p_kalman=row["p_kalman"],
-                            reason=(
-                                f"Bracket {row['side']} | p={row['p_dir']*100:.1f}% | "
-                                f"TP ${row['tp_price']:.2f} / SL ${row['stop_price']:.2f}"
-                            ),
-                            timestamp=now_iso,
+                    if common.normalize_symbol_key(sym) in guard["blacklist"]:
+                        trace_entries.append(
+                            quant_engine.make_trace_entry(
+                                bot=BOT_ID,
+                                symbol=sym,
+                                action="SKIP_BLACKLIST",
+                                score_bps_per_hr=row["score_bps_per_hr"],
+                                p_kalman=row["p_kalman"],
+                                reason="Blocked by TICKER_BLACKLIST guardrail",
+                                timestamp=now_iso,
+                            )
                         )
-                    )
-                except (RuntimeError, ValueError, KeyError, TypeError, OSError) as exc:
-                    print(f"[TURBO WARN] Bracket {row['side']} failed for {sym}: {exc}")
+                        continue
+
+                    if row["signal"] not in {"BUY_LONG", "SHORT_ENTRY"}:
+                        continue
+                    norm_sym = common.normalize_symbol_key(sym)
+                    if norm_sym in pos_by_sym or norm_sym in open_order_syms:
+                        continue
+                    if active_count >= eff_max_pos:
+                        break
+
+                    notional = min(avail_bp, slot_dollars)
+                    qty = int(notional // row["close"])
+                    if qty < 1 or notional < MIN_ORDER_DOLLARS:
+                        continue
+
+                    side_str = "buy" if row["side"] == "LONG" else "sell"
+                    action_tag = "long" if side_str == "buy" else "short"
+                    cid = common.make_client_order_id(BOT_PREFIX, action_tag, sym, now=now_dt)
+
+                    # Submit bracket order (Entry + Take Profit + Hard Stop)
+                    order_payload: dict[str, Any] = {
+                        "symbol": sym,
+                        "qty": str(qty),
+                        "side": side_str,
+                        "type": "market",
+                        "time_in_force": "day",
+                        "order_class": "bracket",
+                        "take_profit": {"limit_price": f"{row['tp_price']:.2f}"},
+                        "stop_loss": {"stop_price": f"{row['stop_price']:.2f}"},
+                        "client_order_id": cid,
+                    }
+                    try:
+                        client.submit_order(order_payload)
+                        avail_bp -= qty * row["close"]
+                        active_count += 1
+                        actions_taken.append(
+                            f"{row['side']} {qty} {sym} @ ~${row['close']:.2f} "
+                            f"(TP ${row['tp_price']:.2f} / SL ${row['stop_price']:.2f})"
+                        )
+                        trace_entries.append(
+                            quant_engine.make_trace_entry(
+                                bot=BOT_ID,
+                                symbol=sym,
+                                action=f"TURBO_{row['side']}",
+                                score_bps_per_hr=row["score_bps_per_hr"],
+                                p_kalman=row["p_kalman"],
+                                reason=(
+                                    f"Bracket {row['side']} | p={row['p_dir']*100:.1f}% | "
+                                    f"TP ${row['tp_price']:.2f} / SL ${row['stop_price']:.2f}"
+                                ),
+                                timestamp=now_iso,
+                            )
+                        )
+                    except (RuntimeError, ValueError, KeyError, TypeError, OSError) as exc:
+                        print(f"[TURBO WARN] Bracket {row['side']} failed for {sym}: {exc}")
         else:
             print("[TURBO INFO] US market closed; published ranked L/S radar snapshot only.")
     else:

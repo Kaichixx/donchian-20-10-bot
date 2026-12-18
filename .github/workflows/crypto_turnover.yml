@@ -5,6 +5,16 @@ on:
     # Runs every 1 hour 24/7 at off-peak :17 minute (Full-Force Paper Mode)
     - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      account:
+        description: 'Which Alpaca Paper account(s) to run'
+        required: false
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - main
+          - kai
 
 permissions:
   contents: write
@@ -32,22 +42,37 @@ jobs:
 
       - name: '[MAIN] Run Crypto Turnover + Kalman Bot (95% sleeve, hourly 24/7)'
         continue-on-error: true
+        if: >-
+          (github.event_name == 'schedule') || (github.event.inputs.account != 'kai')
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.95' }}
+          BOT_PAUSED_CRYPTO: ${{ vars.BOT_PAUSED_CRYPTO || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          KALMAN_ENTRY_TRIGGER: ${{ vars.KALMAN_ENTRY_TRIGGER || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python -m bot.crypto_turnover_bot
 
-      - name: '[KAI] Run Crypto Turnover + Kalman Bot (40% sleeve, hourly 24/7)'
-        if: ${{ !cancelled() }}
+      - name: '[KAI] Run Crypto Turnover + Kalman Bot (95% sleeve, hourly 24/7)'
+        if: >-
+          !cancelled() && ((github.event_name == 'schedule') || (github.event.inputs.account != 'main'))
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY_KAI }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
           CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.95' }}
+          BOT_PAUSED_CRYPTO: ${{ vars.BOT_PAUSED_CRYPTO || 'false' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          KALMAN_ENTRY_TRIGGER: ${{ vars.KALMAN_ENTRY_TRIGGER || '' }}
+          ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

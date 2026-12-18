@@ -47,6 +47,7 @@ export function renderTurnoverRankerHtml(telemetry, botFilter = "all") {
   const bodyHtml = rows
     .slice(0, 14)
     .map((r, i) => {
+      const sym = String(r?.symbol || "—");
       const score = safeFloat(r?.score_bps_per_hr, 0);
       const pKalman = safeFloat(r?.p_kalman, 0.5) * 100;
       const edgePct = safeFloat(r?.expected_edge_pct, 0);
@@ -57,6 +58,7 @@ export function renderTurnoverRankerHtml(telemetry, botFilter = "all") {
         : `<span class="badge badge-skip">SKIP NEG EDGE</span>`;
 
       const side = String(r?.side || "LONG").toUpperCase();
+      const tradeSide = side === "SHORT" ? "sell" : "buy";
       const sideBadge =
         side === "SHORT"
           ? `<span class="badge badge-skip" style="margin-left:4px;">SHORT</span>`
@@ -65,7 +67,7 @@ export function renderTurnoverRankerHtml(telemetry, botFilter = "all") {
       return `
         <tr class="${isPos ? "" : "row-muted"}">
           <td class="mono muted">#${i + 1}</td>
-          <td class="mono"><strong>${escapeHtml(String(r?.symbol || "—"))}</strong>${sideBadge}</td>
+          <td class="mono"><button type="button" class="btn-link mono" data-chart-symbol="${escapeHtml(sym)}"><strong>${escapeHtml(sym)}</strong></button>${sideBadge}</td>
           <td>${renderBotBadge(r?.bot)}</td>
           <td class="num mono">${formatNumber(pKalman, 1)}%</td>
           <td class="num mono ${scoreCls}">${edgePct >= 0 ? "+" : ""}${formatNumber(edgePct, 2)}%</td>
@@ -74,6 +76,7 @@ export function renderTurnoverRankerHtml(telemetry, botFilter = "all") {
             ${renderScoreBar(score, maxAbs)}
           </td>
           <td>${statusBadge}</td>
+          <td><button type="button" class="btn btn-xs btn-exec" data-action="quick-trade" data-symbol="${escapeHtml(sym)}" data-side="${tradeSide}" data-bot="${escapeHtml(String(r?.bot || ""))}" data-price="${safeFloat(r?.close ?? r?.price, "")}" data-stop="${safeFloat(r?.stop_price, "")}" title="Pre-fill ticket for ${escapeHtml(sym)}">⚡</button></td>
         </tr>
       `;
     })
@@ -90,6 +93,7 @@ export function renderTurnoverRankerHtml(telemetry, botFilter = "all") {
           <th class="num">Exp Edge</th>
           <th class="num">Turnover Score</th>
           <th>Status</th>
+          <th>Trade</th>
         </tr>
       </thead>
       <tbody>${bodyHtml}</tbody>
@@ -456,11 +460,12 @@ export function renderInventoryBarHtml(account, positions = []) {
  */
 export function renderCryptoRadarRowsHtml(tickers = []) {
   if (!Array.isArray(tickers) || tickers.length === 0) {
-    return `<tr><td colspan="7" class="empty-state">No Crypto Turnover snapshot yet.</td></tr>`;
+    return `<tr><td colspan="8" class="empty-state">No Crypto Turnover snapshot yet.</td></tr>`;
   }
 
   return tickers
     .map((t) => {
+      const sym = String(t?.symbol || "—");
       const score = safeFloat(t?.score_bps_per_hr, 0);
       const pKalman = safeFloat(t?.p_kalman, 0.5) * 100;
       const sig = String(t?.signal || "WATCH").toUpperCase();
@@ -471,13 +476,14 @@ export function renderCryptoRadarRowsHtml(tickers = []) {
 
       return `
         <tr>
-          <td class="mono"><strong>${escapeHtml(String(t?.symbol || "—"))}</strong></td>
+          <td class="mono"><button type="button" class="btn-link mono" data-chart-symbol="${escapeHtml(sym)}"><strong>${escapeHtml(sym)}</strong></button></td>
           <td class="num mono">${formatCurrency(t?.close)}</td>
           <td class="num mono">${formatCurrency(t?.ema50)}</td>
           <td class="num mono">${formatNumber(pKalman, 1)}%</td>
           <td class="num mono ${score > 0 ? "pos" : "neg"}">${score >= 0 ? "+" : ""}${formatNumber(score, 2)}</td>
           <td class="num mono">${formatCurrency(t?.stop_price)}</td>
           <td><span class="badge ${badgeCls}">${escapeHtml(sig)}</span></td>
+          <td><button type="button" class="btn btn-xs btn-exec" data-action="quick-trade" data-symbol="${escapeHtml(sym)}" data-side="buy" data-bot="crypto_turnover" data-price="${safeFloat(t?.close, "")}" data-stop="${safeFloat(t?.stop_price, "")}" title="Pre-fill ticket for ${escapeHtml(sym)}">⚡</button></td>
         </tr>
       `;
     })

@@ -4,33 +4,58 @@
  * public JSON snapshot loading, and safety-locked Control Mode workflows.
  */
 
-import { AlpacaBrowserClient, getDemoSnapshot } from "./alpaca.js?v=20261217h";
-import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js";
+import {
+  AlpacaBrowserClient,
+  formatCryptoPair,
+  generateDemoBars,
+  getDemoSnapshot,
+  isCryptoSymbol,
+} from "./alpaca.js?v=20261217i";
+import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261217i";
+import {
+  formatBarReadoutHtml,
+  renderCandlestickChartSvg,
+} from "./live_chart.js?v=20261217i";
+import {
+  GitHubActionsClient,
+  summarizeBotHeartbeats,
+  WORKFLOW_FILES,
+} from "./github_api.js?v=20261217i";
 import {
   attributePositions,
+  checkCircuitBreaker,
   clearCredentials,
+  clearGithubPat,
+  computeOrderImpact,
   createControlGuard,
   escapeHtml,
   filterOrdersByBot,
   formatCurrency,
   formatDualClock,
+  formatQty,
   formatSignedCurrency,
   formatSignedPercent,
   formatTimestampTR,
   loadActiveAccountSlot,
   loadCredentials,
+  loadGithubPat,
+  loadSoundAlerts,
+  normalizeSymbolKey,
   safeFloat,
   saveActiveAccountSlot,
   saveCredentials,
+  saveGithubPat,
+  saveSoundAlerts,
   STORAGE_KEYS,
-} from "./state.js";
+} from "./state.js?v=20261217i";
 import {
+  renderBotOrchestrationHtml,
   renderBriefingParts,
   renderDonchianRowsHtml,
   renderMeanRevRowsHtml,
   renderOrdersHtml,
   renderPositionsHtml,
-} from "./ui.js";
+} from "./ui.js?v=20261217i";
 import {
   renderActivityMatrixHtml,
   renderCryptoRadarRowsHtml,
@@ -40,7 +65,7 @@ import {
   renderKalmanChartSvg,
   renderTickerTapeHtml,
   renderTurnoverRankerHtml,
-} from "./quant_ui.js";
+} from "./quant_ui.js?v=20261217i";
 
 const controlGuard = createControlGuard();
 
@@ -54,10 +79,26 @@ const RISK_PRESETS = {
   overdrive: { label: "BLOOD OVERDRIVE", leverage: 4.0, slotPct: 45, kalmanTrigger: 50, atrStop: 0.8 },
 };
 
+const DEFAULT_GUARDRAILS = {
+  maxDailyLossPct: 0,
+  maxOpenPositions: 0,
+  blacklist: "",
+  donchianAllocPct: 50,
+  meanrevAllocPct: 30,
+  cryptoAllocPct: 40,
+  pausedBots: {
+    turbo_margin: false,
+    crypto_turnover: false,
+    donchian: false,
+    mean_reversion: false,
+  },
+};
+
 const state = {
   mode: "demo", // 'live' | 'demo'
   activeAccount: "main", // 'main' | 'kai'
   client: null,
+  githubClient: new GitHubActionsClient(),
   refreshMs: 10000,
   chartPeriod: "1M",
   orderFilter: "all",
@@ -66,6 +107,8 @@ const state = {
   donchianSort: "signal",
   inFlight: false,
   pollTimer: null,
+  chartTimer: null,
+  slowTimer: null,
   clockTimer: null,
   confirmCallback: null,
   account: null,
@@ -73,7 +116,26 @@ const state = {
   positions: [],
   orders: [],
   history: null,
-  riskConfig: { ...RISK_PRESETS.full_force, preset: "full_force" },
+  heartbeats: [],
+  soundAlerts: true,
+  seenFilledOrderIds: new Set(),
+  fillsSeeded: false,
+  editingSltpPos: null,
+  liveChart: {
+    symbol: "BTC/USD",
+    timeframe: "15Min",
+    bars: [],
+    source: "demo",
+    hoverIdx: null,
+    loading: false,
+    lastFetchMs: 0,
+  },
+  riskConfig: {
+    ...RISK_PRESETS.full_force,
+    ...DEFAULT_GUARDRAILS,
+    pausedBots: { ...DEFAULT_GUARDRAILS.pausedBots },
+    preset: "full_force",
+  },
   publicData: {
     manifest: null,
     donchian: null,
@@ -133,16 +195,120 @@ function updateModeAndControlUi() {
     });
 
   const unlocked = controlGuard.isUnlocked();
+  const hasPat = Boolean(state.githubClient?.hasToken?.());
   const toggleBtn = el("btn-control-toggle");
   const flattenBtn = el("btn-flatten-all");
+  const sleeveBar = el("sleeve-flatten-bar");
+  const cancelAllBtn = el("btn-cancel-all-orders");
+  const ticketBadge = el("ticket-mode-badge");
+  const ghBtn = el("btn-github-sync");
+  const ghStatusBadge = el("gh-sync-status-badge");
+  const soundBtn = el("btn-sound-alerts");
 
   if (toggleBtn) {
     toggleBtn.setAttribute("aria-pressed", String(unlocked));
     toggleBtn.textContent = unlocked ? "🔓 Control Unlocked" : "🔒 Read-Only";
     toggleBtn.classList.toggle("btn-control-unlocked", unlocked);
   }
-  if (flattenBtn) {
-    flattenBtn.classList.toggle("hidden", !unlocked);
+  if (flattenBtn) flattenBtn.classList.toggle("hidden", !unlocked);
+  if (sleeveBar) sleeveBar.classList.toggle("hidden", !unlocked);
+  if (cancelAllBtn) cancelAllBtn.classList.toggle("hidden", !unlocked);
+  if (ticketBadge) {
+    ticketBadge.textContent = unlocked
+      ? `ARMED · ${state.mode === "live" ? "LIVE PAPER" : "DEMO SIM"}`
+      : "LOCKED · READ-ONLY";
+    ticketBadge.className = unlocked ? "badge badge-live" : "badge badge-closed";
+  }
+  if (ghBtn) {
+    ghBtn.textContent = hasPat ? "⚙ GitHub Sync ●" : "⚙ GitHub Sync";
+  }
+  if (ghStatusBadge) {
+    ghStatusBadge.textContent = hasPat ? "GITHUB · PAT SYNC READY" : "GITHUB · PUBLIC READ";
+    ghStatusBadge.className = hasPat ? "badge badge-open" : "badge badge-neutral";
+  }
+  if (soundBtn) {
+    soundBtn.setAttribute("aria-pressed", String(state.soundAlerts));
+    soundBtn.textContent = state.soundAlerts ? "🔔 Alerts ON" : "🔕 Alerts OFF";
+  }
+  if (typeof renderBotOrchestration === "function") {
+    renderBotOrchestration();
+  }
+}
+
+function playFillChime() {
+  if (!state.soundAlerts) return;
+  try {
+    const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    [880, 1174.66].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.11);
+      gain.gain.setValueAtTime(0.08, now + idx * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.11 + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.11);
+      osc.stop(now + idx * 0.11 + 0.2);
+    });
+  } catch {
+    // Ignore blocked audio contexts in background tabs
+  }
+}
+
+function checkNewFills(orders = []) {
+  const filledOrders = (Array.isArray(orders) ? orders : []).filter(
+    (o) => String(o?.status || "").toLowerCase() === "filled" && o?.id
+  );
+  if (!state.fillsSeeded) {
+    for (const o of filledOrders) {
+      state.seenFilledOrderIds.add(String(o.id));
+    }
+    state.fillsSeeded = true;
+    return;
+  }
+  const fresh = [];
+  for (const o of filledOrders) {
+    const id = String(o.id);
+    if (!state.seenFilledOrderIds.has(id)) {
+      state.seenFilledOrderIds.add(id);
+      fresh.push(o);
+    }
+  }
+  if (fresh.length > 0 && state.soundAlerts) {
+    const first = fresh[0];
+    const px = safeFloat(first.filled_avg_price, 0);
+    const qtyText = formatQty(first.filled_qty ?? first.qty);
+    const msg =
+      fresh.length === 1
+        ? `LIVE FILL: ${String(first.side || "").toUpperCase()} ${qtyText} ${first.symbol} @ ${formatCurrency(px)}`
+        : `${fresh.length} NEW FILLS EXECUTED (${first.symbol} +${fresh.length - 1} more)`;
+    showBanner(msg, "success");
+    playFillChime();
+  }
+}
+
+function renderCircuitBreakerBanner() {
+  const banner = el("circuit-breaker-banner");
+  const textEl = el("circuit-breaker-text");
+  const pushBtn = el("btn-breaker-push-pause");
+  if (!banner || !textEl) return;
+
+  const status = checkCircuitBreaker({
+    account: state.account,
+    maxDailyLossPct: state.riskConfig.maxDailyLossPct,
+  });
+  if (status.tripped) {
+    textEl.textContent = `⚠ ${status.message} (${formatSignedCurrency(status.dayPnl)})`;
+    banner.classList.remove("hidden");
+    if (pushBtn) {
+      pushBtn.classList.toggle("hidden", !state.githubClient?.hasToken?.());
+    }
+  } else {
+    banner.classList.add("hidden");
   }
 }
 
@@ -226,6 +392,10 @@ function renderPortfolioSection() {
     ordersContainer.innerHTML = renderOrdersHtml(filteredOrders, controlGuard.isUnlocked());
   }
 
+  renderCircuitBreakerBanner();
+  renderChartSymbolChips();
+  renderLiveChart();
+  updateOrderTicketPreview();
   renderEquityChartSection();
   if (typeof renderRiskPressurePanel === "function") {
     renderRiskPressurePanel();
@@ -268,7 +438,7 @@ function renderDonchianCard() {
 
   if (!data) {
     if (tbodyEl) {
-      tbodyEl.innerHTML = `<tr><td colspan="8" class="empty-state">Donchian snapshot unavailable.</td></tr>`;
+      tbodyEl.innerHTML = `<tr><td colspan="9" class="empty-state">Donchian snapshot unavailable.</td></tr>`;
     }
     return;
   }
@@ -299,7 +469,7 @@ function renderMeanRevCard() {
 
   if (!data) {
     if (tbodyEl) {
-      tbodyEl.innerHTML = `<tr><td colspan="8" class="empty-state">Mean-Reversion snapshot unavailable.</td></tr>`;
+      tbodyEl.innerHTML = `<tr><td colspan="9" class="empty-state">Mean-Reversion snapshot unavailable.</td></tr>`;
     }
     return;
   }
@@ -344,7 +514,7 @@ function renderCryptoCard() {
 
   if (!data) {
     if (tbodyEl) {
-      tbodyEl.innerHTML = `<tr><td colspan="7" class="empty-state">Crypto Turnover snapshot will populate on next run.</td></tr>`;
+      tbodyEl.innerHTML = `<tr><td colspan="8" class="empty-state">Crypto Turnover snapshot will populate on next run.</td></tr>`;
     }
     return;
   }
@@ -495,6 +665,7 @@ async function refreshPortfolioData() {
       state.orders = orders;
       state.history = history;
       hideBanner();
+      checkNewFills(orders);
     } else {
       const demo = getDemoSnapshot(state.chartPeriod);
       state.mode = "demo";
@@ -503,6 +674,7 @@ async function refreshPortfolioData() {
       state.positions = demo.positions;
       state.orders = demo.orders;
       state.history = demo.history;
+      checkNewFills(demo.orders);
     }
 
     const syncEl = el("last-sync");
@@ -524,11 +696,371 @@ function schedulePolling() {
     clearInterval(state.pollTimer);
     state.pollTimer = null;
   }
+  if (state.chartTimer) {
+    clearInterval(state.chartTimer);
+    state.chartTimer = null;
+  }
+  if (state.slowTimer) {
+    clearInterval(state.slowTimer);
+    state.slowTimer = null;
+  }
   if (state.refreshMs > 0) {
     state.pollTimer = setInterval(() => {
       refreshPortfolioData();
     }, state.refreshMs);
   }
+  state.chartTimer = setInterval(() => {
+    loadLiveChartBars();
+  }, 15000);
+  state.slowTimer = setInterval(() => {
+    loadPublicSnapshots();
+    refreshGitHubHeartbeats();
+  }, 60000);
+}
+
+/* ---------- Live Candlestick Chart & Symbol Helpers ---------- */
+
+function findSymbolReferencePrice(symbol) {
+  const target = normalizeSymbolKey(symbol);
+  if (!target) return 0;
+
+  if (normalizeSymbolKey(state.liveChart.symbol) === target && state.liveChart.bars.length > 0) {
+    const lastBar = state.liveChart.bars[state.liveChart.bars.length - 1];
+    if (safeFloat(lastBar?.c, 0) > 0) return safeFloat(lastBar.c, 0);
+  }
+
+  for (const p of state.positions || []) {
+    if (normalizeSymbolKey(p?.symbol) === target) {
+      const px = safeFloat(p?.current_price, 0);
+      if (px > 0) return px;
+    }
+  }
+
+  const telRows = state.publicData.quant_telemetry?.ranked_candidates || [];
+  for (const r of telRows) {
+    if (normalizeSymbolKey(r?.symbol) === target && safeFloat(r?.close ?? r?.price, 0) > 0) {
+      return safeFloat(r.close ?? r.price, 0);
+    }
+  }
+  for (const list of [
+    state.publicData.crypto_turnover?.tickers,
+    state.publicData.donchian?.signals,
+    state.publicData.mean_reversion?.signals,
+  ]) {
+    for (const item of Array.isArray(list) ? list : []) {
+      if (normalizeSymbolKey(item?.symbol) === target && safeFloat(item?.close, 0) > 0) {
+        return safeFloat(item.close, 0);
+      }
+    }
+  }
+  return 0;
+}
+
+function getChartQuickSymbols() {
+  const seen = new Set();
+  const list = [];
+  const pushSym = (raw) => {
+    const clean = String(raw || "").trim().toUpperCase();
+    const key = normalizeSymbolKey(clean);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    list.push(isCryptoSymbol(clean) ? formatCryptoPair(clean) : clean);
+  };
+  for (const p of state.positions || []) pushSym(p?.symbol);
+  for (const s of ["BTC/USD", "ETH/USD", "SOL/USD", "SPY", "NVDA", "TSLA", "AAPL"]) pushSym(s);
+  return list.slice(0, 10);
+}
+
+function renderChartSymbolChips() {
+  const container = el("chart-symbol-chips");
+  if (!container) return;
+  const activeKey = normalizeSymbolKey(state.liveChart.symbol);
+  container.innerHTML = getChartQuickSymbols()
+    .map((sym) => {
+      const isAct = normalizeSymbolKey(sym) === activeKey;
+      return `<button type="button" class="chart-chip-btn mono ${isAct ? "active" : ""}" data-chart-symbol="${escapeHtml(sym)}">${escapeHtml(sym)}</button>`;
+    })
+    .join("");
+}
+
+function renderLiveChart() {
+  const container = el("live-chart-container");
+  const readout = el("live-chart-readout");
+  if (!container) return;
+
+  const { symbol, timeframe, bars, source, hoverIdx } = state.liveChart;
+  const symKey = normalizeSymbolKey(symbol);
+  const attributed = attributePositions(state.positions, state.orders);
+  const activePos = attributed.find((p) => normalizeSymbolKey(p.symbol) === symKey) || null;
+
+  const idx =
+    hoverIdx !== null && hoverIdx >= 0 && hoverIdx < bars.length
+      ? hoverIdx
+      : bars.length > 0
+      ? bars.length - 1
+      : -1;
+  const activeBar = idx >= 0 ? bars[idx] : null;
+  const prevBar = idx > 0 ? bars[idx - 1] : null;
+
+  if (readout) {
+    readout.innerHTML = formatBarReadoutHtml({
+      bar: activeBar,
+      symbol,
+      timeframe,
+      source,
+      prevClose: prevBar?.c ?? null,
+    });
+  }
+
+  container.innerHTML = renderCandlestickChartSvg({
+    symbol,
+    timeframe,
+    bars,
+    entryPrice: activePos?.avgEntryPrice || null,
+    stopLoss: activePos?.stopPrice || null,
+    takeProfit: activePos?.tpPrice || null,
+    activeIdx: hoverIdx,
+    width: 880,
+    height: 310,
+  });
+}
+
+async function loadLiveChartBars({ force = false } = {}) {
+  if (state.liveChart.loading && !force) return;
+  state.liveChart.loading = true;
+  const sym = state.liveChart.symbol || "BTC/USD";
+  const tf = state.liveChart.timeframe || "15Min";
+  const refPrice = findSymbolReferencePrice(sym) || null;
+  const reader = state.client || new AlpacaBrowserClient();
+
+  try {
+    const res = await reader.getBars(sym, tf, 80, { basePrice: refPrice });
+    state.liveChart.bars = Array.isArray(res?.bars) ? res.bars : [];
+    state.liveChart.source = res?.source || "demo";
+    state.liveChart.lastFetchMs = Date.now();
+  } catch {
+    state.liveChart.bars = generateDemoBars(sym, tf, 80, refPrice);
+    state.liveChart.source = "demo-fallback";
+  } finally {
+    state.liveChart.loading = false;
+    state.liveChart.hoverIdx = null;
+    renderChartSymbolChips();
+    renderLiveChart();
+    updateOrderTicketPreview();
+  }
+}
+
+function selectChartSymbol(rawSymbol, { scroll = false } = {}) {
+  const clean = String(rawSymbol || "").trim().toUpperCase();
+  if (!clean) return;
+  const normalized = isCryptoSymbol(clean) ? formatCryptoPair(clean) : clean;
+  state.liveChart.symbol = normalized;
+  state.liveChart.hoverIdx = null;
+  const inp = el("chart-symbol-input");
+  if (inp) inp.value = normalized;
+  renderChartSymbolChips();
+  loadLiveChartBars({ force: true });
+  if (scroll) {
+    el("live-chart-card")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }
+}
+
+/* ---------- Bot Orchestration, Guardrails & GitHub Sync ---------- */
+
+function buildRiskEnvMap() {
+  const cfg = state.riskConfig;
+  const paused = cfg.pausedBots || {};
+  return {
+    TURBO_MAX_LEVERAGE: cfg.leverage.toFixed(1),
+    TURBO_MAX_SLOT_PCT: (cfg.slotPct / 100).toFixed(2),
+    KALMAN_ENTRY_TRIGGER: String(Math.round(cfg.kalmanTrigger)),
+    ATR_STOP_MULT: cfg.atrStop.toFixed(1),
+    DONCHIAN_ALLOC_PCT: (Math.max(0, safeFloat(cfg.donchianAllocPct, 50)) / 100).toFixed(2),
+    MEANREV_ALLOC_PCT: (Math.max(0, safeFloat(cfg.meanrevAllocPct, 30)) / 100).toFixed(2),
+    CRYPTO_ALLOC_PCT: (Math.max(0, safeFloat(cfg.cryptoAllocPct, 40)) / 100).toFixed(2),
+    MAX_DAILY_LOSS_PCT: String(Math.max(0, safeFloat(cfg.maxDailyLossPct, 0))),
+    MAX_OPEN_POSITIONS: String(Math.max(0, Math.round(safeFloat(cfg.maxOpenPositions, 0)))),
+    TICKER_BLACKLIST: String(cfg.blacklist || "").trim().toUpperCase(),
+    BOT_PAUSED_TURBO: paused.turbo_margin ? "true" : "false",
+    BOT_PAUSED_CRYPTO: paused.crypto_turnover ? "true" : "false",
+    BOT_PAUSED_DONCHIAN: paused.donchian ? "true" : "false",
+    BOT_PAUSED_MEANREV: paused.mean_reversion ? "true" : "false",
+  };
+}
+
+function applyPulledVars(varMap = {}) {
+  const cfg = state.riskConfig;
+  const numFrom = (k, def, min, max) => {
+    if (varMap[k] === undefined) return def;
+    const v = Number(varMap[k]);
+    return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def;
+  };
+  cfg.leverage = numFrom("TURBO_MAX_LEVERAGE", cfg.leverage, 1.0, 4.0);
+  if (varMap.TURBO_MAX_SLOT_PCT !== undefined) {
+    const raw = Number(varMap.TURBO_MAX_SLOT_PCT);
+    if (Number.isFinite(raw)) {
+      cfg.slotPct = Math.max(10, Math.min(50, Math.round(raw <= 1 ? raw * 100 : raw)));
+    }
+  }
+  if (varMap.KALMAN_ENTRY_TRIGGER !== undefined) {
+    const raw = Number(varMap.KALMAN_ENTRY_TRIGGER);
+    if (Number.isFinite(raw)) {
+      cfg.kalmanTrigger = Math.max(50, Math.min(65, Math.round(raw <= 1 ? raw * 100 : raw)));
+    }
+  }
+  cfg.atrStop = numFrom("ATR_STOP_MULT", cfg.atrStop, 0.8, 3.0);
+  if (varMap.DONCHIAN_ALLOC_PCT !== undefined) {
+    const raw = Number(varMap.DONCHIAN_ALLOC_PCT);
+    if (Number.isFinite(raw)) cfg.donchianAllocPct = Math.round(raw <= 1 ? raw * 100 : raw);
+  }
+  if (varMap.MEANREV_ALLOC_PCT !== undefined) {
+    const raw = Number(varMap.MEANREV_ALLOC_PCT);
+    if (Number.isFinite(raw)) cfg.meanrevAllocPct = Math.round(raw <= 1 ? raw * 100 : raw);
+  }
+  if (varMap.CRYPTO_ALLOC_PCT !== undefined) {
+    const raw = Number(varMap.CRYPTO_ALLOC_PCT);
+    if (Number.isFinite(raw)) cfg.cryptoAllocPct = Math.round(raw <= 1 ? raw * 100 : raw);
+  }
+  cfg.maxDailyLossPct = numFrom("MAX_DAILY_LOSS_PCT", cfg.maxDailyLossPct, 0, 25);
+  cfg.maxOpenPositions = Math.round(numFrom("MAX_OPEN_POSITIONS", cfg.maxOpenPositions, 0, 50));
+  if (varMap.TICKER_BLACKLIST !== undefined) {
+    cfg.blacklist = String(varMap.TICKER_BLACKLIST || "").trim().toUpperCase();
+  }
+  const parseBool = (v) => ["1", "true", "yes", "on"].includes(String(v || "").trim().toLowerCase());
+  cfg.pausedBots = {
+    turbo_margin: varMap.BOT_PAUSED_TURBO !== undefined ? parseBool(varMap.BOT_PAUSED_TURBO) : Boolean(cfg.pausedBots?.turbo_margin),
+    crypto_turnover: varMap.BOT_PAUSED_CRYPTO !== undefined ? parseBool(varMap.BOT_PAUSED_CRYPTO) : Boolean(cfg.pausedBots?.crypto_turnover),
+    donchian: varMap.BOT_PAUSED_DONCHIAN !== undefined ? parseBool(varMap.BOT_PAUSED_DONCHIAN) : Boolean(cfg.pausedBots?.donchian),
+    mean_reversion: varMap.BOT_PAUSED_MEANREV !== undefined ? parseBool(varMap.BOT_PAUSED_MEANREV) : Boolean(cfg.pausedBots?.mean_reversion),
+  };
+  cfg.preset = "custom";
+  saveRiskConfig();
+  renderRiskPressurePanel();
+  renderBotOrchestration();
+}
+
+function renderBotOrchestration() {
+  const container = el("bot-orchestration-grid");
+  if (!container) return;
+  container.innerHTML = renderBotOrchestrationHtml({
+    heartbeats: state.heartbeats,
+    pausedBots: state.riskConfig.pausedBots || {},
+    hasPat: Boolean(state.githubClient?.hasToken?.()),
+    controlUnlocked: controlGuard.isUnlocked(),
+  });
+}
+
+async function refreshGitHubHeartbeats() {
+  try {
+    const runs = await state.githubClient.fetchWorkflowRuns({ perPage: 18 });
+    state.heartbeats = summarizeBotHeartbeats(runs);
+    renderBotOrchestration();
+  } catch {
+    renderBotOrchestration();
+  }
+}
+
+/* ---------- Manual Order Ticket & Pre-Trade Preview ---------- */
+
+function expandOrderTicket(show = true) {
+  const body = el("order-ticket-body");
+  const btn = el("btn-toggle-ticket");
+  if (!body || !btn) return;
+  body.classList.toggle("hidden", !show);
+  btn.setAttribute("aria-expanded", String(show));
+  btn.textContent = show ? "▴ Collapse" : "▾ Expand Ticket";
+}
+
+function computeTicketImpact() {
+  const sym = el("ticket-symbol")?.value?.trim().toUpperCase() || "";
+  const side = el("ticket-side")?.value || "buy";
+  const qtyMode = el("ticket-qty-mode")?.value || "shares";
+  const rawQty = safeFloat(el("ticket-qty")?.value, 0);
+  const limitPx = safeFloat(el("ticket-limit-price")?.value, 0);
+  const stopPx = safeFloat(el("ticket-stop-price")?.value, 0);
+  const slPx = safeFloat(el("ticket-sl-price")?.value, 0);
+  const refPx = limitPx > 0 ? limitPx : stopPx > 0 ? stopPx : findSymbolReferencePrice(sym);
+
+  const impact = computeOrderImpact({
+    symbol: sym,
+    side: side === "short" ? "sell" : side,
+    qtyMode,
+    rawQty,
+    price: refPx,
+    equity: safeFloat(state.account?.equity, 100000),
+    buyingPower: safeFloat(state.account?.buying_power ?? state.account?.equity, 100000),
+    stopPrice: slPx > 0 ? slPx : null,
+    atrDistPct: safeFloat(state.riskConfig?.atrStop, 1.0) * 1.5,
+  });
+
+  const blacklistSet = new Set(
+    String(state.riskConfig.blacklist || "")
+      .split(",")
+      .map((s) => normalizeSymbolKey(s))
+      .filter(Boolean)
+  );
+  if (sym && blacklistSet.has(normalizeSymbolKey(sym))) {
+    impact.warnings.push(`${sym} is in your Ticker Blacklist!`);
+  }
+  return { ...impact, refPrice: refPx };
+}
+
+function updateOrderTicketPreview() {
+  const box = el("ticket-impact-metrics");
+  if (!box) return;
+  const info = computeTicketImpact();
+  const warnText = info.warnings.length > 0 ? `<span class="neg">⚠ ${escapeHtml(info.warnings[0])}</span>` : "";
+  box.innerHTML = `
+    <span>Px ~<strong class="mono">${info.refPrice > 0 ? escapeHtml(formatCurrency(info.refPrice)) : "MKT"}</strong></span>
+    <span>Est Shares: <strong class="mono">${escapeHtml(formatQty(info.shares))}</strong></span>
+    <span>Notional: <strong class="mono">${escapeHtml(formatCurrency(info.notional))}</strong></span>
+    <span>BP Impact: <strong class="mono">${info.bpImpactPct.toFixed(1)}%</strong></span>
+    <span>Risk to SL: <strong class="mono neg">${escapeHtml(formatCurrency(info.dollarRisk))}</strong> (${info.riskPctOfEquity.toFixed(2)}% Eq)</span>
+    ${warnText}
+  `;
+}
+
+function openOrderTicketForSymbol({ symbol = "SPY", side = "buy", price = "", stopPrice = "" } = {}) {
+  const cleanSym = String(symbol || "").trim().toUpperCase();
+  const formatted = isCryptoSymbol(cleanSym) ? formatCryptoPair(cleanSym) : cleanSym;
+  expandOrderTicket(true);
+
+  if (el("ticket-symbol")) el("ticket-symbol").value = formatted;
+  if (el("ticket-side")) el("ticket-side").value = side === "short" ? "short" : side === "sell" ? "sell" : "buy";
+  if (el("ticket-tif")) el("ticket-tif").value = isCryptoSymbol(formatted) ? "gtc" : "day";
+
+  const px = safeFloat(price, 0) || findSymbolReferencePrice(formatted);
+  if (el("ticket-qty-mode") && el("ticket-qty")) {
+    const slotDollar = Math.max(100, safeFloat(state.account?.equity, 100000) * (safeFloat(state.riskConfig.slotPct, 25) / 100) * 0.25);
+    if (px > 0 && !isCryptoSymbol(formatted)) {
+      el("ticket-qty-mode").value = "shares";
+      el("ticket-qty").value = String(Math.max(1, Math.floor(slotDollar / px)));
+    } else {
+      el("ticket-qty-mode").value = "notional";
+      el("ticket-qty").value = String(Math.round(slotDollar));
+    }
+  }
+
+  const sl = safeFloat(stopPrice, 0);
+  if (el("ticket-sl-price")) {
+    if (sl > 0 && !isCryptoSymbol(formatted)) {
+      el("ticket-sl-price").value = sl.toFixed(2);
+    } else {
+      el("ticket-sl-price").value = "";
+    }
+  }
+  if (el("ticket-tp-price")) {
+    if (px > 0 && sl > 0 && !isCryptoSymbol(formatted)) {
+      const dist = Math.abs(px - sl);
+      const tp = side === "short" ? Math.max(0.01, px - dist * 2) : px + dist * 2;
+      el("ticket-tp-price").value = tp.toFixed(2);
+    } else {
+      el("ticket-tp-price").value = "";
+    }
+  }
+
+  updateOrderTicketPreview();
+  el("order-ticket-card")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
 }
 
 /* ---------- Modals ---------- */
@@ -607,16 +1139,117 @@ function requestControlAction(action, { title, message, details }) {
     onConfirm: async () => {
       try {
         await controlGuard.executeAction(token, async (confirmed) => {
+          // GitHub workflow triggers execute via GitHub REST API regardless of Alpaca Demo/Live mode
+          if (confirmed.type === "run_workflow") {
+            await state.githubClient.triggerWorkflow(confirmed.workflow, {
+              ref: "main",
+              inputs: confirmed.inputs || {},
+            });
+            showBanner(`Dispatched ${confirmed.workflow} (${confirmed.label || "bot"}) on GitHub Actions.`, "success");
+            setTimeout(() => refreshGitHubHeartbeats(), 2500);
+            return;
+          }
+          if (confirmed.type === "run_all_workflows") {
+            const slot = state.activeAccount === "kai" ? "kai" : "main";
+            await state.githubClient.triggerWorkflow(WORKFLOW_FILES.turbo_margin, {
+              ref: "main",
+              inputs: { account: slot },
+            });
+            await state.githubClient.triggerWorkflow(WORKFLOW_FILES.crypto_turnover, {
+              ref: "main",
+              inputs: { account: slot },
+            });
+            await state.githubClient.triggerWorkflow(WORKFLOW_FILES.daily_trade, {
+              ref: "main",
+              inputs: { bot: "all", account: slot },
+            });
+            showBanner(`Dispatched all 3 workflows for ${slot.toUpperCase()} on GitHub Actions.`, "success");
+            setTimeout(() => refreshGitHubHeartbeats(), 2500);
+            return;
+          }
+
           if (state.mode !== "live" || !state.client?.hasCredentials()) {
             // Demo mode simulation
             if (confirmed.type === "close_position") {
               state.positions = state.positions.filter((p) => p.symbol !== confirmed.symbol);
               showBanner(`[DEMO] Simulated Close Position for ${confirmed.symbol}.`, "success");
+            } else if (confirmed.type === "trim_position") {
+              const frac = Math.max(0, Math.min(1, 1 - safeFloat(confirmed.pct, 0) / 100));
+              state.positions = state.positions
+                .map((p) =>
+                  p.symbol === confirmed.symbol
+                    ? { ...p, qty: String(floorQtyOrZero(safeFloat(p.qty, 0) * frac)) }
+                    : p
+                )
+                .filter((p) => Math.abs(safeFloat(p.qty, 0)) > 1e-6);
+              showBanner(`[DEMO] Simulated ${confirmed.pct}% trim on ${confirmed.symbol}.`, "success");
+            } else if (confirmed.type === "edit_sltp") {
+              const cancelSet = new Set(confirmed.cancelIds || []);
+              state.orders = state.orders.filter((o) => !cancelSet.has(o.id));
+              const closeSide = confirmed.isShort ? "buy" : "sell";
+              const nowIso = new Date().toISOString();
+              if (confirmed.stopPrice > 0) {
+                state.orders.unshift({
+                  id: `demo-sl-${Date.now()}`,
+                  client_order_id: `manual_sl_${Date.now()}`,
+                  symbol: confirmed.symbol,
+                  side: closeSide,
+                  type: "stop",
+                  qty: String(confirmed.qty),
+                  filled_qty: "0",
+                  stop_price: String(confirmed.stopPrice),
+                  status: "new",
+                  submitted_at: nowIso,
+                });
+              }
+              if (confirmed.tpPrice > 0) {
+                state.orders.unshift({
+                  id: `demo-tp-${Date.now()}`,
+                  client_order_id: `manual_tp_${Date.now()}`,
+                  symbol: confirmed.symbol,
+                  side: closeSide,
+                  type: "limit",
+                  qty: String(confirmed.qty),
+                  filled_qty: "0",
+                  limit_price: String(confirmed.tpPrice),
+                  status: "new",
+                  submitted_at: nowIso,
+                });
+              }
+              showBanner(`[DEMO] Simulated SL/TP update for ${confirmed.symbol}.`, "success");
+            } else if (confirmed.type === "flatten_sleeve") {
+              const targetSyms = new Set((confirmed.targets || []).map((t) => t.symbol));
+              state.positions = state.positions.filter((p) => !targetSyms.has(p.symbol));
+              showBanner(`[DEMO] Simulated Flatten Sleeve (${confirmed.sleeveLabel}).`, "success");
             } else if (confirmed.type === "cancel_order") {
               state.orders = state.orders.map((o) =>
                 o.id === confirmed.orderId ? { ...o, status: "canceled" } : o
               );
               showBanner(`[DEMO] Simulated Cancel Order ${confirmed.orderId}.`, "success");
+            } else if (confirmed.type === "cancel_all_orders") {
+              state.orders = state.orders.map((o) =>
+                o.status === "new" || o.status === "accepted" || o.status === "held" || o.status === "pending_new"
+                  ? { ...o, status: "canceled" }
+                  : o
+              );
+              showBanner("[DEMO] Simulated Cancel All Open Orders.", "success");
+            } else if (confirmed.type === "manual_order") {
+              const p = confirmed.payload || {};
+              state.orders.unshift({
+                id: `demo-man-${Date.now()}`,
+                client_order_id: p.client_order_id || `manual_${Date.now()}`,
+                symbol: p.symbol,
+                side: p.side,
+                type: p.type,
+                qty: p.qty || String(formatQty(confirmed.impact?.shares || 1)),
+                filled_qty: p.type === "market" ? p.qty || String(formatQty(confirmed.impact?.shares || 1)) : "0",
+                filled_avg_price: p.type === "market" ? String(confirmed.impact?.refPrice || 100) : null,
+                limit_price: p.limit_price || null,
+                stop_price: p.stop_price || null,
+                status: p.type === "market" ? "filled" : "new",
+                submitted_at: new Date().toISOString(),
+              });
+              showBanner(`[DEMO] Simulated ${String(p.side || "").toUpperCase()} ${p.symbol} order.`, "success");
             } else if (confirmed.type === "flatten_all") {
               state.positions = [];
               state.orders = state.orders.map((o) =>
@@ -634,9 +1267,80 @@ function requestControlAction(action, { title, message, details }) {
           if (confirmed.type === "close_position") {
             await state.client.closePosition(confirmed.symbol);
             showBanner(`Closed position ${confirmed.symbol} and canceled open orders.`, "success");
+          } else if (confirmed.type === "trim_position") {
+            await state.client.closePosition(confirmed.symbol, { percentage: confirmed.pct });
+            showBanner(`Submitted ${confirmed.pct}% trim on ${confirmed.symbol}.`, "success");
+          } else if (confirmed.type === "edit_sltp") {
+            for (const oldId of confirmed.cancelIds || []) {
+              if (!oldId) continue;
+              try {
+                await state.client.cancelOrder(oldId);
+              } catch {
+                // Already filled/canceled
+              }
+            }
+            const closeSide = confirmed.isShort ? "buy" : "sell";
+            const fmtPx = (v) => (v >= 1 ? Number(v).toFixed(2) : Number(v).toFixed(4));
+            const qtyStr = String(confirmed.qty);
+            if (confirmed.stopPrice > 0 && confirmed.tpPrice > 0 && !isCryptoSymbol(confirmed.symbol)) {
+              await state.client.submitOrder({
+                symbol: confirmed.symbol,
+                side: closeSide,
+                qty: qtyStr,
+                type: "limit",
+                time_in_force: "gtc",
+                order_class: "oco",
+                take_profit: { limit_price: fmtPx(confirmed.tpPrice) },
+                stop_loss: { stop_price: fmtPx(confirmed.stopPrice) },
+                client_order_id: `manual_oco_${Date.now()}`,
+              });
+            } else {
+              if (confirmed.stopPrice > 0) {
+                await state.client.submitOrder({
+                  symbol: confirmed.symbol,
+                  side: closeSide,
+                  qty: qtyStr,
+                  type: "stop",
+                  stop_price: fmtPx(confirmed.stopPrice),
+                  time_in_force: "gtc",
+                  client_order_id: `manual_sl_${Date.now()}`,
+                });
+              }
+              if (confirmed.tpPrice > 0) {
+                await state.client.submitOrder({
+                  symbol: confirmed.symbol,
+                  side: closeSide,
+                  qty: qtyStr,
+                  type: "limit",
+                  limit_price: fmtPx(confirmed.tpPrice),
+                  time_in_force: "gtc",
+                  client_order_id: `manual_tp_${Date.now()}`,
+                });
+              }
+            }
+            showBanner(`Updated protective SL/TP orders on ${confirmed.symbol}.`, "success");
+          } else if (confirmed.type === "flatten_sleeve") {
+            const targets = confirmed.targets || [];
+            for (const t of targets) {
+              if (t.full) {
+                await state.client.closePosition(t.symbol);
+              } else {
+                await state.client.closePosition(t.symbol, { qty: String(t.qty) });
+              }
+            }
+            showBanner(`Flattened ${targets.length} position(s) in ${confirmed.sleeveLabel} sleeve.`, "success");
           } else if (confirmed.type === "cancel_order") {
             await state.client.cancelOrder(confirmed.orderId);
             showBanner(`Canceled order ${confirmed.orderId}.`, "success");
+          } else if (confirmed.type === "cancel_all_orders") {
+            await state.client.cancelAllOrders();
+            showBanner("Canceled all open orders on Paper account.", "success");
+          } else if (confirmed.type === "manual_order") {
+            const res = await state.client.submitOrder(confirmed.payload);
+            showBanner(
+              `Order submitted: ${String(confirmed.payload?.side || "").toUpperCase()} ${confirmed.payload?.symbol} (${res?.status || "accepted"}).`,
+              "success"
+            );
           } else if (confirmed.type === "flatten_all") {
             await state.client.flattenAll();
             showBanner("Emergency Flatten All executed on Paper account.", "success");
@@ -648,6 +1352,10 @@ function requestControlAction(action, { title, message, details }) {
       }
     },
   });
+}
+
+function floorQtyOrZero(n) {
+  return n > 0 ? Math.floor(n * 10000) / 10000 : -Math.floor(Math.abs(n) * 10000) / 10000;
 }
 
 /* ---------- Event Wiring ---------- */
@@ -691,14 +1399,20 @@ function renderRiskPressurePanel() {
   setVal("val-kalman", `${cfg.kalmanTrigger}%`);
   setVal("val-atr", `${cfg.atrStop.toFixed(1)}× ATR`);
 
-  const setSlider = (id, v) => {
+  const setInput = (id, v) => {
     const node = el(id);
-    if (node) node.value = String(v);
+    if (node && document.activeElement !== node) node.value = String(v);
   };
-  setSlider("slider-leverage", cfg.leverage);
-  setSlider("slider-slot", cfg.slotPct);
-  setSlider("slider-kalman", cfg.kalmanTrigger);
-  setSlider("slider-atr", cfg.atrStop);
+  setInput("slider-leverage", cfg.leverage);
+  setInput("slider-slot", cfg.slotPct);
+  setInput("slider-kalman", cfg.kalmanTrigger);
+  setInput("slider-atr", cfg.atrStop);
+  setInput("input-max-daily-loss", cfg.maxDailyLossPct ?? 0);
+  setInput("input-max-positions", cfg.maxOpenPositions ?? 0);
+  setInput("input-blacklist", cfg.blacklist ?? "");
+  setInput("input-alloc-donchian", cfg.donchianAllocPct ?? 50);
+  setInput("input-alloc-meanrev", cfg.meanrevAllocPct ?? 30);
+  setInput("input-alloc-crypto", cfg.cryptoAllocPct ?? 40);
 
   el("risk-presets")
     ?.querySelectorAll("button[data-preset]")
@@ -721,11 +1435,22 @@ function loadRiskConfig() {
     if (parsed && typeof parsed === "object") {
       state.riskConfig = {
         ...RISK_PRESETS.full_force,
+        ...DEFAULT_GUARDRAILS,
         ...parsed,
         leverage: Math.max(1.0, Math.min(4.0, safeFloat(parsed.leverage, 3.0))),
         slotPct: Math.max(10, Math.min(50, safeFloat(parsed.slotPct, 35))),
         kalmanTrigger: Math.max(50, Math.min(65, safeFloat(parsed.kalmanTrigger, 52))),
         atrStop: Math.max(0.8, Math.min(3.0, safeFloat(parsed.atrStop, 1.0))),
+        maxDailyLossPct: Math.max(0, Math.min(25, safeFloat(parsed.maxDailyLossPct, 0))),
+        maxOpenPositions: Math.max(0, Math.min(50, Math.round(safeFloat(parsed.maxOpenPositions, 0)))),
+        blacklist: String(parsed.blacklist || "").trim().toUpperCase(),
+        donchianAllocPct: Math.max(0, Math.min(100, safeFloat(parsed.donchianAllocPct, 50))),
+        meanrevAllocPct: Math.max(0, Math.min(100, safeFloat(parsed.meanrevAllocPct, 30))),
+        cryptoAllocPct: Math.max(0, Math.min(100, safeFloat(parsed.cryptoAllocPct, 40))),
+        pausedBots: {
+          ...DEFAULT_GUARDRAILS.pausedBots,
+          ...(parsed.pausedBots && typeof parsed.pausedBots === "object" ? parsed.pausedBots : {}),
+        },
       };
     }
   } catch {
@@ -828,20 +1553,99 @@ function bindEvents() {
   bindRiskSlider("slider-kalman", "kalmanTrigger", (v) => Number(v));
   bindRiskSlider("slider-atr", "atrStop", (v) => Number(v));
 
+  const bindGuardrailInput = (id, prop, parseFn) => {
+    el(id)?.addEventListener("input", (ev) => {
+      state.riskConfig[prop] = parseFn(ev.target.value);
+      state.riskConfig.preset = "custom";
+      saveRiskConfig();
+      renderCircuitBreakerBanner();
+      updateOrderTicketPreview();
+    });
+  };
+  bindGuardrailInput("input-max-daily-loss", "maxDailyLossPct", (v) => Math.max(0, safeFloat(v, 0)));
+  bindGuardrailInput("input-max-positions", "maxOpenPositions", (v) => Math.max(0, Math.round(safeFloat(v, 0))));
+  bindGuardrailInput("input-blacklist", "blacklist", (v) => String(v || "").toUpperCase());
+  bindGuardrailInput("input-alloc-donchian", "donchianAllocPct", (v) => Math.max(0, Math.min(100, safeFloat(v, 50))));
+  bindGuardrailInput("input-alloc-meanrev", "meanrevAllocPct", (v) => Math.max(0, Math.min(100, safeFloat(v, 30))));
+  bindGuardrailInput("input-alloc-crypto", "cryptoAllocPct", (v) => Math.max(0, Math.min(100, safeFloat(v, 40))));
+
   el("btn-copy-risk-vars")?.addEventListener("click", async () => {
-    const cfg = state.riskConfig;
-    const text = [
-      `TURBO_MAX_LEVERAGE=${cfg.leverage.toFixed(1)}`,
-      `TURBO_MAX_SLOT_PCT=${(cfg.slotPct / 100).toFixed(2)}`,
-      `CRYPTO_ALLOC_PCT=${Math.min(0.6, cfg.slotPct / 100).toFixed(2)}`,
-      `DONCHIAN_ALLOC_PCT=0.50`,
-    ].join("\n");
+    const vars = buildRiskEnvMap();
+    const text = Object.entries(vars)
+      .map(([k, v]) => `${k}=${v}`)
+      .join("\n");
     try {
       await navigator.clipboard?.writeText(text);
-      showBanner("Copied GitHub Repo Variables to clipboard! Paste into Settings → Variables → Actions.", "success");
+      showBanner(`Copied ${Object.keys(vars).length} GitHub Repo Variables to clipboard!`, "success");
     } catch {
       showBanner(`Set these in GitHub Variables: ${text.replace(/\n/g, " | ")}`, "info");
     }
+  });
+
+  el("btn-push-github-vars")?.addEventListener("click", () => {
+    if (!state.githubClient?.hasToken?.()) {
+      openGithubSyncModal("Save a GitHub PAT with Actions & Variables write access first to push config directly.");
+      return;
+    }
+    const varMap = buildRiskEnvMap();
+    const previewLines = Object.entries(varMap).map(([k, v]) => `${k} = ${v}`).join("\n");
+    openConfirmModal({
+      title: "Push Config Variables to GitHub Actions?",
+      message: `Upsert ${Object.keys(varMap).length} Repository Variables on Kaichixx/donchian-20-10-bot for upcoming scheduled & manual bot runs:`,
+      details: previewLines,
+      confirmLabel: "Push to GitHub",
+      onConfirm: async () => {
+        try {
+          const res = await state.githubClient.syncVariables(varMap);
+          showBanner(`Pushed ${res.count} variables to GitHub Actions Variables cleanly.`, "success");
+        } catch (err) {
+          showBanner(err?.message || "Failed to push GitHub variables.", "error");
+        }
+      },
+    });
+  });
+
+  el("btn-pull-github-vars")?.addEventListener("click", async () => {
+    if (!state.githubClient?.hasToken?.()) {
+      openGithubSyncModal("Save a GitHub PAT first to pull live Repository Variables.");
+      return;
+    }
+    try {
+      const vars = await state.githubClient.getRepoVariables();
+      applyPulledVars(vars);
+      showBanner(`Pulled ${Object.keys(vars).length} GitHub Actions variables into HUD.`, "success");
+    } catch (err) {
+      showBanner(err?.message || "Failed to pull GitHub variables.", "error");
+    }
+  });
+
+  el("btn-breaker-push-pause")?.addEventListener("click", () => {
+    if (!state.githubClient?.hasToken?.()) {
+      openGithubSyncModal();
+      return;
+    }
+    openConfirmModal({
+      title: "Circuit Breaker: Pause All Scheduled Bots?",
+      message: "Push BOT_PAUSED_TURBO=true, BOT_PAUSED_CRYPTO=true, BOT_PAUSED_DONCHIAN=true, and BOT_PAUSED_MEANREV=true to GitHub?",
+      details: "Repo: Kaichixx/donchian-20-10-bot\nAction: PATCH/POST Actions Variables",
+      confirmLabel: "Pause Bots on GitHub",
+      onConfirm: async () => {
+        try {
+          state.riskConfig.pausedBots = {
+            turbo_margin: true,
+            crypto_turnover: true,
+            donchian: true,
+            mean_reversion: true,
+          };
+          saveRiskConfig();
+          renderBotOrchestration();
+          await state.githubClient.syncVariables(buildRiskEnvMap());
+          showBanner("All 4 bots marked PAUSED in GitHub Actions Variables.", "success");
+        } catch (err) {
+          showBanner(err?.message || "Failed to push pause flags.", "error");
+        }
+      },
+    });
   });
 
   el("btn-connect-keys")?.addEventListener("click", () => openKeysModal(state.activeAccount));
@@ -958,18 +1762,81 @@ function bindEvents() {
     }
   });
 
-  // Delegated Close Position action
+  // Delegated Position actions: Close 100%, Partial Trim (25%/50%), Modify SL/TP
   el("positions-container")?.addEventListener("click", (ev) => {
-    const btn = ev.target.closest("button[data-action='close-position']");
+    const closeBtn = ev.target.closest("button[data-action='close-position']");
+    if (closeBtn) {
+      const symbol = closeBtn.getAttribute("data-symbol") || "";
+      if (!symbol) return;
+      requestControlAction(
+        { type: "close_position", symbol },
+        {
+          title: `Confirm Close Position: ${symbol}`,
+          message: `Close the entire ${symbol} position and cancel its open orders?`,
+          details: `Action: DELETE /v2/positions/${symbol}?cancel_orders=true\nMode: ${state.mode.toUpperCase()}`,
+        }
+      );
+      return;
+    }
+
+    const trimBtn = ev.target.closest("button[data-action='trim-position']");
+    if (trimBtn) {
+      const symbol = trimBtn.getAttribute("data-symbol") || "";
+      const pct = safeFloat(trimBtn.getAttribute("data-pct"), 25);
+      if (!symbol) return;
+      const pos = (state.positions || []).find((p) => normalizeSymbolKey(p?.symbol) === normalizeSymbolKey(symbol));
+      const estShares = Math.abs(safeFloat(pos?.qty, 0)) * (pct / 100);
+      const estVal = Math.abs(safeFloat(pos?.market_value, 0)) * (pct / 100);
+      requestControlAction(
+        { type: "trim_position", symbol, pct },
+        {
+          title: `Confirm Partial Trim (${pct}%): ${symbol}`,
+          message: `Liquidate ${pct}% of your ${symbol} position?`,
+          details: `Action: DELETE /v2/positions/${symbol}?percentage=${pct}\nEst. Shares: ${formatQty(estShares)}\nEst. Notional: ${formatCurrency(estVal)}\nMode: ${state.mode.toUpperCase()}`,
+        }
+      );
+      return;
+    }
+
+    const sltpBtn = ev.target.closest("button[data-action='edit-sltp']");
+    if (sltpBtn) {
+      const symbol = sltpBtn.getAttribute("data-symbol") || "";
+      if (symbol) openEditSltpModal(symbol);
+    }
+  });
+
+  // Flatten by Sleeve bar
+  el("sleeve-flatten-bar")?.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-action='flatten-sleeve']");
     if (!btn) return;
-    const symbol = btn.getAttribute("data-symbol") || "";
-    if (!symbol) return;
+    const sleeveId = btn.getAttribute("data-sleeve") || "";
+    if (!sleeveId) return;
+
+    const attributed = attributePositions(state.positions, state.orders);
+    const targets = [];
+    for (const pos of attributed) {
+      const owned = safeFloat(pos.botShares?.[sleeveId], 0);
+      if (owned > 0) {
+        targets.push({
+          symbol: pos.symbol,
+          qty: owned,
+          full: !pos.isShared,
+        });
+      }
+    }
+    if (targets.length === 0) {
+      showBanner(`No attributed open positions found in the ${sleeveId.toUpperCase()} sleeve.`, "info");
+      return;
+    }
+    const summaryLines = targets
+      .map((t) => `${t.symbol}: ${formatQty(t.qty)} ${t.full ? "(100% close)" : "(sleeve share trim)"}`)
+      .join("\n");
     requestControlAction(
-      { type: "close_position", symbol },
+      { type: "flatten_sleeve", sleeveId, sleeveLabel: sleeveId.toUpperCase(), targets },
       {
-        title: `Confirm Close Position: ${symbol}`,
-        message: `Close the entire ${symbol} position and cancel its open orders?`,
-        details: `Action: DELETE /v2/positions/${symbol}?cancel_orders=true\nMode: ${state.mode.toUpperCase()}`,
+        title: `Flatten Sleeve: ${sleeveId.toUpperCase()}`,
+        message: `Close/trim ${targets.length} position attribution(s) belonging to ${sleeveId.toUpperCase()}?`,
+        details: `${summaryLines}\nMode: ${state.mode.toUpperCase()}`,
       }
     );
   });
@@ -987,6 +1854,21 @@ function bindEvents() {
         title: `Confirm Cancel Order (${symbol || "Order"})`,
         message: "Cancel this open order immediately?",
         details: `Action: DELETE /v2/orders/${orderId}\nSymbol: ${symbol || "—"}\nMode: ${state.mode.toUpperCase()}`,
+      }
+    );
+  });
+
+  // Cancel All Open Orders
+  el("btn-cancel-all-orders")?.addEventListener("click", () => {
+    const openCount = (state.orders || []).filter((o) =>
+      ["new", "accepted", "held", "pending_new", "partially_filled"].includes(String(o?.status || "").toLowerCase())
+    ).length;
+    requestControlAction(
+      { type: "cancel_all_orders" },
+      {
+        title: "Confirm Cancel All Open Orders",
+        message: "Cancel every open/working order without closing existing positions?",
+        details: `Action: DELETE /v2/orders\nOpen Orders: ${openCount}\nMode: ${state.mode.toUpperCase()}`,
       }
     );
   });
@@ -1034,6 +1916,400 @@ function bindEvents() {
     state.donchianSort = ev.target.value || "signal";
     renderDonchianCard();
   });
+
+  // Live Candlestick Chart Controls & Crosshair Interaction
+  el("live-chart-tf-tabs")?.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-tf]");
+    if (!btn) return;
+    state.liveChart.timeframe = btn.getAttribute("data-tf") || "15Min";
+    el("live-chart-tf-tabs")
+      ?.querySelectorAll("button[data-tf]")
+      .forEach((b) => b.classList.toggle("active", b === btn));
+    loadLiveChartBars({ force: true });
+  });
+
+  el("btn-chart-load")?.addEventListener("click", () => {
+    selectChartSymbol(el("chart-symbol-input")?.value || "BTC/USD");
+  });
+
+  el("chart-symbol-input")?.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      selectChartSymbol(ev.target.value || "BTC/USD");
+    }
+  });
+
+  el("btn-chart-trade")?.addEventListener("click", () => {
+    openOrderTicketForSymbol({
+      symbol: state.liveChart.symbol || "SPY",
+      side: "buy",
+      price: findSymbolReferencePrice(state.liveChart.symbol),
+    });
+  });
+
+  const handleChartHover = (target) => {
+    const col = target?.closest?.(".chart-hit-col[data-bar-idx]");
+    if (!col) return;
+    const idx = Number(col.getAttribute("data-bar-idx"));
+    if (!Number.isInteger(idx) || idx < 0 || idx >= state.liveChart.bars.length) return;
+    if (state.liveChart.hoverIdx !== idx) {
+      state.liveChart.hoverIdx = idx;
+      const readout = el("live-chart-readout");
+      if (readout) {
+        readout.innerHTML = formatBarReadoutHtml({
+          bar: state.liveChart.bars[idx],
+          symbol: state.liveChart.symbol,
+          timeframe: state.liveChart.timeframe,
+          source: state.liveChart.source,
+          prevClose: idx > 0 ? state.liveChart.bars[idx - 1]?.c : null,
+        });
+      }
+    }
+  };
+  el("live-chart-container")?.addEventListener("mousemove", (ev) => handleChartHover(ev.target));
+  el("live-chart-container")?.addEventListener("click", (ev) => handleChartHover(ev.target));
+  el("live-chart-container")?.addEventListener("mouseleave", () => {
+    if (state.liveChart.hoverIdx !== null) {
+      state.liveChart.hoverIdx = null;
+      renderLiveChart();
+    }
+  });
+
+  // Manual Order Ticket Controls
+  el("btn-toggle-ticket")?.addEventListener("click", () => {
+    const isHidden = el("order-ticket-body")?.classList.contains("hidden");
+    expandOrderTicket(Boolean(isHidden));
+    updateOrderTicketPreview();
+  });
+
+  ["ticket-symbol", "ticket-side", "ticket-qty-mode", "ticket-qty", "ticket-type", "ticket-tif", "ticket-limit-price", "ticket-stop-price", "ticket-tp-price", "ticket-sl-price"].forEach(
+    (id) => {
+      el(id)?.addEventListener("input", updateOrderTicketPreview);
+      el(id)?.addEventListener("change", updateOrderTicketPreview);
+    }
+  );
+
+  el("btn-ticket-auto-atr")?.addEventListener("click", () => {
+    const sym = el("ticket-symbol")?.value?.trim().toUpperCase() || "";
+    const side = el("ticket-side")?.value || "buy";
+    const px = findSymbolReferencePrice(sym);
+    if (px <= 0) {
+      showBanner(`Unable to determine current price for ${sym || "symbol"} — load chart or enter Limit price.`, "info");
+      return;
+    }
+    const atrMult = safeFloat(state.riskConfig.atrStop, 1.0);
+    const stopDist = px * (0.015 * atrMult);
+    const tpDist = stopDist * 2.0;
+    const decimals = px >= 1 ? 2 : 4;
+    const sl = side === "short" ? px + stopDist : Math.max(0.0001, px - stopDist);
+    const tp = side === "short" ? Math.max(0.0001, px - tpDist) : px + tpDist;
+    if (el("ticket-sl-price")) el("ticket-sl-price").value = sl.toFixed(decimals);
+    if (el("ticket-tp-price")) el("ticket-tp-price").value = tp.toFixed(decimals);
+    updateOrderTicketPreview();
+  });
+
+  el("form-order-ticket")?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const symRaw = el("ticket-symbol")?.value?.trim().toUpperCase() || "";
+    const uiSide = el("ticket-side")?.value || "buy";
+    const qtyMode = el("ticket-qty-mode")?.value || "shares";
+    const rawQty = safeFloat(el("ticket-qty")?.value, 0);
+    const orderType = el("ticket-type")?.value || "market";
+    const tif = el("ticket-tif")?.value || "day";
+    const limitPx = safeFloat(el("ticket-limit-price")?.value, 0);
+    const stopPx = safeFloat(el("ticket-stop-price")?.value, 0);
+    const tpPx = safeFloat(el("ticket-tp-price")?.value, 0);
+    const slPx = safeFloat(el("ticket-sl-price")?.value, 0);
+
+    if (!symRaw || rawQty <= 0) {
+      showBanner("Symbol and positive quantity/size are required.", "error");
+      return;
+    }
+    if (uiSide === "short" && isCryptoSymbol(symRaw)) {
+      showBanner("Short selling is not supported on Alpaca Crypto pairs.", "error");
+      return;
+    }
+
+    const impact = computeTicketImpact();
+    const apiSide = uiSide === "short" ? "sell" : uiSide;
+    const crypto = isCryptoSymbol(symRaw);
+    const payload = {
+      symbol: crypto ? formatCryptoPair(symRaw) : symRaw,
+      side: apiSide,
+      type: orderType,
+      time_in_force: crypto ? (tif === "ioc" ? "ioc" : "gtc") : tif,
+    };
+
+    const hasBracket = !crypto && (tpPx > 0 || slPx > 0);
+    if (qtyMode === "shares") {
+      payload.qty = String(rawQty);
+    } else if (orderType === "market" && !hasBracket && uiSide !== "short" && tif === "day") {
+      payload.notional = String(Number(impact.notional).toFixed(2));
+    } else if (impact.shares > 0) {
+      payload.qty = crypto ? String(Number(impact.shares.toFixed(4))) : String(Math.max(1, Math.floor(impact.shares)));
+    } else {
+      showBanner("Enter Limit/Trigger price or switch to Shares mode when reference price is unavailable.", "error");
+      return;
+    }
+
+    if (limitPx > 0) payload.limit_price = String(limitPx);
+    if (stopPx > 0) payload.stop_price = String(stopPx);
+    if (hasBracket) {
+      if (tpPx > 0) payload.take_profit = { limit_price: String(tpPx) };
+      if (slPx > 0) payload.stop_loss = { stop_price: String(slPx) };
+      payload.order_class = tpPx > 0 && slPx > 0 ? "bracket" : "oto";
+      if (!crypto && Number(payload.qty) > 0) {
+        payload.qty = String(Math.max(1, Math.floor(Number(payload.qty))));
+      }
+    }
+
+    const warnLine = impact.warnings.length > 0 ? `\nWARNINGS: ${impact.warnings.join(" | ")}` : "";
+    const impactLines = [
+      `Order: ${uiSide.toUpperCase()} ${payload.qty ? `${payload.qty} sh` : `$${payload.notional}`} ${payload.symbol} (${orderType.toUpperCase()} ${payload.time_in_force.toUpperCase()})`,
+      `Est. Notional: ${formatCurrency(impact.notional)} (${impact.bpImpactPct.toFixed(1)}% of Buying Power)`,
+      `Est. Risk to SL: ${formatCurrency(impact.dollarRisk)} (${impact.riskPctOfEquity.toFixed(2)}% Equity)`,
+      tpPx > 0 ? `Take-Profit: ${formatCurrency(tpPx)}` : null,
+      slPx > 0 ? `Stop-Loss: ${formatCurrency(slPx)}` : null,
+      `Mode: ${state.mode.toUpperCase()}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    requestControlAction(
+      { type: "manual_order", payload, impact },
+      {
+        title: `Pre-Trade Review · ${uiSide.toUpperCase()} ${payload.symbol}`,
+        message: "Inspect share size, notional impact, and stop risk before submitting order:",
+        details: `${impactLines}${warnLine}`,
+      }
+    );
+  });
+
+  // Bot Orchestration: Per-Sleeve Kill Switches & Run Now Workflow Dispatch
+  el("bot-orchestration-grid")?.addEventListener("click", (ev) => {
+    const pauseBtn = ev.target.closest("button[data-action='toggle-bot-pause']");
+    if (pauseBtn) {
+      const botId = pauseBtn.getAttribute("data-bot-id") || "";
+      if (!botId) return;
+      state.riskConfig.pausedBots = {
+        ...(state.riskConfig.pausedBots || {}),
+        [botId]: !state.riskConfig.pausedBots?.[botId],
+      };
+      saveRiskConfig();
+      renderBotOrchestration();
+      showBanner(
+        `${botId.toUpperCase()} set to ${state.riskConfig.pausedBots[botId] ? "PAUSED" : "ACTIVE"} locally (click ⬆ Push to GitHub to sync bots).`,
+        "info"
+      );
+      return;
+    }
+
+    const runBtn = ev.target.closest("button[data-action='run-workflow']");
+    if (runBtn) {
+      if (!state.githubClient?.hasToken?.()) {
+        openGithubSyncModal("Save a GitHub PAT with Actions write access to dispatch bot runs.");
+        return;
+      }
+      const wf = runBtn.getAttribute("data-workflow") || "";
+      const botId = runBtn.getAttribute("data-bot-id") || "";
+      const slot = state.activeAccount === "kai" ? "kai" : "main";
+      const inputs = { account: slot };
+      if (wf === WORKFLOW_FILES.daily_trade) {
+        inputs.bot = botId === "mean_reversion" ? "meanrev" : botId === "donchian" ? "donchian" : "all";
+      }
+      requestControlAction(
+        { type: "run_workflow", workflow: wf, label: botId.toUpperCase(), inputs },
+        {
+          title: `Dispatch Workflow: ${wf}`,
+          message: `Trigger an immediate scan & execution cycle for ${botId.toUpperCase()} on ${slot.toUpperCase()}?`,
+          details: `Workflow: ${wf}\nBranch: main\nInputs: ${JSON.stringify(inputs)}`,
+        }
+      );
+    }
+  });
+
+  el("btn-refresh-heartbeats")?.addEventListener("click", () => {
+    refreshGitHubHeartbeats();
+    showBanner("Refreshed GitHub Actions heartbeat statuses.", "info");
+  });
+
+  el("btn-run-all-bots")?.addEventListener("click", () => {
+    if (!state.githubClient?.hasToken?.()) {
+      openGithubSyncModal("Save a GitHub PAT with Actions write access to dispatch all bots.");
+      return;
+    }
+    const slot = state.activeAccount === "kai" ? "kai" : "main";
+    requestControlAction(
+      { type: "run_all_workflows", account: slot },
+      {
+        title: `Dispatch All 3 Bot Workflows (${slot.toUpperCase()})`,
+        message: "Trigger Turbo Margin L/S, Crypto Turnover 24/7, and Equities Desk workflows now?",
+        details: `Target Account: ${slot.toUpperCase()}\nWorkflows: turbo_margin.yml, crypto_turnover.yml, daily_trade.yml`,
+      }
+    );
+  });
+
+  // Sound / Fill Alerts toggle
+  el("btn-sound-alerts")?.addEventListener("click", () => {
+    state.soundAlerts = !state.soundAlerts;
+    saveSoundAlerts(globalThis.localStorage, state.soundAlerts);
+    updateModeAndControlUi();
+    if (state.soundAlerts) playFillChime();
+  });
+
+  // GitHub PAT Modal
+  el("btn-github-sync")?.addEventListener("click", () => openGithubSyncModal());
+  el("btn-close-github-modal")?.addEventListener("click", closeGithubSyncModal);
+  el("btn-clear-github-pat")?.addEventListener("click", () => {
+    clearGithubPat(globalThis.localStorage);
+    state.githubClient = new GitHubActionsClient();
+    const inp = el("input-github-pat");
+    if (inp) inp.value = "";
+    closeGithubSyncModal();
+    updateModeAndControlUi();
+    showBanner("Cleared saved GitHub PAT from local storage.", "info");
+  });
+  el("form-github-pat")?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const raw = el("input-github-pat")?.value?.trim() || "";
+    const errEl = el("github-sync-error");
+    const btn = el("btn-save-github-pat");
+    if (!raw) {
+      if (errEl) {
+        errEl.textContent = "Enter a valid GitHub Personal Access Token.";
+        errEl.classList.remove("hidden");
+      }
+      return;
+    }
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Verifying...";
+    }
+    if (errEl) errEl.classList.add("hidden");
+    try {
+      const candidate = new GitHubActionsClient({ token: raw });
+      await candidate.getRepoVariables({ perPage: 10 });
+      saveGithubPat(globalThis.localStorage, raw);
+      state.githubClient = candidate;
+      closeGithubSyncModal();
+      updateModeAndControlUi();
+      refreshGitHubHeartbeats();
+      showBanner("GitHub PAT verified! Remote Sync & Run Now triggers are active.", "success");
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = err?.message || "Failed to verify GitHub PAT.";
+        errEl.classList.remove("hidden");
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Save & Verify PAT";
+      }
+    }
+  });
+
+  // Edit SL/TP Modal
+  el("btn-close-sltp-modal")?.addEventListener("click", closeEditSltpModal);
+  el("form-edit-sltp")?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const pos = state.editingSltpPos;
+    if (!pos) return;
+    const stopPrice = safeFloat(el("input-sltp-stop")?.value, 0);
+    const tpPrice = safeFloat(el("input-sltp-tp")?.value, 0);
+    const cancelIds = [
+      ...(pos.activeStops || []).map((s) => s.id),
+      ...(pos.activeTps || []).map((t) => t.id),
+    ].filter(Boolean);
+    if (stopPrice <= 0 && tpPrice <= 0 && cancelIds.length === 0) {
+      showBanner("Enter a Stop-Loss or Take-Profit price.", "error");
+      return;
+    }
+    closeEditSltpModal();
+    requestControlAction(
+      {
+        type: "edit_sltp",
+        symbol: pos.symbol,
+        isShort: pos.qty < 0,
+        qty: Math.abs(pos.qty),
+        stopPrice,
+        tpPrice,
+        cancelIds,
+      },
+      {
+        title: `Update SL / TP: ${pos.symbol}`,
+        message: `Cancel ${cancelIds.length} existing protective order(s) and submit updated exits for ${formatQty(Math.abs(pos.qty))} ${pos.symbol}?`,
+        details: [
+          `Position: ${formatQty(pos.qty)} ${pos.symbol} @ Avg ${formatCurrency(pos.avgEntryPrice)}`,
+          stopPrice > 0 ? `New Stop-Loss: ${formatCurrency(stopPrice)}` : "Stop-Loss: NONE",
+          tpPrice > 0 ? `New Take-Profit: ${formatCurrency(tpPrice)}` : "Take-Profit: NONE",
+          `Mode: ${state.mode.toUpperCase()}`,
+        ].join("\n"),
+      }
+    );
+  });
+
+  // Global delegated Chart Symbol clicks & Lightning Quick-Trade launcher
+  document.addEventListener("click", (ev) => {
+    const chartBtn = ev.target.closest("[data-chart-symbol]");
+    if (chartBtn) {
+      const sym = chartBtn.getAttribute("data-chart-symbol") || "";
+      if (sym) selectChartSymbol(sym, { scroll: !chartBtn.closest("#live-chart-card") });
+      return;
+    }
+
+    const qtBtn = ev.target.closest("button[data-action='quick-trade']");
+    if (qtBtn) {
+      const symbol = qtBtn.getAttribute("data-symbol") || "";
+      const side = qtBtn.getAttribute("data-side") || "buy";
+      const price = qtBtn.getAttribute("data-price") || "";
+      const stopPrice = qtBtn.getAttribute("data-stop") || "";
+      if (symbol) {
+        selectChartSymbol(symbol, { scroll: false });
+        openOrderTicketForSymbol({ symbol, side, price, stopPrice });
+      }
+    }
+  });
+}
+
+function openGithubSyncModal(hintMsg = "") {
+  const modal = el("modal-github-sync");
+  const inp = el("input-github-pat");
+  const errEl = el("github-sync-error");
+  if (!modal) return;
+  if (inp) inp.value = loadGithubPat(globalThis.localStorage);
+  if (errEl) {
+    if (hintMsg) {
+      errEl.textContent = hintMsg;
+      errEl.classList.remove("hidden");
+    } else {
+      errEl.classList.add("hidden");
+    }
+  }
+  modal.classList.remove("hidden");
+}
+
+function closeGithubSyncModal() {
+  el("modal-github-sync")?.classList.add("hidden");
+}
+
+function openEditSltpModal(symbol) {
+  const attributed = attributePositions(state.positions, state.orders);
+  const pos = attributed.find((p) => normalizeSymbolKey(p.symbol) === normalizeSymbolKey(symbol));
+  if (!pos) return;
+  state.editingSltpPos = pos;
+
+  if (el("sltp-symbol-label")) el("sltp-symbol-label").textContent = pos.symbol;
+  if (el("sltp-current-info")) {
+    el("sltp-current-info").textContent = `Qty: ${formatQty(pos.qty)} · Current: ${formatCurrency(pos.currentPrice)} · Cur SL: ${pos.stopPrice ? formatCurrency(pos.stopPrice) : "None"} · Cur TP: ${pos.tpPrice ? formatCurrency(pos.tpPrice) : "None"}`;
+  }
+  if (el("input-sltp-stop")) el("input-sltp-stop").value = pos.stopPrice ? String(pos.stopPrice) : "";
+  if (el("input-sltp-tp")) el("input-sltp-tp").value = pos.tpPrice ? String(pos.tpPrice) : "";
+  el("modal-edit-sltp")?.classList.remove("hidden");
+}
+
+function closeEditSltpModal() {
+  el("modal-edit-sltp")?.classList.add("hidden");
+  state.editingSltpPos = null;
 }
 
 function initPwaAndInstallUi() {
@@ -1133,6 +2409,12 @@ function init() {
     // Ignore
   }
 
+  // Restore saved GitHub PAT & sound preference
+  state.githubClient = new GitHubActionsClient({
+    token: loadGithubPat(globalThis.localStorage),
+  });
+  state.soundAlerts = loadSoundAlerts(globalThis.localStorage);
+
   // Restore active account slot & saved Alpaca Paper credentials if present
   state.activeAccount = loadActiveAccountSlot(globalThis.localStorage);
   const creds = loadCredentials(globalThis.localStorage, state.activeAccount);
@@ -1151,8 +2433,11 @@ function init() {
 
   updateModeAndControlUi();
   renderRiskPressurePanel();
+  renderBotOrchestration();
   loadPublicSnapshots();
   refreshPortfolioData();
+  loadLiveChartBars({ force: true });
+  refreshGitHubHeartbeats();
   schedulePolling();
 }
 

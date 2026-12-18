@@ -11,7 +11,16 @@ export const STORAGE_KEYS = Object.freeze({
   activeAccount: "qd_active_account_slot",
   refreshMs: "qd_refresh_interval_ms",
   period: "qd_chart_period",
+  githubPat: "qd_github_pat",
+  soundAlerts: "qd_sound_alerts",
 });
+
+export function normalizeSymbolKey(symbol) {
+  return String(symbol || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+}
 
 export const BOT_META = Object.freeze({
   donchian: Object.freeze({
@@ -163,10 +172,10 @@ export function attributePositions(positions = [], orders = []) {
     })
     .sort((a, b) => (a.ts !== b.ts ? a.ts - b.ts : a.idx - b.idx));
 
-  // ledger[symbol] = { donchian: number, mean_reversion: number, manual: number }
+  // ledger[normSym] = { long: {...}, signed: {...} }
   const ledger = new Map();
   for (const { order } of executed) {
-    const sym = String(order?.symbol || "").trim().toUpperCase();
+    const sym = normalizeSymbolKey(order?.symbol);
     if (!sym) {
       continue;
     }
@@ -174,46 +183,66 @@ export function attributePositions(positions = [], orders = []) {
     const side = String(order?.side || "").trim().toLowerCase();
     const qty = safeFloat(order?.filled_qty, 0);
     if (!ledger.has(sym)) {
-      ledger.set(sym, { donchian: 0, mean_reversion: 0, crypto_turnover: 0, manual: 0 });
+      ledger.set(sym, {
+        long: { donchian: 0, mean_reversion: 0, crypto_turnover: 0, turbo_margin: 0, manual: 0 },
+        signed: { donchian: 0, mean_reversion: 0, crypto_turnover: 0, turbo_margin: 0, manual: 0 },
+      });
     }
-    const entry = ledger.get(sym);
+    const rec = ledger.get(sym);
     if (side === "buy") {
-      entry[bot] = (entry[bot] || 0) + qty;
+      rec.long[bot] = (rec.long[bot] || 0) + qty;
+      rec.signed[bot] = (rec.signed[bot] || 0) + qty;
     } else if (side === "sell") {
-      entry[bot] = Math.max(0, (entry[bot] || 0) - qty);
+      rec.long[bot] = Math.max(0, (rec.long[bot] || 0) - qty);
+      rec.signed[bot] = (rec.signed[bot] || 0) - qty;
     }
   }
 
-  // 2. Index active open stop-loss orders per symbol
+  // 2. Index active open stop-loss & take-profit orders per normalized symbol
   const stopsBySymbol = new Map();
+  const tpsBySymbol = new Map();
   for (const order of safeOrders) {
     if (!isOrderOpen(order)) {
       continue;
     }
-    const side = String(order?.side || "").trim().toLowerCase();
-    const stopPrice = safeFloat(order?.stop_price, 0);
-    if (side !== "sell" || stopPrice <= 0) {
-      continue;
-    }
-    const sym = String(order?.symbol || "").trim().toUpperCase();
+    const sym = normalizeSymbolKey(order?.symbol);
     if (!sym) {
       continue;
     }
-    if (!stopsBySymbol.has(sym)) {
-      stopsBySymbol.set(sym, []);
+    const side = String(order?.side || "").trim().toLowerCase();
+    const stopPrice = safeFloat(order?.stop_price, 0);
+    const limitPrice = safeFloat(order?.limit_price, 0);
+    if (stopPrice > 0) {
+      if (!stopsBySymbol.has(sym)) {
+        stopsBySymbol.set(sym, []);
+      }
+      stopsBySymbol.get(sym).push({
+        id: order.id || "",
+        side,
+        bot: parseBotFromClientOrderId(order?.client_order_id),
+        stopPrice,
+        qty: safeFloat(order?.qty, 0),
+      });
+    } else if (limitPrice > 0) {
+      if (!tpsBySymbol.has(sym)) {
+        tpsBySymbol.set(sym, []);
+      }
+      tpsBySymbol.get(sym).push({
+        id: order.id || "",
+        side,
+        bot: parseBotFromClientOrderId(order?.client_order_id),
+        tpPrice: limitPrice,
+        qty: safeFloat(order?.qty, 0),
+      });
     }
-    stopsBySymbol.get(sym).push({
-      id: order.id || "",
-      bot: parseBotFromClientOrderId(order?.client_order_id),
-      stopPrice,
-      qty: safeFloat(order?.qty, 0),
-    });
   }
 
   // 3. Attribute each live position
   return safePositions.map((pos) => {
     const symbol = String(pos?.symbol || "").trim().toUpperCase();
+    const symKey = normalizeSymbolKey(symbol);
     const qty = safeFloat(pos?.qty, 0);
+    const isShort = qty < 0;
     const absQty = Math.abs(qty);
     const avgEntryPrice = safeFloat(pos?.avg_entry_price, 0);
     const currentPrice = safeFloat(pos?.current_price, 0);
@@ -221,24 +250,34 @@ export function attributePositions(positions = [], orders = []) {
     const unrealizedPl = safeFloat(pos?.unrealized_pl, 0);
     const unrealizedPlpc = safeFloat(pos?.unrealized_plpc, 0);
 
-    const rawLedger = ledger.get(symbol) || {
-      donchian: 0,
-      mean_reversion: 0,
-      crypto_turnover: 0,
-      manual: 0,
-    };
+    const rec = ledger.get(symKey);
+    const rawLedger = !rec
+      ? { donchian: 0, mean_reversion: 0, crypto_turnover: 0, turbo_margin: 0, manual: 0 }
+      : isShort
+      ? {
+          donchian: Math.max(0, -rec.signed.donchian),
+          mean_reversion: Math.max(0, -rec.signed.mean_reversion),
+          crypto_turnover: Math.max(0, -rec.signed.crypto_turnover),
+          turbo_margin: Math.max(0, -rec.signed.turbo_margin),
+          manual: Math.max(0, -rec.signed.manual),
+        }
+      : rec.long;
 
-    const donchianQty = floorQty(Math.min(rawLedger.donchian, absQty));
+    const donchianQty = floorQty(Math.min(rawLedger.donchian || 0, absQty));
     const remainingAfterDonchian = Math.max(0, absQty - donchianQty);
     const meanRevQty = floorQty(
-      Math.min(rawLedger.mean_reversion, remainingAfterDonchian)
+      Math.min(rawLedger.mean_reversion || 0, remainingAfterDonchian)
     );
     const remainingAfterMeanRev = Math.max(0, remainingAfterDonchian - meanRevQty);
     const cryptoQty = floorQty(
       Math.min(rawLedger.crypto_turnover || 0, remainingAfterMeanRev)
     );
+    const remainingAfterCrypto = Math.max(0, remainingAfterMeanRev - cryptoQty);
+    const turboQty = floorQty(
+      Math.min(rawLedger.turbo_margin || 0, remainingAfterCrypto)
+    );
     const remainingForManual = floorQty(
-      Math.max(0, absQty - donchianQty - meanRevQty - cryptoQty)
+      Math.max(0, absQty - donchianQty - meanRevQty - cryptoQty - turboQty)
     );
 
     const botShares = {};
@@ -256,6 +295,10 @@ export function attributePositions(positions = [], orders = []) {
       botShares.crypto_turnover = cryptoQty;
       bots.push("crypto_turnover");
     }
+    if (turboQty > 0) {
+      botShares.turbo_margin = turboQty;
+      bots.push("turbo_margin");
+    }
     if (remainingForManual > 0 || bots.length === 0) {
       const manualQty = bots.length === 0 ? floorQty(absQty) : remainingForManual;
       if (manualQty > 0 || bots.length === 0) {
@@ -264,22 +307,42 @@ export function attributePositions(positions = [], orders = []) {
       }
     }
 
-    const activeStops = stopsBySymbol.get(symbol) || [];
+    const closeSide = isShort ? "buy" : "sell";
+    const activeStops = (stopsBySymbol.get(symKey) || []).filter(
+      (s) => s.side === closeSide
+    );
     let stopPrice = null;
     let stopDistPct = null;
     if (activeStops.length > 0) {
-      // Show the closest protective stop (highest stop price for a long position)
-      stopPrice = activeStops.reduce(
-        (maxPx, s) => (s.stopPrice > maxPx ? s.stopPrice : maxPx),
-        0
-      );
-      if (currentPrice > 0 && stopPrice > 0) {
-        stopDistPct = ((stopPrice - currentPrice) / currentPrice) * 100;
+      stopPrice = isShort
+        ? activeStops.reduce((minPx, s) => (s.stopPrice < minPx ? s.stopPrice : minPx), Number.POSITIVE_INFINITY)
+        : activeStops.reduce((maxPx, s) => (s.stopPrice > maxPx ? s.stopPrice : maxPx), 0);
+      if (currentPrice > 0 && stopPrice > 0 && Number.isFinite(stopPrice)) {
+        stopDistPct = isShort
+          ? ((currentPrice - stopPrice) / currentPrice) * 100
+          : ((stopPrice - currentPrice) / currentPrice) * 100;
+      }
+    }
+
+    const activeTps = (tpsBySymbol.get(symKey) || []).filter(
+      (t) => t.side === closeSide
+    );
+    let tpPrice = null;
+    let tpDistPct = null;
+    if (activeTps.length > 0) {
+      tpPrice = isShort
+        ? activeTps.reduce((maxPx, t) => (t.tpPrice > maxPx ? t.tpPrice : maxPx), 0)
+        : activeTps.reduce((minPx, t) => (t.tpPrice < minPx ? t.tpPrice : minPx), Number.POSITIVE_INFINITY);
+      if (currentPrice > 0 && tpPrice > 0 && Number.isFinite(tpPrice)) {
+        tpDistPct = isShort
+          ? ((currentPrice - tpPrice) / currentPrice) * 100
+          : ((tpPrice - currentPrice) / currentPrice) * 100;
       }
     }
 
     return {
       symbol,
+      side: isShort ? "short" : "long",
       qty,
       avgEntryPrice,
       currentPrice,
@@ -292,6 +355,9 @@ export function attributePositions(positions = [], orders = []) {
       stopPrice,
       stopDistPct,
       activeStops,
+      tpPrice,
+      tpDistPct,
+      activeTps,
     };
   });
 }
@@ -610,3 +676,139 @@ export function formatTimestampTR(isoStr) {
     timeZone: "Europe/Istanbul",
   }).format(dt);
 }
+
+export function loadGithubPat(storage) {
+  try {
+    return String(storage?.getItem?.(STORAGE_KEYS.githubPat) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+export function saveGithubPat(storage, pat) {
+  const clean = String(pat || "").trim();
+  if (!clean || !storage?.setItem) return false;
+  try {
+    storage.setItem(STORAGE_KEYS.githubPat, clean);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearGithubPat(storage) {
+  try {
+    storage?.removeItem?.(STORAGE_KEYS.githubPat);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function loadSoundAlerts(storage) {
+  try {
+    return String(storage?.getItem?.(STORAGE_KEYS.soundAlerts) || "1") !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function saveSoundAlerts(storage, enabled) {
+  try {
+    storage?.setItem?.(STORAGE_KEYS.soundAlerts, enabled ? "1" : "0");
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+/**
+ * Compute pre-trade share count, notional exposure, buying power impact,
+ * and estimated dollar risk to stop-loss for manual orders / quick-trade confirmation.
+ */
+export function computeOrderImpact({
+  symbol = "",
+  side = "buy",
+  qtyMode = "shares",
+  rawQty = 0,
+  price = 0,
+  equity = 0,
+  buyingPower = 0,
+  stopPrice = null,
+  atrDistPct = 2.0,
+} = {}) {
+  const px = Math.max(0, safeFloat(price, 0));
+  const eq = Math.max(0, safeFloat(equity, 0));
+  const bp = Math.max(0, safeFloat(buyingPower, eq));
+  const qIn = Math.max(0, safeFloat(rawQty, 0));
+  const mode = String(qtyMode || "shares").toLowerCase();
+
+  let notional = 0;
+  let shares = 0;
+  if (mode === "notional") {
+    notional = qIn;
+    shares = px > 0 ? notional / px : 0;
+  } else if (mode === "pct_equity") {
+    notional = eq * (qIn / 100);
+    shares = px > 0 ? notional / px : 0;
+  } else {
+    shares = qIn;
+    notional = shares * px;
+  }
+
+  const bpImpactPct = bp > 0 ? (notional / bp) * 100 : 0;
+  const eqPct = eq > 0 ? (notional / eq) * 100 : 0;
+
+  const stop = safeFloat(stopPrice, 0);
+  let dollarRisk = 0;
+  if (stop > 0 && px > 0 && shares > 0) {
+    dollarRisk = Math.abs(px - stop) * shares;
+  } else if (notional > 0) {
+    dollarRisk = notional * (Math.max(0.25, safeFloat(atrDistPct, 2.0)) / 100);
+  }
+  const riskPctOfEquity = eq > 0 ? (dollarRisk / eq) * 100 : 0;
+
+  const warnings = [];
+  if (bp > 0 && notional > bp) {
+    warnings.push("Order notional exceeds available buying power.");
+  }
+  if (!String(symbol || "").trim()) {
+    warnings.push("Symbol is empty.");
+  }
+  if (shares <= 0 && notional <= 0) {
+    warnings.push("Enter a positive quantity or notional size.");
+  }
+
+  return {
+    symbol: String(symbol || "").trim().toUpperCase(),
+    side: String(side || "buy").toLowerCase(),
+    shares,
+    notional,
+    bpImpactPct,
+    eqPct,
+    dollarRisk,
+    riskPctOfEquity,
+    warnings,
+  };
+}
+
+/**
+ * Evaluate portfolio intraday loss against configured Max Daily Drawdown %.
+ */
+export function checkCircuitBreaker({ account = null, maxDailyLossPct = 0 } = {}) {
+  const limitAbs = Math.max(0, Math.abs(safeFloat(maxDailyLossPct, 0)));
+  const equity = safeFloat(account?.equity, 0);
+  const lastEquity = safeFloat(account?.last_equity ?? account?.equity, equity);
+  const dayPnl = equity - lastEquity;
+  const dayPnlPct = lastEquity > 0 ? (dayPnl / lastEquity) * 100 : 0;
+  const tripped = limitAbs > 0 && lastEquity > 0 && dayPnlPct <= -limitAbs;
+
+  return {
+    tripped,
+    dayPnl,
+    dayPnlPct,
+    limitPct: -limitAbs,
+    message: tripped
+      ? `DAILY LOSS CIRCUIT BREAKER TRIPPED (${dayPnlPct.toFixed(2)}% <= -${limitAbs.toFixed(2)}%) — Bot entries paused.`
+      : "",
+  };
+}
+

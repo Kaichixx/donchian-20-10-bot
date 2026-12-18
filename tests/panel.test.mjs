@@ -735,3 +735,289 @@ test("T Core PWA manifest, icons, service worker, index.html, and Capacitor conf
   assert.equal(capConfig.appName, "T Core");
   assert.equal(capConfig.appId, "com.kaichixx.tcore");
 });
+
+// ---------- Live Candlestick Charts, Execution Controls & GitHub Sync Tests ----------
+import {
+  formatCryptoPair,
+  generateDemoBars,
+  isCryptoSymbol,
+} from "../docs/js/alpaca.js";
+import {
+  computeEma,
+  formatBarReadoutHtml,
+  renderCandlestickChartSvg,
+} from "../docs/js/live_chart.js";
+import {
+  GitHubActionsClient,
+  summarizeBotHeartbeats,
+} from "../docs/js/github_api.js";
+import {
+  checkCircuitBreaker,
+  clearGithubPat,
+  computeOrderImpact,
+  loadGithubPat,
+  normalizeSymbolKey,
+  saveGithubPat,
+} from "../docs/js/state.js";
+import { renderBotOrchestrationHtml } from "../docs/js/ui.js";
+
+test("computeOrderImpact and checkCircuitBreaker validate risk math cleanly", () => {
+  const impShares = computeOrderImpact({
+    symbol: "NVDA",
+    side: "buy",
+    qtyMode: "shares",
+    rawQty: 100,
+    price: 140,
+    equity: 100000,
+    buyingPower: 200000,
+    stopPrice: 133,
+  });
+  assert.equal(impShares.shares, 100);
+  assert.equal(impShares.notional, 14000);
+  assert.ok(Math.abs(impShares.bpImpactPct - 7) < 1e-6);
+  assert.equal(impShares.dollarRisk, 700);
+  assert.equal(impShares.warnings.length, 0);
+
+  const impNotional = computeOrderImpact({
+    symbol: "AAPL",
+    side: "buy",
+    qtyMode: "pct_equity",
+    rawQty: 300,
+    price: 200,
+    equity: 100000,
+    buyingPower: 150000,
+  });
+  assert.equal(impNotional.notional, 300000);
+  assert.ok(impNotional.warnings.some((w) => w.includes("buying power")));
+
+  const tripped = checkCircuitBreaker({
+    account: { equity: "96500", last_equity: "100000" },
+    maxDailyLossPct: 2.5,
+  });
+  assert.equal(tripped.tripped, true);
+  assert.ok(tripped.message.includes("CIRCUIT BREAKER"));
+
+  const ok = checkCircuitBreaker({
+    account: { equity: "99000", last_equity: "100000" },
+    maxDailyLossPct: 2.5,
+  });
+  assert.equal(ok.tripped, false);
+
+  const mem = new Map();
+  const storage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+  assert.equal(saveGithubPat(storage, "ghp_secret123"), true);
+  assert.equal(loadGithubPat(storage), "ghp_secret123");
+  clearGithubPat(storage);
+  assert.equal(loadGithubPat(storage), "");
+});
+
+test("attributePositions normalizes crypto symbols and attributes turbo_margin short + TP orders", () => {
+  assert.equal(normalizeSymbolKey("LINK/USD"), "LINKUSD");
+  const positions = [
+    { symbol: "LINKUSD", qty: "50", avg_entry_price: "20", current_price: "22", market_value: "1100", unrealized_pl: "100", unrealized_plpc: "0.10" },
+    { symbol: "TSLA", qty: "-10", avg_entry_price: "360", current_price: "345", market_value: "-3450", unrealized_pl: "150", unrealized_plpc: "0.043" },
+  ];
+  const orders = [
+    { id: "c1", client_order_id: "crypto_entry_LINKUSD_1", symbol: "LINK/USD", side: "buy", filled_qty: "50", status: "filled", filled_at: "2026-12-17T10:00:00Z" },
+    { id: "c2", client_order_id: "crypto_stop_LINKUSD_1", symbol: "LINK/USD", side: "sell", qty: "50", stop_price: "19.5", status: "new" },
+    { id: "t1", client_order_id: "turbo_short_TSLA_1", symbol: "TSLA", side: "sell", filled_qty: "10", status: "filled", filled_at: "2026-12-17T11:00:00Z" },
+    { id: "t2", client_order_id: "turbo_sl_TSLA_1", symbol: "TSLA", side: "buy", qty: "10", stop_price: "372", status: "new" },
+    { id: "t3", client_order_id: "turbo_tp_TSLA_1", symbol: "TSLA", side: "buy", qty: "10", limit_price: "320", status: "new" },
+  ];
+
+  const attributed = attributePositions(positions, orders);
+  const linkPos = attributed.find((p) => p.symbol === "LINKUSD");
+  assert.equal(linkPos.bots[0], "crypto_turnover");
+  assert.equal(linkPos.botShares.crypto_turnover, 50);
+  assert.equal(linkPos.stopPrice, 19.5);
+
+  const tslaPos = attributed.find((p) => p.symbol === "TSLA");
+  assert.equal(tslaPos.side, "short");
+  assert.equal(tslaPos.bots[0], "turbo_margin");
+  assert.equal(tslaPos.botShares.turbo_margin, 10);
+  assert.equal(tslaPos.stopPrice, 372);
+  assert.equal(tslaPos.tpPrice, 320);
+});
+
+test("live_chart renders candlestick SVG with EMA, volume, overlays, and escapes XSS", () => {
+  const bars = generateDemoBars("BTC/USD", "15Min", 40, 95000);
+  assert.equal(bars.length, 40);
+  const ema = computeEma(bars.map((b) => b.c), 20);
+  assert.equal(ema.length, 40);
+
+  const svg = renderCandlestickChartSvg({
+    symbol: "BTC/USD",
+    timeframe: "15Min",
+    bars,
+    entryPrice: bars[20].c,
+    stopLoss: bars[20].c * 0.98,
+    takeProfit: bars[20].c * 1.04,
+    activeIdx: 15,
+  });
+  assert.ok(svg.includes("<svg"));
+  assert.ok(svg.includes("ENTRY "));
+  assert.ok(svg.includes("SL "));
+  assert.ok(svg.includes("TP "));
+  assert.ok(!svg.includes("NaN"));
+
+  const emptySvg = renderCandlestickChartSvg({
+    symbol: '<img src=x onerror=alert(1)>',
+    bars: [],
+  });
+  assert.equal(emptySvg.includes("<img src=x"), false);
+  assert.ok(emptySvg.includes("&lt;img"));
+
+  const readout = formatBarReadoutHtml({ bar: bars[0], symbol: "BTC/USD", timeframe: "15Min", source: "alpaca-crypto" });
+  assert.ok(readout.includes("LIVE CRYPTO"));
+  assert.ok(readout.includes("BTC/USD"));
+});
+
+test("AlpacaBrowserClient supports orders, partial closes, cancelAll, and getBars", async () => {
+  assert.equal(isCryptoSymbol("BTCUSD"), true);
+  assert.equal(isCryptoSymbol("AAPL"), false);
+  assert.equal(formatCryptoPair("BTCUSD"), "BTC/USD");
+
+  const calls = [];
+  const mockFetch = async (url, opts) => {
+    calls.push({ url, method: opts.method, body: opts.body ? JSON.parse(opts.body) : null });
+    if (url.includes("/v1beta3/crypto/us/bars")) {
+      return {
+        status: 200,
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            bars: {
+              "BTC/USD": [
+                { t: "2026-12-18T06:15:00Z", o: 44800, h: 44900, l: 44750, c: 44850, v: 2 },
+                { t: "2026-12-18T06:00:00Z", o: 44700, h: 44820, l: 44690, c: 44800, v: 3 },
+              ],
+            },
+          }),
+      };
+    }
+    return {
+      status: 200,
+      ok: true,
+      text: async () => JSON.stringify({ id: "ord-1", status: "accepted" }),
+    };
+  };
+
+  const client = new AlpacaBrowserClient({
+    keyId: "PKTEST123",
+    secretKey: "SKTEST456",
+    fetchImpl: mockFetch,
+  });
+
+  await client.submitOrder({
+    symbol: "AAPL",
+    side: "buy",
+    qty: "10",
+    type: "market",
+    takeProfitPrice: "250",
+    stopLossPrice: "215",
+  });
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].body.order_class, "bracket");
+  assert.equal(calls[0].body.take_profit.limit_price, "250");
+
+  await client.closePosition("AAPL", { percentage: 25 });
+  assert.ok(calls[1].url.includes("percentage=25"));
+  assert.equal(calls[1].url.includes("cancel_orders=true"), false);
+
+  await client.cancelAllOrders();
+  assert.equal(calls[2].method, "DELETE");
+  assert.ok(calls[2].url.endsWith("/v2/orders"));
+
+  const barsRes = await client.getBars("BTCUSD", "15Min", 2);
+  assert.equal(barsRes.source, "alpaca-crypto");
+  assert.equal(barsRes.bars.length, 2);
+  assert.equal(barsRes.bars[0].t, "2026-12-18T06:00:00Z"); // reversed to chronological order
+});
+
+test("GitHubActionsClient syncs variables (PATCH->404->POST), triggers workflows, redacts PAT, and renders orchestration", async () => {
+  const calls = [];
+  const secretToken = "ghp_super_secret_token_value";
+  const mockFetch = async (url, opts) => {
+    calls.push({ url, method: opts.method, body: opts.body ? JSON.parse(opts.body) : null });
+    if (opts.method === "PATCH" && url.includes("MAX_OPEN_POSITIONS")) {
+      return { status: 404, ok: false, text: async () => JSON.stringify({ message: "Not Found" }) };
+    }
+    if (opts.method === "GET" && url.includes("/actions/runs")) {
+      return {
+        status: 200,
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            workflow_runs: [
+              { path: ".github/workflows/turbo_margin.yml", status: "completed", conclusion: "success", run_number: 42, updated_at: "2026-12-18T06:00:00Z" },
+            ],
+          }),
+      };
+    }
+    if (opts.method === "GET" && url.includes("fail-auth")) {
+      throw new Error(`bad ${secretToken}`);
+    }
+    return { status: 204, ok: true, text: async () => "" };
+  };
+
+  const gh = new GitHubActionsClient({ token: secretToken, fetchImpl: mockFetch });
+  const runs = await gh.fetchWorkflowRuns();
+  const hb = summarizeBotHeartbeats(runs);
+  assert.equal(hb.find((x) => x.key === "turbo_margin").ok, true);
+  assert.equal(hb.find((x) => x.key === "turbo_margin").runNumber, 42);
+
+  const res = await gh.syncVariables({ MAX_OPEN_POSITIONS: "12" });
+  assert.equal(res.count, 1);
+  assert.equal(res.updated[0].action, "created");
+
+  await gh.triggerWorkflow("turbo_margin.yml", { inputs: { account: "kai" } });
+  const dispatchCall = calls.find((c) => c.url.includes("/dispatches"));
+  assert.equal(dispatchCall.method, "POST");
+  assert.equal(dispatchCall.body.inputs.account, "kai");
+
+  await assert.rejects(
+    () => gh._request("GET", "/fail-auth"),
+    (err) => err.message.includes("[REDACTED_PAT]") && !err.message.includes(secretToken)
+  );
+
+  const orchHtml = renderBotOrchestrationHtml({
+    heartbeats: hb,
+    pausedBots: { turbo_margin: true },
+    hasPat: true,
+    controlUnlocked: true,
+  });
+  assert.ok(orchHtml.includes("PAUSED"));
+  assert.ok(orchHtml.includes("OK · #42"));
+  assert.ok(orchHtml.includes('data-action="run-workflow"'));
+});
+
+test("Execution Terminal DOM IDs and v2 service worker contract match", () => {
+  const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
+  const swSrc = readFileSync(resolve(ROOT, "docs/sw.js"), "utf8");
+  assert.ok(swSrc.includes("t-core-hud-v2"));
+  assert.ok(indexHtml.includes("?v=20261217i"));
+  assert.equal(/<(script|link)[^>]+https?:\/\//i.test(indexHtml), false);
+
+  for (const id of [
+    "circuit-breaker-banner",
+    "order-ticket-card",
+    "form-order-ticket",
+    "live-chart-card",
+    "live-chart-container",
+    "bot-orchestration-card",
+    "bot-orchestration-grid",
+    "sleeve-flatten-bar",
+    "btn-cancel-all-orders",
+    "modal-github-sync",
+    "modal-edit-sltp",
+    "btn-push-github-vars",
+    "btn-pull-github-vars",
+  ]) {
+    assert.ok(indexHtml.includes(`id="${id}"`), `Missing execution terminal DOM id="${id}"`);
+  }
+});
+

@@ -36,13 +36,16 @@ from bot.common import (
     DOCS_DATA_DIR,
     SCHEMA_VERSION,
     AlpacaClient,
+    check_entry_guardrails,
     compute_bot_budget,
     compute_bot_owned_shares,
     compute_bot_positions_value,
     drop_partial_intraday_bar,
     fmt_money,
+    get_env_float,
     get_sleeve_alloc_pct,
     make_client_order_id,
+    normalize_symbol_key,
     send_notification,
     should_skip_scheduled_run,
     submit_bot_exit,
@@ -405,15 +408,20 @@ def run_bot(
         and str(o.get("client_order_id") or "").strip().lower().startswith(BOT_PREFIX)
     }
 
-    # 2) Entries using 40% Mean-Reversion capital sleeve
+    # 2) Entries using Mean-Reversion capital sleeve + Guardrails
+    guard = check_entry_guardrails(acct, all_positions, BOT_ID)
+    sl_mult = max(0.5, get_env_float("ATR_STOP_MULT", SL_ATR_MULT))
     buy_candidates = [
         s for s in signals
         if bot_owned.get(s["symbol"], 0.0) <= 0
         and s["symbol"] not in pending_bot_buys
         and s["symbol"] not in exited_symbols
         and s["buy_signal"]
+        and normalize_symbol_key(s["symbol"]) not in guard["blacklist"]
     ]
-    if buy_candidates:
+    if buy_candidates and not guard["allowed"]:
+        print(f"\n[GUARDRAIL] {guard['reason']}; skipping Mean-Reversion new entries.")
+    elif buy_candidates:
         bot_pos_val = compute_bot_positions_value(bot_owned, all_positions)
         budget = compute_bot_budget(
             account=acct,
@@ -431,7 +439,12 @@ def run_bot(
             f"across {len(buy_candidates)} signal(s) (up to ${per_trade_alloc:,.2f}/trade)..."
         )
 
+        open_count = len(all_positions)
+        max_open = guard["max_open_positions"]
         for s in buy_candidates:
+            if max_open > 0 and open_count >= max_open:
+                print(f"[GUARDRAIL] Reached MAX_OPEN_POSITIONS={max_open}; halting remaining MeanRev entries.")
+                break
             sym = s["symbol"]
             alloc = min(avail_budget, per_trade_alloc)
             qty = int(alloc // s["close"])
@@ -452,7 +465,7 @@ def run_bot(
                 if filled.get("status") == "filled":
                     fill_px = float(filled["filled_avg_price"])
                     fill_qty = str(filled["filled_qty"])
-                    stop_px = round(max(0.01, fill_px - s["atr"] * SL_ATR_MULT), 2)
+                    stop_px = round(max(0.01, fill_px - s["atr"] * sl_mult), 2)
                     print(f"Filled {fill_qty} {sym} @ ${fill_px:,.2f}; placing GTC stop @ ${stop_px:.2f}...")
                     alpaca.submit_order({
                         "symbol": sym,
@@ -464,6 +477,7 @@ def run_bot(
                         "client_order_id": make_client_order_id(BOT_PREFIX, "stop", sym),
                     })
                     avail_budget = max(0.0, avail_budget - float(fill_qty) * fill_px)
+                    open_count += 1
                     executed.append(f"BUY {fill_qty} {sym} @ ${fill_px:.2f} (SL ${stop_px:.2f})")
                 else:
                     status = filled.get("status", "unknown")

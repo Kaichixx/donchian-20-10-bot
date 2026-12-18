@@ -823,3 +823,117 @@ def update_manifest(
         "bots": ordered_bots,
     }
     return _atomic_write_json(manifest_path, manifest_payload)
+
+
+_BOT_PAUSE_ENV_ALIAS = {
+    "donchian": "BOT_PAUSED_DONCHIAN",
+    "mean_reversion": "BOT_PAUSED_MEANREV",
+    "crypto_turnover": "BOT_PAUSED_CRYPTO",
+    "turbo_margin": "BOT_PAUSED_TURBO",
+}
+
+
+def normalize_symbol_key(symbol: str) -> str:
+    """Normalize symbol across equity/crypto formats (e.g. 'LINK/USD' -> 'LINKUSD')."""
+    return re.sub(r"[\s/_-]+", "", str(symbol or "")).upper()
+
+
+def parse_ticker_blacklist(raw: str | None = None) -> set[str]:
+    """Parse comma/space separated ticker blacklist into normalized symbol keys."""
+    text = raw if raw is not None else os.getenv("TICKER_BLACKLIST", "")
+    tokens = re.split(r"[\s,;]+", str(text or "").strip())
+    return {norm for tok in tokens if (norm := normalize_symbol_key(tok))}
+
+
+def get_env_float(name: str, default: float) -> float:
+    """Safely read a float env var with fallback to `default`."""
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return float(default)
+    try:
+        val = float(raw)
+        return val if math.isfinite(val) else float(default)
+    except ValueError:
+        return float(default)
+
+
+def get_env_int(name: str, default: int) -> int:
+    """Safely read an integer env var with fallback to `default`."""
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return int(default)
+    try:
+        return int(float(raw))
+    except ValueError:
+        return int(default)
+
+
+def _is_truthy_env(name: str) -> bool:
+    return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on", "paused"}
+
+
+def check_entry_guardrails(
+    account: dict[str, Any],
+    positions: list[dict[str, Any]],
+    bot_id: str,
+) -> dict[str, Any]:
+    """
+    Evaluate global and per-sleeve entry guardrails before submitting new trades:
+      1. Per-sleeve kill switch (`BOT_PAUSED_DONCHIAN`, `BOT_PAUSED_MEANREV`, etc.)
+      2. Daily Loss Circuit Breaker (`MAX_DAILY_LOSS_PCT`, e.g. 2.5 => halt at <= -2.5%)
+      3. Hard Cap on Simultaneous Open Positions (`MAX_OPEN_POSITIONS`)
+      4. Ticker Blacklist (`TICKER_BLACKLIST`)
+    """
+    clean_bot = str(bot_id or "").strip().lower()
+    pause_vars = {f"BOT_PAUSED_{clean_bot.upper()}"}
+    if clean_bot in _BOT_PAUSE_ENV_ALIAS:
+        pause_vars.add(_BOT_PAUSE_ENV_ALIAS[clean_bot])
+
+    equity = float(account.get("equity", 0.0) or 0.0)
+    last_equity = float(account.get("last_equity", 0.0) or 0.0)
+    day_pnl_pct = ((equity - last_equity) / last_equity) * 100.0 if last_equity > 0 else 0.0
+
+    blacklist = parse_ticker_blacklist()
+    max_loss_pct = max(0.0, get_env_float("MAX_DAILY_LOSS_PCT", 0.0))
+    max_open_positions = max(0, get_env_int("MAX_OPEN_POSITIONS", 0))
+
+    for pvar in sorted(pause_vars):
+        if _is_truthy_env(pvar):
+            return {
+                "allowed": False,
+                "reason": f"Paused via Per-Sleeve Kill Switch ({pvar}=true)",
+                "action": "PAUSED_KILL_SWITCH",
+                "blacklist": blacklist,
+                "max_open_positions": max_open_positions,
+                "day_pnl_pct": round(day_pnl_pct, 2),
+            }
+
+    if max_loss_pct > 0.0 and day_pnl_pct <= -max_loss_pct:
+        return {
+            "allowed": False,
+            "reason": f"Daily Loss Circuit Breaker tripped ({day_pnl_pct:.2f}% <= -{max_loss_pct:.2f}%)",
+            "action": "CIRCUIT_BREAKER",
+            "blacklist": blacklist,
+            "max_open_positions": max_open_positions,
+            "day_pnl_pct": round(day_pnl_pct, 2),
+        }
+
+    if max_open_positions > 0 and len(positions) >= max_open_positions:
+        return {
+            "allowed": False,
+            "reason": f"Max Open Positions cap reached ({len(positions)}/{max_open_positions})",
+            "action": "MAX_POSITIONS_CAP",
+            "blacklist": blacklist,
+            "max_open_positions": max_open_positions,
+            "day_pnl_pct": round(day_pnl_pct, 2),
+        }
+
+    return {
+        "allowed": True,
+        "reason": "OK",
+        "action": "OK",
+        "blacklist": blacklist,
+        "max_open_positions": max_open_positions,
+        "day_pnl_pct": round(day_pnl_pct, 2),
+    }
+

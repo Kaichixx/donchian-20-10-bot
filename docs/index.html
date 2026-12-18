@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261217h" />
+  <link rel="stylesheet" href="./styles.css?v=20261217i" />
 </head>
 <body>
   <div class="app-shell">
@@ -63,6 +63,8 @@
             <button type="button" class="pill-btn" data-account="kai">KAI</button>
           </div>
           <button id="btn-connect-keys" type="button" class="btn btn-primary">Connect Alpaca Keys</button>
+          <button id="btn-github-sync" type="button" class="btn" title="Connect GitHub Personal Access Token for 1-click remote sync &amp; bot triggers">⚙ GitHub Sync</button>
+          <button id="btn-sound-alerts" type="button" class="btn" aria-pressed="true" title="Toggle live fill &amp; breaker alerts">🔔 Alerts ON</button>
           <button id="btn-install-app" type="button" class="btn">📱 Phone App</button>
           <button id="btn-control-toggle" type="button" class="btn" aria-pressed="false">
             🔒 Read-Only
@@ -85,6 +87,12 @@
     <div id="status-banner" class="status-banner is-info hidden" role="status" aria-live="polite">
       <span id="status-banner-text"></span>
       <button id="btn-dismiss-banner" type="button" class="btn btn-xs">Dismiss</button>
+    </div>
+
+    <!-- Daily Loss Circuit Breaker Alert -->
+    <div id="circuit-breaker-banner" class="circuit-breaker-banner hidden" role="alert">
+      <span id="circuit-breaker-text" class="mono"></span>
+      <button id="btn-breaker-push-pause" type="button" class="btn btn-xs btn-danger hidden">Pause Bots on GitHub</button>
     </div>
 
     <!-- Top KPI Strip -->
@@ -181,26 +189,183 @@
           </label>
         </div>
 
+        <div class="guardrails-grid" aria-label="Risk guardrails and sleeve weights">
+          <label class="guardrail-field">
+            <span>Max Daily Drawdown % (0 = Off)</span>
+            <input id="input-max-daily-loss" type="number" class="input-control mono" min="0" max="25" step="0.5" value="0" />
+          </label>
+          <label class="guardrail-field">
+            <span>Max Open Positions (0 = Unlim.)</span>
+            <input id="input-max-positions" type="number" class="input-control mono" min="0" max="50" step="1" value="0" />
+          </label>
+          <label class="guardrail-field">
+            <span>Ticker Blacklist (comma-sep)</span>
+            <input id="input-blacklist" type="text" class="input-control mono" placeholder="e.g. NVDA, TSLA, DOGE/USD" />
+          </label>
+          <div class="guardrail-field">
+            <span>Sleeve Weights % (Don / MR / Crypto)</span>
+            <div class="sleeve-weights-row">
+              <input id="input-alloc-donchian" type="number" class="input-control mono" min="0" max="100" step="5" value="50" aria-label="Donchian allocation percent" title="Donchian %" />
+              <input id="input-alloc-meanrev" type="number" class="input-control mono" min="0" max="100" step="5" value="30" aria-label="MeanRev allocation percent" title="MeanRev %" />
+              <input id="input-alloc-crypto" type="number" class="input-control mono" min="0" max="100" step="5" value="40" aria-label="Crypto allocation percent" title="Crypto %" />
+            </div>
+          </div>
+        </div>
+
         <div class="risk-actions-row">
           <span class="muted" style="font-size:0.76rem;">
-            Saved locally to your HUD. Sync to scheduled bots via GitHub Repo Variables:
+            Saved locally to your HUD. Push directly to GitHub Actions Variables or copy manually:
           </span>
           <div class="controls-bar">
+            <button id="btn-push-github-vars" type="button" class="btn btn-xs btn-primary">⬆ Push to GitHub</button>
+            <button id="btn-pull-github-vars" type="button" class="btn btn-xs">⬇ Pull from GitHub</button>
             <button id="btn-copy-risk-vars" type="button" class="btn btn-xs">Copy Bot Env Vars</button>
             <a
               href="https://github.com/Kaichixx/donchian-20-10-bot/settings/variables/actions"
               target="_blank"
               rel="noopener noreferrer"
-              class="btn btn-xs btn-primary"
+              class="btn btn-xs"
               style="text-decoration:none;"
-            >Open GitHub Variables ↗</a>
+            >GitHub Variables ↗</a>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Simultaneous Positions, Live Order Stream, and Equity Curve -->
+    <!-- Collapsible Manual Order Ticket -->
+    <section id="order-ticket-card" class="card order-ticket-card" aria-labelledby="heading-order-ticket">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 id="heading-order-ticket" class="card-title">Manual Order Ticket</h2>
+          <span id="ticket-mode-badge" class="badge badge-closed">LOCKED · READ-ONLY</span>
+        </div>
+        <div class="controls-bar">
+          <button id="btn-toggle-ticket" type="button" class="btn btn-xs btn-primary" aria-expanded="false">▾ Expand Ticket</button>
+        </div>
+      </div>
+      <div id="order-ticket-body" class="card-body hidden">
+        <form id="form-order-ticket" autocomplete="off">
+          <div class="order-ticket-grid">
+            <label class="guardrail-field">
+              <span>Symbol</span>
+              <input id="ticket-symbol" type="text" class="input-control mono" placeholder="SPY, NVDA, BTC/USD" value="SPY" required />
+            </label>
+            <label class="guardrail-field">
+              <span>Side</span>
+              <select id="ticket-side" class="select-control">
+                <option value="buy">BUY / LONG</option>
+                <option value="sell">SELL / EXIT</option>
+                <option value="short">SHORT SELL</option>
+              </select>
+            </label>
+            <label class="guardrail-field">
+              <span>Size Mode</span>
+              <select id="ticket-qty-mode" class="select-control">
+                <option value="shares">Shares / Units</option>
+                <option value="notional">$ Notional</option>
+                <option value="pct_equity">% of Equity</option>
+              </select>
+            </label>
+            <label class="guardrail-field">
+              <span>Quantity / Size</span>
+              <input id="ticket-qty" type="number" class="input-control mono" min="0.0001" step="any" value="10" required />
+            </label>
+            <label class="guardrail-field">
+              <span>Order Type</span>
+              <select id="ticket-type" class="select-control">
+                <option value="market">Market</option>
+                <option value="limit">Limit</option>
+                <option value="stop">Stop</option>
+                <option value="stop_limit">Stop-Limit</option>
+              </select>
+            </label>
+            <label class="guardrail-field">
+              <span>Time-in-Force</span>
+              <select id="ticket-tif" class="select-control">
+                <option value="day">DAY</option>
+                <option value="gtc">GTC</option>
+                <option value="ioc">IOC</option>
+              </select>
+            </label>
+            <label class="guardrail-field">
+              <span>Limit Price ($)</span>
+              <input id="ticket-limit-price" type="number" class="input-control mono" min="0.0001" step="any" placeholder="Optional" />
+            </label>
+            <label class="guardrail-field">
+              <span>Trigger Stop ($)</span>
+              <input id="ticket-stop-price" type="number" class="input-control mono" min="0.0001" step="any" placeholder="Optional" />
+            </label>
+            <label class="guardrail-field">
+              <span>Bracket Take-Profit ($)</span>
+              <input id="ticket-tp-price" type="number" class="input-control mono" min="0.0001" step="any" placeholder="Optional TP" />
+            </label>
+            <label class="guardrail-field">
+              <span>Bracket Stop-Loss ($)</span>
+              <input id="ticket-sl-price" type="number" class="input-control mono" min="0.0001" step="any" placeholder="Optional SL" />
+            </label>
+          </div>
+          <div id="ticket-impact-bar" class="ticket-impact-bar">
+            <div id="ticket-impact-metrics" class="ticket-impact-metrics mono">
+              <span>Fill order fields to preview buying power impact &amp; ATR stop risk.</span>
+            </div>
+            <div class="controls-bar">
+              <button id="btn-ticket-auto-atr" type="button" class="btn btn-xs">Auto ATR SL/TP</button>
+              <button id="btn-submit-ticket" type="submit" class="btn btn-xs btn-danger">Review &amp; Execute Order</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Bot Orchestration & GitHub Actions Heartbeats -->
+    <section id="bot-orchestration-card" class="card" style="margin-bottom:14px;" aria-labelledby="heading-orchestration">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 id="heading-orchestration" class="card-title">Bot Orchestration &amp; Heartbeats</h2>
+          <span id="gh-sync-status-badge" class="badge badge-neutral">GITHUB · PUBLIC READ</span>
+        </div>
+        <div class="controls-bar">
+          <button id="btn-refresh-heartbeats" type="button" class="btn btn-xs">Refresh Status</button>
+          <button id="btn-run-all-bots" type="button" class="btn btn-xs btn-primary">▶ Run All Bots</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="bot-orchestration-grid" class="orch-grid">
+          <div class="empty-state">Fetching latest GitHub Actions heartbeats...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Charts, Simultaneous Positions, Live Order Stream, and Equity Curve -->
     <main class="command-grid">
+      <!-- Live Candlestick Chart Card -->
+      <section id="live-chart-card" class="card equity-span" aria-labelledby="heading-live-chart">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="heading-live-chart" class="card-title">Live Candlestick Chart</h2>
+            <div class="controls-bar" style="gap:6px;">
+              <input id="chart-symbol-input" type="text" class="input-control mono" style="width:110px;padding:4px 8px;" value="BTC/USD" aria-label="Chart ticker symbol" />
+              <button id="btn-chart-load" type="button" class="btn btn-xs">Load</button>
+              <button id="btn-chart-trade" type="button" class="btn btn-xs btn-exec">⚡ Trade</button>
+            </div>
+          </div>
+          <div id="live-chart-tf-tabs" class="pill-bar" role="group" aria-label="Candlestick timeframe">
+            <button type="button" class="pill-btn" data-tf="1Min">1m</button>
+            <button type="button" class="pill-btn" data-tf="5Min">5m</button>
+            <button type="button" class="pill-btn active" data-tf="15Min">15m</button>
+            <button type="button" class="pill-btn" data-tf="1H">1H</button>
+            <button type="button" class="pill-btn" data-tf="1D">1D</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="chart-symbol-chips" class="chart-symbol-bar" style="margin-bottom:8px;"></div>
+          <div id="live-chart-readout" class="live-chart-readout">Initializing live bars...</div>
+          <div id="live-chart-container" class="live-chart-box">
+            <div class="empty-state">Loading live candlesticks...</div>
+          </div>
+        </div>
+      </section>
+
       <!-- Simultaneous Open Positions Panel -->
       <section class="card" aria-labelledby="heading-positions">
         <div class="card-header">
@@ -208,10 +373,18 @@
             <h2 id="heading-positions" class="card-title">Simultaneous Open Positions</h2>
             <span id="positions-count" class="badge badge-neutral">0</span>
           </div>
-          <span class="card-meta">Bot attribution reconstructed from order history</span>
+          <span class="card-meta">Click ticker for live chart · Bot ledger reconstructed</span>
         </div>
         <div class="card-body">
           <div id="inventory-bar-container"></div>
+          <div id="sleeve-flatten-bar" class="sleeve-flatten-bar hidden">
+            <span class="muted">Flatten Sleeve:</span>
+            <button type="button" class="btn btn-danger btn-xs" data-action="flatten-sleeve" data-sleeve="turbo_margin">TURBO</button>
+            <button type="button" class="btn btn-danger btn-xs" data-action="flatten-sleeve" data-sleeve="crypto_turnover">CRYPTO</button>
+            <button type="button" class="btn btn-danger btn-xs" data-action="flatten-sleeve" data-sleeve="donchian">DONCHIAN</button>
+            <button type="button" class="btn btn-danger btn-xs" data-action="flatten-sleeve" data-sleeve="mean_reversion">MEANREV</button>
+            <button type="button" class="btn btn-danger btn-xs" data-action="flatten-sleeve" data-sleeve="manual">MANUAL</button>
+          </div>
           <div id="positions-container" class="table-wrap">
             <div class="empty-state">Loading open positions...</div>
           </div>
@@ -224,6 +397,7 @@
           <div class="card-title-group">
             <h2 id="heading-orders" class="card-title">Live Trade &amp; Order Stream</h2>
             <span id="orders-count" class="badge badge-neutral">0</span>
+            <button id="btn-cancel-all-orders" type="button" class="btn btn-danger btn-xs hidden">Cancel All Open</button>
           </div>
           <div id="order-filters" class="pill-bar" role="group" aria-label="Filter orders by bot">
             <button type="button" class="pill-btn active" data-filter="all">ALL</button>
@@ -380,10 +554,11 @@
                   <th class="num">Dist 20H%</th>
                   <th class="num">ATR Stop</th>
                   <th>Signal</th>
+                  <th>Trade</th>
                 </tr>
               </thead>
               <tbody id="donchian-table-body">
-                <tr><td colspan="8" class="empty-state">Loading Donchian radar...</td></tr>
+                <tr><td colspan="9" class="empty-state">Loading Donchian radar...</td></tr>
               </tbody>
             </table>
           </div>
@@ -413,10 +588,11 @@
                   <th class="num">IBS</th>
                   <th class="num">ATR Stop</th>
                   <th>Signal</th>
+                  <th>Trade</th>
                 </tr>
               </thead>
               <tbody id="meanrev-table-body">
-                <tr><td colspan="8" class="empty-state">Loading Mean-Reversion radar...</td></tr>
+                <tr><td colspan="9" class="empty-state">Loading Mean-Reversion radar...</td></tr>
               </tbody>
             </table>
           </div>
@@ -445,10 +621,11 @@
                   <th class="num">bps/h</th>
                   <th class="num">Stop</th>
                   <th>Signal</th>
+                  <th>Trade</th>
                 </tr>
               </thead>
               <tbody id="crypto-table-body">
-                <tr><td colspan="7" class="empty-state">Loading Crypto Turnover radar...</td></tr>
+                <tr><td colspan="8" class="empty-state">Loading Crypto Turnover radar...</td></tr>
               </tbody>
             </table>
           </div>
@@ -576,6 +753,54 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261217h"></script>
+  <!-- GitHub Actions Sync PAT Modal -->
+  <div id="modal-github-sync" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-github-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-github-title" class="modal-title">GitHub Remote Sync &amp; Triggers</h3>
+        <button id="btn-close-github-modal" type="button" class="btn btn-xs" aria-label="Close modal">✕</button>
+      </div>
+      <form id="form-github-pat" class="modal-body" autocomplete="off">
+        <div class="privacy-note">
+          Save a GitHub Personal Access Token strictly in your browser&apos;s <code>localStorage</code> to push Force/Risk Variables directly to <code>Kaichixx/donchian-20-10-bot</code> and trigger <strong>Run Now</strong> workflows. Requires <strong>Actions (Read &amp; write)</strong> and <strong>Variables (Read &amp; write)</strong>.
+        </div>
+        <div class="form-field">
+          <label for="input-github-pat">GitHub Personal Access Token (PAT)</label>
+          <input id="input-github-pat" type="password" class="input-control mono" placeholder="github_pat_... or ghp_..." />
+        </div>
+        <div id="github-sync-error" class="modal-error hidden" role="alert"></div>
+        <div class="modal-actions" style="padding: 8px 0 0; border-top: none;">
+          <button id="btn-clear-github-pat" type="button" class="btn btn-danger">Clear PAT</button>
+          <button id="btn-save-github-pat" type="submit" class="btn btn-primary">Save &amp; Verify PAT</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Position Stop-Loss / Take-Profit Modal -->
+  <div id="modal-edit-sltp" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-sltp-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-sltp-title" class="modal-title">Modify SL / TP · <span id="sltp-symbol-label" class="mono">—</span></h3>
+        <button id="btn-close-sltp-modal" type="button" class="btn btn-xs" aria-label="Close modal">✕</button>
+      </div>
+      <form id="form-edit-sltp" class="modal-body" autocomplete="off">
+        <div id="sltp-current-info" class="confirm-details mono"></div>
+        <div class="form-field">
+          <label for="input-sltp-stop">New Protective Stop-Loss ($ — leave blank to remove)</label>
+          <input id="input-sltp-stop" type="number" class="input-control mono" min="0.0001" step="any" placeholder="e.g. 215.50" />
+        </div>
+        <div class="form-field">
+          <label for="input-sltp-tp">New Take-Profit Limit ($ — leave blank to remove)</label>
+          <input id="input-sltp-tp" type="number" class="input-control mono" min="0.0001" step="any" placeholder="e.g. 255.00" />
+        </div>
+        <div class="modal-actions" style="padding: 8px 0 0; border-top: none;">
+          <button id="btn-save-sltp" type="submit" class="btn btn-danger">Review &amp; Replace Protective Orders</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js?v=20261217i"></script>
 </body>
 </html>
