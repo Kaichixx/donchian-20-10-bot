@@ -1,16 +1,16 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-18T16:19:29Z",
+  "updated_at": "2026-12-18T18:08:01Z",
   "bots": [
     {
       "id": "turbo_margin",
       "name": "Turbo Margin L/S (Full Force)",
       "type": "turbo_margin",
-      "allocation_pct": 300,
+      "allocation_pct": 350,
       "prefix": "turbo_",
       "data_file": "data/bots/turbo_margin.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T22:52:53Z"
+      "last_run_at": "2026-12-18T18:08:01Z"
     },
     {
       "id": "crypto_turnover",
