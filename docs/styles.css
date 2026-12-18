@@ -2490,3 +2490,109 @@ html[data-theme="light"] .neg,
 html[data-theme="light"] .val-neg {
   color: #be123c !important;
 }
+
+/* ---------- Quant Research Library & OOS Proof Tab ---------- */
+.research-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.research-papers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.paper-card {
+  background: rgba(20, 6, 10, 0.72);
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.paper-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.paper-firm {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fca5a5;
+}
+
+.paper-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.paper-meta {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.paper-formula {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.paper-proof {
+  font-size: 0.73rem;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.09);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.verdict-promote {
+  background: rgba(16, 185, 129, 0.18) !important;
+  border: 1px solid rgba(16, 185, 129, 0.45) !important;
+  color: #34d399 !important;
+}
+
+.verdict-shadow {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border: 1px solid rgba(245, 158, 11, 0.42) !important;
+  color: #fbbf24 !important;
+}
+
+.verdict-diag {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border: 1px solid rgba(56, 189, 248, 0.42) !important;
+  color: #38bdf8 !important;
+}
+
+html[data-theme="contrast"] .paper-card {
+  background: #141e33 !important;
+  border-color: #334155 !important;
+}
+
+html[data-theme="light"] .paper-card {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .paper-firm {
+  color: #1d4ed8 !important;
+}
+
+html[data-theme="light"] .verdict-promote {
+  color: #065f46 !important;
+}
+
+html[data-theme="light"] .verdict-shadow {
+  color: #92400e !important;
+}
+

@@ -11,8 +11,9 @@ import {
   formatSignedPercent,
   formatTimestampTR,
   safeFloat,
-} from "./state.js?v=20261217j";
-import { renderBotBadge } from "./ui.js?v=20261217j";
+  sanitizeUrl,
+} from "./state.js?v=20261218a";
+import { renderBotBadge } from "./ui.js?v=20261218a";
 
 const CURVE_META = [
   { key: "combined", group: "sleeves", label: "Combined Multi-Sleeve", color: "#fbbf24", width: 2.3 },
@@ -202,9 +203,12 @@ export function renderWalkForwardHeatmapHtml(evidence, strategy = "donchian") {
       })
       .join("");
 
+    const pboInfo = hm.pbo && hm.pbo.n_splits > 0
+      ? ` · CSCV PBO ${safeFloat(hm.pbo.pbo_pct, 50).toFixed(1)}% (${escapeHtml(hm.pbo.overfit_risk)})`
+      : "";
     heatmapHtml = `
       <div class="ev-subhead">
-        <span>Parameter Sensitivity Heatmap (Sharpe / Return / Trades · ${hm.n_trials || hm.cells.length} trials checked for DSR)</span>
+        <span>Parameter Sensitivity Heatmap (Sharpe / Return / Trades · ${hm.n_trials || hm.cells.length} trials checked for DSR${pboInfo})</span>
       </div>
       <div class="table-wrap">
         <table class="data-table hm-table">
@@ -280,6 +284,7 @@ export function renderCalibrationChartSvg(calibration, { width = 560, height = 2
     { key: "reliability_raw", label: "Raw Ensemble", color: "#94a3b8" },
     { key: "reliability_kalman", label: "Kalman Logit", color: "#fbbf24" },
     { key: "reliability_platt", label: "Platt Calibrated", color: "#10b981" },
+    { key: "reliability_meta", label: "Meta-Label (Purged)", color: "#38bdf8" },
   ];
 
   let linesSvg = "";
@@ -296,6 +301,9 @@ export function renderCalibrationChartSvg(calibration, { width = 560, height = 2
   }
 
   return `
+    <div class="ev-legend-row">
+      ${curves.map((c) => `<span class="ev-legend-item"><i style="background:${c.color};"></i>${escapeHtml(c.label)}</span>`).join("")}
+    </div>
     <svg class="equity-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Probability calibration reliability curve">
       <rect x="0" y="0" width="${width}" height="${height}" fill="rgba(12,7,11,0.72)" rx="10" />
       ${grid}
@@ -327,11 +335,68 @@ export function renderCalibrationHtml(evidence) {
     )
     .join("");
 
+  const tbModels = cal.triple_barrier_models || {};
+  const modelSpecs = [
+    ["raw_logit", "Hand-Tuned 6-Factor"],
+    ["kalman_logit", "Kalman Logit"],
+    ["platt_logit", "Platt Scaled"],
+    ["meta_label", "Purged Meta-Labeler (L2)"],
+  ];
+  const tbRows = modelSpecs
+    .filter(([k]) => Boolean(tbModels[k]))
+    .map(([k, lbl]) => {
+      const m = tbModels[k];
+      const sr = safeFloat(m.trade_sharpe, 0);
+      return `
+        <tr>
+          <td><strong>${escapeHtml(lbl)}</strong></td>
+          <td class="num mono ${safeFloat(m.brier, 0.25) < 0.25 ? "pos" : "neg"}">${safeFloat(m.brier, 0.25).toFixed(4)}</td>
+          <td class="num mono">${safeFloat(m.log_loss, 0.69).toFixed(4)}</td>
+          <td class="num mono">${safeFloat(m.pass_rate_pct, 0).toFixed(1)}%</td>
+          <td class="num mono">${safeFloat(m.win_rate_pct, 0).toFixed(1)}%</td>
+          <td class="num mono ${safeFloat(m.avg_net_ret_bps, 0) >= 0 ? "pos" : "neg"}">${safeFloat(m.avg_net_ret_bps, 0).toFixed(1)} bps</td>
+          <td class="num mono ${sr >= 0.5 ? "pos" : sr < 0 ? "neg" : ""}">${sr.toFixed(2)}</td>
+          <td class="num mono">${safeFloat(m.js_utility, 0).toFixed(2)}u</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const tbHtml = tbRows
+    ? `
+      <div class="ev-subhead" style="margin-top:12px;">
+        <span>Triple-Barrier Execute-or-Pass Purged OOS Gate Comparison (N=${cal.triple_barrier_oos_events || 0}, Embargo=${cal.embargo_bars || 10}d)</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Probability Model</th>
+              <th class="num">Brier</th>
+              <th class="num">LogLoss</th>
+              <th class="num">Pass %</th>
+              <th class="num">Win %</th>
+              <th class="num">Avg Net</th>
+              <th class="num">OOS SR</th>
+              <th class="num">JS Utility</th>
+            </tr>
+          </thead>
+          <tbody>${tbRows}</tbody>
+        </table>
+      </div>
+    `
+    : "";
+
+  const metaBrierStr =
+    cal.meta_brier !== null && cal.meta_brier !== undefined
+      ? ` → Meta <span class="${safeFloat(cal.meta_brier, 0.25) < 0.25 ? "pos" : ""}">${safeFloat(cal.meta_brier, 0.25).toFixed(4)}</span>`
+      : "";
+
   return `
     <div class="risk-kpi-grid" style="margin-bottom:10px;">
       <div class="guardrail-field">
         <span>Brier Score (Lower Better · 0.25=Coin)</span>
-        <strong class="mono">Raw ${safeFloat(cal.raw_brier, 0.25).toFixed(4)} → Kal ${safeFloat(cal.kalman_brier, 0.25).toFixed(4)} → Platt <span class="pos">${safeFloat(cal.platt_brier, 0.25).toFixed(4)}</span></strong>
+        <strong class="mono">Raw ${safeFloat(cal.raw_brier, 0.25).toFixed(4)} → Kal ${safeFloat(cal.kalman_brier, 0.25).toFixed(4)} → Platt <span class="pos">${safeFloat(cal.platt_brier, 0.25).toFixed(4)}</span>${metaBrierStr}</strong>
       </div>
       <div class="guardrail-field">
         <span>OOS Log Loss (Baseline ${safeFloat(cal.base_rate, 0.5).toFixed(2)})</span>
@@ -351,6 +416,7 @@ export function renderCalibrationHtml(evidence) {
         </table>
       </div>
     </div>
+    ${tbHtml}
   `;
 }
 
@@ -498,5 +564,231 @@ export function renderTradeJournalHtml(closedTrades = [], notesMap = {}) {
         <tbody>${rows}</tbody>
       </table>
     </div>
+  `;
+}
+
+function _verdictBadgeClass(verdict = "") {
+  const v = String(verdict || "").toUpperCase();
+  if (v.includes("PROMOTE")) return "verdict-promote";
+  if (v.includes("DIAGNOSTIC")) return "verdict-diag";
+  return "verdict-shadow";
+}
+
+export function renderResearchLibraryHtml(evidence) {
+  const lab = evidence?.research_lab;
+  if (!lab) {
+    return `<div class="empty-state">No Quant Research Lab backtest snapshot loaded yet (waiting for evidence.json).</div>`;
+  }
+
+  const pboDon = lab.overfitting_pbo?.donchian || {};
+  const pboMr = lab.overfitting_pbo?.mean_reversion || {};
+  const gmm = lab.gmm_regime || {};
+  const hrp = lab.hrp || {};
+  const tsmom = lab.tsmom || {};
+  const meta = lab.meta_labeling || {};
+
+  // 1. Side-by-Side OOS Proof Table
+  const sbsRows = (lab.side_by_side || [])
+    .map((r) => {
+      const unit = r.metric_unit === "util" ? "u" : "%";
+      const baseSr = safeFloat(r.baseline_sharpe, 0);
+      const resSr = safeFloat(r.research_sharpe, 0);
+      const srDelta = resSr - baseSr;
+      const baseDd = safeFloat(r.baseline_dd_pct, 0);
+      const resDd = safeFloat(r.research_dd_pct, 0);
+      const ddRed = baseDd - resDd;
+      const baseVal =
+        unit === "u"
+          ? `${safeFloat(r.baseline_ret_pct, 0).toFixed(1)}u`
+          : formatSignedPercent(safeFloat(r.baseline_ret_pct, 0));
+      const resVal =
+        unit === "u"
+          ? `${safeFloat(r.research_ret_pct, 0).toFixed(1)}u`
+          : formatSignedPercent(safeFloat(r.research_ret_pct, 0));
+      return `
+        <tr>
+          <td class="mono"><strong>${escapeHtml(r.domain)}</strong></td>
+          <td>${escapeHtml(r.baseline_name)}</td>
+          <td class="num mono">${baseSr.toFixed(2)}</td>
+          <td class="num mono neg">-${baseDd.toFixed(1)}%</td>
+          <td class="num mono">${escapeHtml(baseVal)}</td>
+          <td><strong>${escapeHtml(r.research_name)}</strong></td>
+          <td class="num mono ${srDelta >= 0 ? "pos" : "neg"}">${resSr.toFixed(2)}</td>
+          <td class="num mono ${ddRed >= 0 ? "pos" : "neg"}">-${resDd.toFixed(1)}%</td>
+          <td class="num mono">${escapeHtml(resVal)}</td>
+          <td><span class="badge ${_verdictBadgeClass(r.verdict)}">${escapeHtml(r.verdict)}</span></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  // 2. Two Sigma 4-Regime Probabilities
+  const gmmProbs = gmm.probabilities || {};
+  const regimeBarsHtml = ["Steady State", "Inflation / Trend", "Walking on Ice", "Crisis"]
+    .map((lbl) => {
+      const pPct = safeFloat(gmmProbs[lbl], 0) * 100;
+      return `
+        <div class="sector-bar-row">
+          <span class="mono">${escapeHtml(lbl)}</span>
+          <div class="sector-track"><div class="sector-fill" style="width:${Math.min(100, pPct).toFixed(1)}%"></div></div>
+          <span class="mono num">${pPct.toFixed(1)}%</span>
+        </div>
+      `;
+    })
+    .join("");
+
+  // 3. HRP Cluster Weights
+  const orderedSyms = hrp.ordered_symbols || Object.keys(hrp.latest_weights || {});
+  const hrpWeightsHtml = orderedSyms.length
+    ? orderedSyms
+        .slice(0, 10)
+        .map((s) => {
+          const wPct = safeFloat(hrp.latest_weights?.[s], 0) * 100;
+          return `
+            <div class="sector-bar-row">
+              <span class="mono">${escapeHtml(String(s).replace("-USD", ""))}</span>
+              <div class="sector-track"><div class="sector-fill" style="width:${Math.min(100, wPct * 2.5).toFixed(1)}%"></div></div>
+              <span class="mono num">${wPct.toFixed(1)}% (vs ${(100 / Math.max(orderedSyms.length, 1)).toFixed(1)}%)</span>
+            </div>
+          `;
+        })
+        .join("")
+    : `<div class="empty-state">Insufficient history for HRP cluster weights.</div>`;
+
+  // 4. AQR / Man AHL TSMOM Signals
+  const tsmomRows = (tsmom.latest_signals || [])
+    .slice(0, 10)
+    .map(
+      (sig) => `
+      <tr>
+        <td class="mono"><strong>${escapeHtml(sig.symbol)}</strong></td>
+        <td class="num mono ${safeFloat(sig.tsmom_z, 0) >= 0 ? "pos" : "neg"}">${safeFloat(sig.tsmom_z, 0).toFixed(2)}</td>
+        <td class="num mono">${safeFloat(sig.ewma_ann_vol_pct, 0).toFixed(1)}%</td>
+        <td class="num mono pos">${safeFloat(sig.target_weight_pct, 0).toFixed(1)}%</td>
+      </tr>
+    `
+    )
+    .join("");
+
+  // 5. Triple-Barrier Feature Weights
+  const fwRows = (meta.feature_weights || [])
+    .slice(0, 9)
+    .map(
+      (fw) => `
+      <tr>
+        <td class="mono">${escapeHtml(fw.feature)}</td>
+        <td class="num mono ${safeFloat(fw.weight, 0) >= 0 ? "pos" : "neg"}">${safeFloat(fw.weight, 0) >= 0 ? "+" : ""}${safeFloat(fw.weight, 0).toFixed(3)}</td>
+      </tr>
+    `
+    )
+    .join("");
+
+  // 6. Published White Paper Cards
+  const paperCards = (lab.papers || [])
+    .map((p) => {
+      const safePrimaryUrl = sanitizeUrl(p.url);
+      const safeBlogUrl = sanitizeUrl(p.blog_url);
+      const linksHtml = [
+        safePrimaryUrl
+          ? `<a href="${escapeHtml(safePrimaryUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs">Paper / Challenge ↗</a>`
+          : "",
+        safeBlogUrl
+          ? `<a href="${escapeHtml(safeBlogUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs">ML Blog ↗</a>`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      return `
+        <article class="paper-card">
+          <div class="paper-head">
+            <div>
+              <div class="paper-firm">${escapeHtml(p.firm)}</div>
+              <div class="paper-title">${escapeHtml(p.title)}</div>
+              <div class="paper-meta">${escapeHtml(p.authors_year)} · <span>${escapeHtml(p.target_sleeve)}</span></div>
+            </div>
+            <span class="badge ${_verdictBadgeClass(p.verdict)}">${escapeHtml(p.verdict)}</span>
+          </div>
+          <div class="paper-formula mono">${escapeHtml(p.formula_summary)}</div>
+          <div class="paper-proof mono"><strong>OOS Proof:</strong> ${escapeHtml(p.proof_summary || "Evaluating")}</div>
+          <div class="controls-bar">${linksHtml}</div>
+        </article>
+      `;
+    })
+    .join("");
+
+  return `
+    <div class="risk-kpi-grid" style="margin-bottom:12px;">
+      <div class="guardrail-field">
+        <span>Two Sigma 4-State GMM Regime</span>
+        <strong class="mono">${escapeHtml(gmm.current_regime || "Steady State")} · Risk Scale ${safeFloat(gmm.current_risk_scale, 1).toFixed(2)}x</strong>
+      </div>
+      <div class="guardrail-field">
+        <span>CSCV Overfitting Risk (70 Splits)</span>
+        <strong class="mono">Donchian PBO ${safeFloat(pboDon.pbo_pct, 50).toFixed(1)}% (${escapeHtml(pboDon.overfit_risk || "—")}) · MR ${safeFloat(pboMr.pbo_pct, 50).toFixed(1)}%</strong>
+      </div>
+      <div class="guardrail-field">
+        <span>HRP Vol Reduction vs 1/N</span>
+        <strong class="mono">${safeFloat(hrp.hrp_vol_ann_pct, 0).toFixed(1)}% vs ${safeFloat(hrp.ew_vol_ann_pct, 0).toFixed(1)}% Ann. Vol</strong>
+      </div>
+      <div class="guardrail-field">
+        <span>Purged Meta-Labeler (Embargo ${meta.embargo_bars || 10}d)</span>
+        <strong class="mono">OOS Events: ${meta.oos_events || 0} · Brier Saved ${safeFloat(meta.brier_improvement_vs_raw, 0) >= 0 ? "+" : ""}${safeFloat(meta.brier_improvement_vs_raw, 0).toFixed(4)}</strong>
+      </div>
+    </div>
+
+    <div class="ev-subhead">
+      <span>Side-by-Side Strictly Causal Out-of-Sample Proof (Live Paper Sleeves Stay Default Until Promoted)</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Domain</th>
+            <th>Current Baseline</th>
+            <th class="num">Base SR</th>
+            <th class="num">Base DD</th>
+            <th class="num">Base Ret/U</th>
+            <th>Research Model</th>
+            <th class="num">Res SR</th>
+            <th class="num">Res DD</th>
+            <th class="num">Res Ret/U</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>${sbsRows}</tbody>
+      </table>
+    </div>
+
+    <div class="research-grid">
+      <div class="card" style="padding:10px;">
+        <div class="ev-subhead"><span>Two Sigma GMM Regime Probabilities</span></div>
+        <div class="sector-bars-list">${regimeBarsHtml}</div>
+        <div class="ev-subhead" style="margin-top:12px;"><span>HRP Clustered Weights (vs 1/N Equal Weight)</span></div>
+        <div class="sector-bars-list">${hrpWeightsHtml}</div>
+      </div>
+
+      <div class="card" style="padding:10px;">
+        <div class="ev-subhead"><span>AQR TSMOM + Man AHL Fast EWMA Vol Signals</span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Symbol</th><th class="num">TSMOM z</th><th class="num">EWMA Vol</th><th class="num">Weight %</th></tr></thead>
+            <tbody>${tsmomRows || `<tr><td colspan="4" class="empty-state">No TSMOM signals</td></tr>`}</tbody>
+          </table>
+        </div>
+        <div class="ev-subhead" style="margin-top:12px;"><span>Triple-Barrier Meta-Labeler Learned Weights</span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Feature</th><th class="num">L2 Logit Weight</th></tr></thead>
+            <tbody>${fwRows || `<tr><td colspan="2" class="empty-state">No fitted weights</td></tr>`}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="ev-subhead" style="margin-top:14px;">
+      <span>Published Quant Firm White Papers &amp; References</span>
+    </div>
+    <div class="research-papers-grid">${paperCards}</div>
   `;
 }

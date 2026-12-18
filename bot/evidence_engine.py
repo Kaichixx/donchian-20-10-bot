@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from bot import common, quant_engine
+from bot import common, quant_engine, quant_research
 
 EVIDENCE_SYMBOLS = [
     "SPY", "QQQ", "NVDA", "AAPL", "MSFT", "META",
@@ -398,10 +398,11 @@ def build_donchian_heatmap(
     bars_by_sym: dict[str, pd.DataFrame],
     symbols: list[str],
 ) -> dict[str, Any]:
-    """Run parameter sensitivity grid across entry [10..40] x exit [5..20] (20 trials)."""
+    """Run parameter sensitivity grid across entry [10..40] x exit [5..20] (20 trials) with CSCV PBO."""
     entry_grid = [10, 15, 20, 30, 40]
     exit_grid = [5, 10, 15, 20]
     cells: list[dict[str, Any]] = []
+    trial_rets: list[list[float]] = []
     n_trials = len(entry_grid) * len(exit_grid)
 
     for e_len in entry_grid:
@@ -412,6 +413,7 @@ def build_donchian_heatmap(
                 mode="donchian",
                 params={"entry_len": e_len, "exit_len": x_len},
             )
+            trial_rets.append(res["daily_returns"])
             m = quant_engine.compute_performance_metrics(
                 res["daily_returns"], res["trades_r"], n_trials=n_trials
             )
@@ -428,11 +430,18 @@ def build_donchian_heatmap(
                     "n_trades": m["n_trades"],
                 }
             )
+    min_t = min((len(r) for r in trial_rets if r), default=0)
+    pbo = (
+        quant_research.compute_cscv_pbo(np.column_stack([r[-min_t:] for r in trial_rets]))
+        if min_t >= 32 and len(trial_rets) >= 2
+        else {"pbo_pct": 50.0, "n_splits": 0, "n_trials": n_trials, "overfit_risk": "UNKNOWN"}
+    )
     return {
         "strategy": "donchian",
         "rows": [f"E{e}" for e in entry_grid],
         "cols": [f"X{x}" for x in exit_grid],
         "n_trials": n_trials,
+        "pbo": pbo,
         "cells": cells,
     }
 
@@ -441,10 +450,11 @@ def build_meanrev_heatmap(
     bars_by_sym: dict[str, pd.DataFrame],
     symbols: list[str],
 ) -> dict[str, Any]:
-    """Run parameter sensitivity grid across RSI thresh [5..20] x SMA exit [3..10] (16 trials)."""
+    """Run parameter sensitivity grid across RSI thresh [5..20] x SMA exit [3..10] (16 trials) with CSCV PBO."""
     rsi_grid = [5, 10, 15, 20]
     sma_grid = [3, 5, 7, 10]
     cells: list[dict[str, Any]] = []
+    trial_rets: list[list[float]] = []
     n_trials = len(rsi_grid) * len(sma_grid)
 
     for r_t in rsi_grid:
@@ -456,6 +466,7 @@ def build_meanrev_heatmap(
                 params={"rsi_thresh": r_t, "sma_exit": s_x},
                 sl_atr_mult=2.5,
             )
+            trial_rets.append(res["daily_returns"])
             m = quant_engine.compute_performance_metrics(
                 res["daily_returns"], res["trades_r"], n_trials=n_trials
             )
@@ -472,11 +483,18 @@ def build_meanrev_heatmap(
                     "n_trades": m["n_trades"],
                 }
             )
+    min_t = min((len(r) for r in trial_rets if r), default=0)
+    pbo = (
+        quant_research.compute_cscv_pbo(np.column_stack([r[-min_t:] for r in trial_rets]))
+        if min_t >= 32 and len(trial_rets) >= 2
+        else {"pbo_pct": 50.0, "n_splits": 0, "n_trials": n_trials, "overfit_risk": "UNKNOWN"}
+    )
     return {
         "strategy": "mean_reversion",
         "rows": [f"RSI<{r}" for r in rsi_grid],
         "cols": [f"SMA{s}" for s in sma_grid],
         "n_trials": n_trials,
+        "pbo": pbo,
         "cells": cells,
     }
 
@@ -675,13 +693,86 @@ def evaluate_calibration(
     }
 
 
+def _build_aligned_baseline_comparison(
+    base_dates: list[str],
+    base_rets: list[float],
+    target_dates: list[str],
+    target_res: dict[str, Any],
+) -> dict[str, Any]:
+    ret_map = {str(d)[:10]: float(r) for d, r in zip(base_dates[1:], base_rets, strict=False)}
+    aligned_base = [ret_map.get(str(d)[:10], 0.0) for d in target_dates[1:]]
+    base_m = quant_engine.compute_performance_metrics(aligned_base)
+    targ_m = target_res.get("metrics") or quant_engine.compute_performance_metrics([])
+    sr_diff = round(float(targ_m.get("sharpe", 0.0)) - float(base_m.get("sharpe", 0.0)), 3)
+    dd_red = round(float(base_m.get("max_drawdown_pct", 0.0)) - float(targ_m.get("max_drawdown_pct", 0.0)), 2)
+    verdict = "READY TO PROMOTE" if (sr_diff >= 0.05 or (dd_red >= 1.0 and sr_diff >= -0.05)) else "SHADOW ONLY"
+    return {
+        "baseline_metrics": base_m,
+        "tsmom_metrics": targ_m,
+        "sharpe_diff": sr_diff,
+        "max_dd_reduction_pct": dd_red,
+        "verdict": verdict,
+    }
+
+
+def _annotate_research_papers(
+    *,
+    hrp_res: dict[str, Any],
+    tsmom_cmp: dict[str, Any],
+    gmm_res: dict[str, Any],
+    meta_res: dict[str, Any],
+    don_pbo: dict[str, Any],
+) -> list[dict[str, Any]]:
+    meta_models = meta_res.get("models") or {}
+    raw_b = (meta_models.get("raw_logit") or {}).get("brier", 0.25)
+    meta_b = (meta_models.get("meta_label") or {}).get("brier", 0.25)
+
+    status_map = {
+        "jane_street_meta": {
+            "verdict": meta_res.get("verdict", "SHADOW ONLY"),
+            "proof": f"Purged OOS Brier {meta_b:.4f} vs raw {raw_b:.4f} (Utility {(meta_models.get('meta_label') or {}).get('js_utility', 0.0):+.1f})",
+        },
+        "lopez_hrp": {
+            "verdict": (hrp_res.get("delta") or {}).get("verdict", "SHADOW ONLY"),
+            "proof": f"HRP Sharpe {(hrp_res.get('hrp_metrics') or {}).get('sharpe', 0.0):.2f} vs 1/N {(hrp_res.get('ew_metrics') or {}).get('sharpe', 0.0):.2f} | Vol {hrp_res.get('hrp_vol_ann_pct', 0.0):.1f}% vs {hrp_res.get('ew_vol_ann_pct', 0.0):.1f}%",
+        },
+        "lopez_meta_pbo": {
+            "verdict": "ACTIVE DIAGNOSTIC",
+            "proof": f"Donchian Grid PBO={don_pbo.get('pbo_pct', 50.0)}% ({don_pbo.get('overfit_risk', 'UNKNOWN')}) across {don_pbo.get('n_splits', 0)} CSCV splits",
+        },
+        "aqr_tsmom": {
+            "verdict": tsmom_cmp.get("verdict", "SHADOW ONLY"),
+            "proof": f"TSMOM Sharpe {(tsmom_cmp.get('tsmom_metrics') or {}).get('sharpe', 0.0):.2f} vs Donchian {(tsmom_cmp.get('baseline_metrics') or {}).get('sharpe', 0.0):.2f} | MaxDD {(tsmom_cmp.get('tsmom_metrics') or {}).get('max_drawdown_pct', 0.0):.1f}%",
+        },
+        "man_ahl_vol": {
+            "verdict": tsmom_cmp.get("verdict", "SHADOW ONLY"),
+            "proof": f"Fast/Slow EWMA Vol-Target MaxDD {(tsmom_cmp.get('tsmom_metrics') or {}).get('max_drawdown_pct', 0.0):.1f}% vs Donchian {(tsmom_cmp.get('baseline_metrics') or {}).get('max_drawdown_pct', 0.0):.1f}%",
+        },
+        "two_sigma_gmm": {
+            "verdict": gmm_res.get("verdict", "SHADOW ONLY"),
+            "proof": f"Live Regime: {gmm_res.get('current_regime', 'Steady State')} ({gmm_res.get('current_risk_scale', 1.0):.2f}x) | OOS MaxDD {(gmm_res.get('gmm_metrics') or {}).get('max_drawdown_pct', 0.0):.1f}% vs {(gmm_res.get('baseline_metrics') or {}).get('max_drawdown_pct', 0.0):.1f}%",
+        },
+    }
+    annotated: list[dict[str, Any]] = []
+    for paper in quant_research.RESEARCH_PAPERS:
+        info = status_map.get(paper["id"], {})
+        annotated.append(
+            {
+                **paper,
+                "verdict": info.get("verdict", "SHADOW ONLY"),
+                "proof_summary": info.get("proof", ""),
+            }
+        )
+    return annotated
+
+
 def run_evidence_engine(
     *,
     data_dir: Path | None = None,
     downloader: Any = None,
     period: str = "2y",
 ) -> dict[str, Any]:
-    """Build complete Backtest, Walk-Forward, Heatmap, Calibration & Risk Evidence JSON."""
+    """Build complete Backtest, Walk-Forward, Heatmap, Calibration, Risk & Quant Research Evidence JSON."""
     dl = downloader or download_history_ohlcv
     bars_by_sym: dict[str, pd.DataFrame] = {}
     for sym in EVIDENCE_SYMBOLS:
@@ -719,6 +810,7 @@ def run_evidence_engine(
         comb_metrics["var_95_pct"] = comb_var["var_pct"]
         comb_metrics["cvar_95_pct"] = comb_var["cvar_pct"]
     else:
+        comb_rets = []
         comb_nav, comb_dates = [], []
         comb_metrics = quant_engine.compute_performance_metrics([])
 
@@ -734,8 +826,89 @@ def run_evidence_engine(
         ser.index = idx_norm
         ser = ser[~ser.index.duplicated(keep="last")]
         ret_cols[s] = ser
-    corr_df = pd.DataFrame(ret_cols).dropna(how="any").tail(180)
+    corr_df_full = pd.DataFrame(ret_cols).dropna(how="any")
+    corr_df = corr_df_full.tail(180)
     lw_cov = quant_engine.ledoit_wolf_shrinkage_cov(corr_df)
+
+    # Heatmaps + CSCV PBO
+    don_hm = build_donchian_heatmap(bars_by_sym, eq_syms)
+    mr_hm = build_meanrev_heatmap(bars_by_sym, eq_syms)
+
+    # 4 Institutional Quant White-Paper Models (Strictly Causal OOS)
+    hrp_res = quant_research.backtest_hrp_vs_equal_weight(corr_df_full)
+    tsmom_res = quant_research.backtest_aqr_man_tsmom(bars_by_sym, eq_syms, long_only=True)
+    tsmom_cmp = _build_aligned_baseline_comparison(don_bt["dates"], don_bt["daily_returns"], tsmom_res["dates"], tsmom_res)
+    gmm_res = quant_research.run_two_sigma_regime_model(bars_by_sym, comb_dates[1:], comb_rets)
+    meta_res = quant_research.evaluate_triple_barrier_meta_labeling(bars_by_sym, list(bars_by_sym.keys()))
+
+    cal_summary = evaluate_calibration(bars_by_sym, list(bars_by_sym.keys()))
+    meta_models = meta_res.get("models") or {}
+    cal_summary["meta_brier"] = (meta_models.get("meta_label") or {}).get("brier")
+    cal_summary["meta_log_loss"] = (meta_models.get("meta_label") or {}).get("log_loss")
+    cal_summary["reliability_meta"] = meta_res.get("reliability_meta", [])
+    cal_summary["triple_barrier_models"] = meta_models
+    cal_summary["triple_barrier_oos_events"] = meta_res.get("oos_events", 0)
+    cal_summary["embargo_bars"] = meta_res.get("embargo_bars", 10)
+
+    side_by_side = [
+        {
+            "domain": "Portfolio Allocation",
+            "baseline_name": "1/N Equal Weight",
+            "baseline_sharpe": hrp_res["ew_metrics"]["sharpe"],
+            "baseline_dd_pct": hrp_res["ew_metrics"]["max_drawdown_pct"],
+            "baseline_ret_pct": hrp_res["ew_metrics"]["total_return_pct"],
+            "research_name": "HRP (López de Prado)",
+            "research_sharpe": hrp_res["hrp_metrics"]["sharpe"],
+            "research_dd_pct": hrp_res["hrp_metrics"]["max_drawdown_pct"],
+            "research_ret_pct": hrp_res["hrp_metrics"]["total_return_pct"],
+            "verdict": hrp_res["delta"]["verdict"],
+        },
+        {
+            "domain": "Trend / Vol Sleeve",
+            "baseline_name": "Donchian 20/10 Binary",
+            "baseline_sharpe": tsmom_cmp["baseline_metrics"]["sharpe"],
+            "baseline_dd_pct": tsmom_cmp["baseline_metrics"]["max_drawdown_pct"],
+            "baseline_ret_pct": tsmom_cmp["baseline_metrics"]["total_return_pct"],
+            "research_name": "AQR TSMOM + Man AHL Vol",
+            "research_sharpe": tsmom_cmp["tsmom_metrics"]["sharpe"],
+            "research_dd_pct": tsmom_cmp["tsmom_metrics"]["max_drawdown_pct"],
+            "research_ret_pct": tsmom_cmp["tsmom_metrics"]["total_return_pct"],
+            "verdict": tsmom_cmp["verdict"],
+        },
+        {
+            "domain": "Macro Risk Overlay",
+            "baseline_name": "Combined Static Exposure",
+            "baseline_sharpe": gmm_res["baseline_metrics"]["sharpe"],
+            "baseline_dd_pct": gmm_res["baseline_metrics"]["max_drawdown_pct"],
+            "baseline_ret_pct": gmm_res["baseline_metrics"]["total_return_pct"],
+            "research_name": "Two Sigma 4-State GMM",
+            "research_sharpe": gmm_res["gmm_metrics"]["sharpe"],
+            "research_dd_pct": gmm_res["gmm_metrics"]["max_drawdown_pct"],
+            "research_ret_pct": gmm_res["gmm_metrics"]["total_return_pct"],
+            "verdict": gmm_res["verdict"],
+        },
+        {
+            "domain": "Entry Gate & Prob p",
+            "baseline_name": f"Hand-Tuned 6F (Brier {(meta_models.get('raw_logit') or {}).get('brier', 0.25):.3f})",
+            "baseline_sharpe": (meta_models.get("raw_logit") or {}).get("trade_sharpe", 0.0),
+            "baseline_dd_pct": (meta_models.get("raw_logit") or {}).get("max_dd_pct", 0.0),
+            "baseline_ret_pct": (meta_models.get("raw_logit") or {}).get("js_utility", 0.0),
+            "research_name": f"Purged Meta-Label (Brier {(meta_models.get('meta_label') or {}).get('brier', 0.25):.3f})",
+            "research_sharpe": (meta_models.get("meta_label") or {}).get("trade_sharpe", 0.0),
+            "research_dd_pct": (meta_models.get("meta_label") or {}).get("max_dd_pct", 0.0),
+            "research_ret_pct": (meta_models.get("meta_label") or {}).get("js_utility", 0.0),
+            "verdict": meta_res.get("verdict", "SHADOW ONLY"),
+            "metric_unit": "util",
+        },
+    ]
+
+    papers_annotated = _annotate_research_papers(
+        hrp_res=hrp_res,
+        tsmom_cmp=tsmom_cmp,
+        gmm_res=gmm_res,
+        meta_res=meta_res,
+        don_pbo=don_hm.get("pbo") or {},
+    )
 
     sources = {str((df.attrs or {}).get("source") or "yfinance-live") for df in bars_by_sym.values()}
     if sources == {"yfinance-live"}:
@@ -788,17 +961,33 @@ def run_evidence_engine(
             },
         },
         "heatmaps": {
-            "donchian": build_donchian_heatmap(bars_by_sym, eq_syms),
-            "mean_reversion": build_meanrev_heatmap(bars_by_sym, eq_syms),
+            "donchian": don_hm,
+            "mean_reversion": mr_hm,
         },
         "walk_forward": {
             "donchian": run_walk_forward(bars_by_sym, eq_syms, mode="donchian"),
             "mean_reversion": run_walk_forward(bars_by_sym, eq_syms, mode="mean_reversion"),
         },
-        "calibration": evaluate_calibration(bars_by_sym, list(bars_by_sym.keys())),
+        "calibration": cal_summary,
         "portfolio_risk": {
             "correlation": lw_cov,
             "sector_map": SECTOR_MAP,
+        },
+        "research_lab": {
+            "papers": papers_annotated,
+            "side_by_side": side_by_side,
+            "hrp": hrp_res,
+            "tsmom": {
+                "nav_curve": tsmom_res["nav_curve"],
+                "latest_signals": tsmom_res["latest_signals"],
+                **tsmom_cmp,
+            },
+            "gmm_regime": gmm_res,
+            "meta_labeling": meta_res,
+            "overfitting_pbo": {
+                "donchian": don_hm.get("pbo") or {},
+                "mean_reversion": mr_hm.get("pbo") or {},
+            },
         },
     }
 

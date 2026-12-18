@@ -772,6 +772,7 @@ import {
 import { renderBotOrchestrationHtml } from "../docs/js/ui.js";
 import {
   renderCalibrationHtml,
+  renderResearchLibraryHtml,
   renderRiskDashboardHtml,
   renderSleevePerformanceHtml,
   renderTradeJournalHtml,
@@ -1012,12 +1013,12 @@ test("GitHubActionsClient syncs variables (PATCH->404->POST), triggers workflows
   assert.ok(orchHtml.includes('data-action="run-workflow"'));
 });
 
-test("Execution Terminal DOM IDs and v3 service worker contract match", () => {
+test("Execution Terminal DOM IDs and v4 service worker contract match", () => {
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
   const swSrc = readFileSync(resolve(ROOT, "docs/sw.js"), "utf8");
   const appSrc = readFileSync(resolve(ROOT, "docs/js/app.js"), "utf8");
-  assert.ok(swSrc.includes("t-core-hud-v3"));
-  assert.ok(indexHtml.includes("?v=20261217j"));
+  assert.ok(swSrc.includes("t-core-hud-v4"));
+  assert.ok(indexHtml.includes("?v=20261218a"));
   assert.equal(/<(script|link)[^>]+https?:\/\//i.test(indexHtml), false);
 
   for (const id of [
@@ -1037,6 +1038,7 @@ test("Execution Terminal DOM IDs and v3 service worker contract match", () => {
     "risk-dashboard-card",
     "evidence-suite-card",
     "evidence-tabs",
+    "evidence-tab-research",
     "confirm-phrase-wrap",
     "input-confirm-phrase",
     "chk-pat-session-only",
@@ -1224,5 +1226,108 @@ test("evidence_ui renderers produce Performance, Heatmap, Calibration, Risk & Jo
   assert.equal(xssJournal.includes("<script>evil"), false);
   assert.ok(xssJournal.includes("&lt;img src=x"));
 });
+
+test("renderResearchLibraryHtml renders OOS proofs, verdicts, papers and blocks XSS/javascript links", () => {
+  assert.ok(renderResearchLibraryHtml(null).includes("empty-state"));
+
+  const researchEvidence = {
+    research_lab: {
+      overfitting_pbo: {
+        donchian: { pbo_pct: 42.9, overfit_risk: "MODERATE" },
+        mean_reversion: { pbo_pct: 21.4, overfit_risk: "LOW" },
+      },
+      gmm_regime: {
+        current_regime: "Steady State",
+        current_risk_scale: 1.02,
+        probabilities: {
+          "Steady State": 0.72,
+          "Inflation / Trend": 0.15,
+          "Walking on Ice": 0.08,
+          Crisis: 0.05,
+        },
+      },
+      hrp: {
+        ordered_symbols: ["GLD", "SPY"],
+        latest_weights: { GLD: 0.65, SPY: 0.35 },
+        hrp_vol_ann_pct: 9.8,
+        ew_vol_ann_pct: 14.2,
+      },
+      tsmom: {
+        latest_signals: [
+          { symbol: "SPY", tsmom_z: 1.45, ewma_ann_vol_pct: 13.5, target_weight_pct: 18.2 },
+        ],
+      },
+      meta_labeling: {
+        embargo_bars: 10,
+        oos_events: 240,
+        brier_improvement_vs_raw: 0.021,
+        feature_weights: [{ feature: "adx_14", weight: 0.412 }],
+      },
+      side_by_side: [
+        {
+          domain: "Portfolio Allocation",
+          baseline_name: "1/N Equal Weight",
+          baseline_sharpe: 0.45,
+          baseline_dd_pct: 22.0,
+          baseline_ret_pct: 8.5,
+          research_name: "Lopez de Prado HRP",
+          research_sharpe: 1.15,
+          research_dd_pct: 12.5,
+          research_ret_pct: 19.4,
+          metric_unit: "pct",
+          verdict: "READY TO PROMOTE",
+        },
+        {
+          domain: "Probability Gate",
+          baseline_name: "Raw Logit",
+          baseline_sharpe: 0.2,
+          baseline_dd_pct: 15.0,
+          baseline_ret_pct: 1.5,
+          research_name: "Triple-Barrier Meta",
+          research_sharpe: 0.8,
+          research_dd_pct: 8.0,
+          research_ret_pct: 6.4,
+          metric_unit: "util",
+          verdict: "READY TO PROMOTE",
+        },
+      ],
+      papers: [
+        {
+          firm: "Two Sigma",
+          title: "Unsupervised GMM Regimes",
+          authors_year: "2024",
+          target_sleeve: "Portfolio Regime Gate",
+          verdict: "SHADOW ONLY",
+          formula_summary: "4-state diagonal GMM",
+          proof_summary: "OOS Sharpe +0.05",
+          url: "https://example.org/paper",
+          blog_url: "javascript:alert(1)",
+        },
+        {
+          firm: "<img src=x onerror=alert(1)>",
+          title: "<script>bad()</script>",
+          authors_year: "2025",
+          target_sleeve: "Test",
+          verdict: "DIAGNOSTIC",
+          formula_summary: "f(x)",
+          proof_summary: "test",
+          url: "javascript:alert(2)",
+        },
+      ],
+    },
+  };
+
+  const html = renderResearchLibraryHtml(researchEvidence);
+  assert.ok(html.includes("Two Sigma"));
+  assert.ok(html.includes("READY TO PROMOTE"));
+  assert.ok(html.includes("https://example.org/paper"));
+  assert.ok(html.includes("Brier Saved +0.0210"));
+  assert.ok(html.includes("18.2%"));
+  assert.ok(html.includes("&lt;img src=x"));
+  assert.equal(html.includes("<img src=x"), false);
+  assert.equal(html.includes("<script>bad"), false);
+  assert.equal(html.includes("javascript:alert"), false);
+});
+
 
 

@@ -10,17 +10,17 @@ import {
   generateDemoBars,
   getDemoSnapshot,
   isCryptoSymbol,
-} from "./alpaca.js?v=20261217j";
-import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261217j";
+} from "./alpaca.js?v=20261218a";
+import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261218a";
 import {
   formatBarReadoutHtml,
   renderCandlestickChartSvg,
-} from "./live_chart.js?v=20261217j";
+} from "./live_chart.js?v=20261218a";
 import {
   GitHubActionsClient,
   summarizeBotHeartbeats,
   WORKFLOW_FILES,
-} from "./github_api.js?v=20261217j";
+} from "./github_api.js?v=20261218a";
 import {
   appendAuditEntry,
   attributePositions,
@@ -63,7 +63,7 @@ import {
   saveTheme,
   saveTradeNote,
   STORAGE_KEYS,
-} from "./state.js?v=20261217j";
+} from "./state.js?v=20261218a";
 import {
   renderBotOrchestrationHtml,
   renderBriefingParts,
@@ -71,7 +71,7 @@ import {
   renderMeanRevRowsHtml,
   renderOrdersHtml,
   renderPositionsHtml,
-} from "./ui.js?v=20261217j";
+} from "./ui.js?v=20261218a";
 import {
   renderActivityMatrixHtml,
   renderCryptoRadarRowsHtml,
@@ -81,14 +81,15 @@ import {
   renderKalmanChartSvg,
   renderTickerTapeHtml,
   renderTurnoverRankerHtml,
-} from "./quant_ui.js?v=20261217j";
+} from "./quant_ui.js?v=20261218a";
 import {
   renderCalibrationHtml,
+  renderResearchLibraryHtml,
   renderRiskDashboardHtml,
   renderSleevePerformanceHtml,
   renderTradeJournalHtml,
   renderWalkForwardHeatmapHtml,
-} from "./evidence_ui.js?v=20261217j";
+} from "./evidence_ui.js?v=20261218a";
 
 const controlGuard = createControlGuard();
 
@@ -2862,7 +2863,7 @@ function renderEvidenceSuite() {
       : "NO EVIDENCE.JSON";
   }
 
-  const tabs = ["performance", "walkforward", "calibration", "journal"];
+  const tabs = ["performance", "walkforward", "calibration", "research", "journal"];
   const curTab = tabs.includes(state.evidenceTab) ? state.evidenceTab : "performance";
   for (const t of tabs) {
     el(`evidence-tab-${t}`)?.classList.toggle("hidden", t !== curTab);
@@ -2875,6 +2876,8 @@ function renderEvidenceSuite() {
     el("evidence-tab-walkforward").innerHTML = renderWalkForwardHeatmapHtml(ev, state.wfStrategy);
   } else if (curTab === "calibration" && el("evidence-tab-calibration")) {
     el("evidence-tab-calibration").innerHTML = renderCalibrationHtml(ev);
+  } else if (curTab === "research" && el("evidence-tab-research")) {
+    el("evidence-tab-research").innerHTML = renderResearchLibraryHtml(ev);
   } else if (curTab === "journal" && el("evidence-tab-journal")) {
     const closed = pairClosedTradesForJournal(state.orders);
     el("evidence-tab-journal").innerHTML = renderTradeJournalHtml(closed, state.tradeNotes);
