@@ -17,6 +17,9 @@ import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import pandas as pd
+
 from bot import common
 
 EPS = 1e-6
@@ -195,6 +198,19 @@ def compute_factor_ensemble(
     }
 
 
+def estimate_sqrt_slippage(
+    sigma_daily: float,
+    order_notional: float,
+    adv_dollars: float,
+    impact_c: float = 0.10,
+) -> float:
+    """Square-root market impact slippage model: c * sigma_daily * sqrt(order_size / ADV)."""
+    if sigma_daily <= 0 or order_notional <= 0 or adv_dollars <= 0 or impact_c <= 0:
+        return 0.0
+    raw = float(impact_c) * float(sigma_daily) * math.sqrt(float(order_notional) / float(adv_dollars))
+    return round(_clamp(raw, 0.0, 0.05), 6)
+
+
 def compute_turnover_score(
     *,
     p_up: float,
@@ -202,35 +218,70 @@ def compute_turnover_score(
     sl_pct: float,
     fee_pct: float = 0.001,
     hold_hours: float = 24.0,
+    spread_pct: float = 0.0,
+    slippage_pct: float | None = None,
+    order_notional: float = 0.0,
+    adv_dollars: float = 0.0,
+    sigma_daily: float | None = None,
+    impact_c: float = 0.10,
+    sigma_trade: float | None = None,
+    sample_n: int | None = None,
+    confidence_z: float = 1.28,
 ) -> dict[str, Any]:
     """
-    Capital-Turnover Ranker:
-        Expected Edge = p * TP_pct - (1 - p) * SL_pct - fee_pct
-        Score = Expected Edge / hold_hours   (expected return per dollar per hour)
-        score_bps_per_hr = Score * 10_000    (basis points per hour)
+    Cost- & Confidence-Aware Capital-Turnover Ranker:
+        total_cost = fee + slippage + spread / 2
+        EV = p * TP - (1 - p) * SL - total_cost
+        p_low = p - z * sqrt(p * (1 - p) / n)
+        EV_lcb = p_low * TP - (1 - p_low) * SL - total_cost
+        Score = EV / hold_hours  (and risk-adjusted bps/(hr * sigma))
 
-    Negative score => negative expected edge => trade should be skipped.
+    Skips trades whenever EV <= 0 or lower-confidence EV <= 0.
     """
     p = _clamp(p_up, 0.01, 0.99)
     tp = max(float(tp_pct), 0.0001)
     sl = max(float(sl_pct), 0.0001)
     fee = max(float(fee_pct), 0.0)
+    spread = max(float(spread_pct), 0.0)
     tau = max(float(hold_hours), 0.25)
 
-    expected_edge = (p * tp) - ((1.0 - p) * sl) - fee
+    if slippage_pct is not None:
+        slip = max(float(slippage_pct), 0.0)
+    else:
+        sig_d = float(sigma_daily) if sigma_daily is not None else max(sl * 0.5, 0.01)
+        slip = estimate_sqrt_slippage(sig_d, order_notional, adv_dollars, impact_c=impact_c)
+
+    total_cost = fee + slip + (spread * 0.5)
+    expected_edge = (p * tp) - ((1.0 - p) * sl) - total_cost
+
+    if sample_n is not None and int(sample_n) > 0:
+        se = math.sqrt(p * (1.0 - p) / float(sample_n))
+        p_low = _clamp(p - max(0.0, float(confidence_z)) * se, 0.01, p)
+    else:
+        p_low = p
+    expected_edge_lcb = (p_low * tp) - ((1.0 - p_low) * sl) - total_cost
+
     score = expected_edge / tau
     score_bps_hr = score * 10_000.0
+    vol_norm = max(float(sigma_trade) if sigma_trade is not None else (sl * 0.5), 0.005)
+    risk_adj_score_bps = (expected_edge / (tau * vol_norm)) * 100.0
 
     return {
         "p_up": round(p, 4),
+        "p_low": round(p_low, 4),
         "tp_pct": round(tp * 100.0, 2),
         "sl_pct": round(sl * 100.0, 2),
         "fee_pct": round(fee * 100.0, 3),
+        "spread_pct": round(spread * 100.0, 3),
+        "slippage_pct": round(slip * 100.0, 3),
+        "total_cost_pct": round(total_cost * 100.0, 3),
         "hold_hours": round(tau, 2),
         "expected_edge_pct": round(expected_edge * 100.0, 3),
+        "expected_edge_lcb_pct": round(expected_edge_lcb * 100.0, 3),
         "score": round(score, 8),
         "score_bps_per_hr": round(score_bps_hr, 2),
-        "positive_edge": bool(score > 0),
+        "risk_adj_score_bps": round(risk_adj_score_bps, 2),
+        "positive_edge": bool(expected_edge > 0.0 and expected_edge_lcb > 0.0),
     }
 
 
@@ -512,4 +563,661 @@ def publish_bot_quant_telemetry(
         data_dir=data_dir,
         updated_at=now_iso,
     )
+
+
+# ==========================================================================
+# Position Sizing, Volatility Targeting, Kelly & Regime Scaling
+# ==========================================================================
+
+
+def atr_position_size(
+    *,
+    equity: float,
+    close: float,
+    atr: float,
+    risk_per_trade_pct: float = 1.0,
+    sl_atr_mult: float = 2.5,
+    max_slot_dollars: float | None = None,
+    fractional: bool = False,
+    drawdown_scale: float = 1.0,
+    regime_scale: float = 1.0,
+    kelly_cap_pct: float | None = None,
+) -> dict[str, Any]:
+    """
+    ATR risk-based position sizing:
+        shares = (Equity * risk_per_trade * drawdown_scale * regime_scale) / (k * ATR)
+    Capped by `max_slot_dollars` (and optional `kelly_cap_pct * Equity`).
+    """
+    safe_eq = max(0.0, float(equity or 0.0))
+    safe_close = max(0.0, float(close or 0.0))
+    safe_atr = max(0.0, float(atr or 0.0))
+    if safe_eq <= 0.0 or safe_close <= 0.0:
+        return {
+            "shares": 0.0 if fractional else 0,
+            "notional": 0.0,
+            "risk_dollars": 0.0,
+            "target_risk_dollars": 0.0,
+            "stop_distance": 0.0,
+            "effective_risk_pct": 0.0,
+            "capped_by": "invalid_input",
+        }
+
+    dd_s = _clamp(drawdown_scale, 0.0, 2.0)
+    reg_s = _clamp(regime_scale, 0.0, 2.0)
+    target_risk = safe_eq * (max(0.0, float(risk_per_trade_pct)) / 100.0) * dd_s * reg_s
+    k_mult = max(0.1, float(sl_atr_mult))
+    stop_dist = max(k_mult * safe_atr, safe_close * 0.002)
+
+    raw_shares = target_risk / stop_dist
+    capped_by = "atr_risk"
+
+    if max_slot_dollars is not None:
+        slot_cap = max(0.0, float(max_slot_dollars))
+        slot_shares = slot_cap / safe_close
+        if slot_shares < raw_shares:
+            raw_shares = slot_shares
+            capped_by = "max_slot"
+
+    if kelly_cap_pct is not None and float(kelly_cap_pct) >= 0.0:
+        k_cap_dollars = safe_eq * _clamp(float(kelly_cap_pct), 0.0, 1.0)
+        k_shares = k_cap_dollars / safe_close
+        if k_shares < raw_shares:
+            raw_shares = k_shares
+            capped_by = "kelly"
+
+    if fractional:
+        shares: float | int = math.floor(max(0.0, raw_shares) * 1_000_000) / 1_000_000
+    else:
+        shares = math.floor(max(0.0, raw_shares))
+
+    notional = float(shares) * safe_close
+    actual_risk = float(shares) * stop_dist
+    eff_risk_pct = (actual_risk / safe_eq) * 100.0 if safe_eq > 0 else 0.0
+
+    return {
+        "shares": shares,
+        "notional": round(notional, 2),
+        "risk_dollars": round(actual_risk, 2),
+        "target_risk_dollars": round(target_risk, 2),
+        "stop_distance": round(stop_dist, 4),
+        "effective_risk_pct": round(eff_risk_pct, 4),
+        "capped_by": capped_by,
+    }
+
+
+def compute_volatility_target_weight(
+    sigma_ann: float,
+    target_vol: float = 0.15,
+    max_weight: float = 1.0,
+) -> float:
+    """Inverse-volatility position/sleeve weight: min(max_weight, target_vol / sigma_ann)."""
+    if sigma_ann <= 0.0 or target_vol <= 0.0:
+        return 0.0
+    return round(min(float(max_weight), float(target_vol) / max(float(sigma_ann), 0.01)), 4)
+
+
+def compute_vol_target_leverage(
+    portfolio_vol: float,
+    target_vol: float = 0.20,
+    l_cap: float = 3.0,
+) -> float:
+    """Leverage scaling by portfolio annualized volatility: min(L_cap, target_vol / sigma_p)."""
+    if portfolio_vol <= 0.0 or target_vol <= 0.0:
+        return 1.0
+    return round(_clamp(float(target_vol) / max(float(portfolio_vol), 0.01), 0.1, float(l_cap)), 4)
+
+
+def compute_fractional_kelly(
+    p_win: float,
+    avg_win_r: float,
+    avg_loss_r: float = 1.0,
+    fraction: float = 0.25,
+    max_cap: float = 0.50,
+) -> float:
+    """Fractional Kelly allocation fraction: fraction * (p - (1 - p) / (avg_win / avg_loss))."""
+    p = _clamp(p_win, 0.01, 0.99)
+    b = max(float(avg_win_r), 0.01) / max(float(avg_loss_r), 0.01)
+    f_star = p - (1.0 - p) / b
+    return round(_clamp(max(0.0, f_star) * max(0.0, float(fraction)), 0.0, float(max_cap)), 4)
+
+
+def compute_drawdown_scale(current_dd_pct: float, max_dd_pct: float = 15.0) -> float:
+    """Gradual size reduction during drawdown: max(0, 1 - |DD| / DD_max)."""
+    if max_dd_pct <= 0.0:
+        return 1.0
+    dd = abs(float(current_dd_pct))
+    return round(max(0.0, min(1.0, 1.0 - dd / float(max_dd_pct))), 4)
+
+
+def compute_vix_regime_scale(
+    vix_level: float | None,
+    vix_median: float = 18.0,
+    lo: float = 0.5,
+    hi: float = 1.2,
+) -> float:
+    """Regime scaling by VIX: clip(VIX_median / VIX, lo, hi)."""
+    if vix_level is None or float(vix_level) <= 0.0:
+        return 1.0
+    return round(_clamp(float(vix_median) / float(vix_level), lo, hi), 4)
+
+
+# ==========================================================================
+# Signal Quality & Dynamic Exit Formulas
+# ==========================================================================
+
+
+def compute_adx(
+    high: pd.Series,
+    low: pd.Series,
+    close: pd.Series,
+    period: int = 14,
+) -> pd.Series:
+    """Compute Wilder ADX(14) trend-strength series."""
+    h = pd.Series(high, dtype=float)
+    lo = pd.Series(low, dtype=float)
+    c = pd.Series(close, dtype=float)
+    up_move = h.diff()
+    down_move = -lo.diff()
+    plus_dm = np.where((up_move > down_move) & (up_move > 0), up_move, 0.0)
+    minus_dm = np.where((down_move > up_move) & (down_move > 0), down_move, 0.0)
+
+    tr = pd.concat(
+        [
+            h - lo,
+            (h - c.shift(1)).abs(),
+            (lo - c.shift(1)).abs(),
+        ],
+        axis=1,
+    ).max(axis=1)
+
+    alpha = 1.0 / max(2, int(period))
+    atr_s = tr.ewm(alpha=alpha, adjust=False).mean().replace(0.0, np.nan)
+    plus_di = 100.0 * pd.Series(plus_dm, index=h.index).ewm(alpha=alpha, adjust=False).mean() / atr_s
+    minus_di = 100.0 * pd.Series(minus_dm, index=h.index).ewm(alpha=alpha, adjust=False).mean() / atr_s
+    di_sum = (plus_di + minus_di).replace(0.0, np.nan)
+    dx = 100.0 * (plus_di - minus_di).abs() / di_sum
+    adx = dx.ewm(alpha=alpha, adjust=False).mean().fillna(0.0)
+    return adx
+
+
+def compute_rvol(volume: pd.Series, period: int = 20) -> pd.Series:
+    """Relative volume ratio: Volume / SMA(Volume, period)."""
+    v = pd.Series(volume, dtype=float)
+    sma_v = v.rolling(max(2, int(period)), min_periods=1).mean().replace(0.0, np.nan)
+    return (v / sma_v).fillna(1.0)
+
+
+def compute_breakout_z(close: float, hi_level: float, atr: float) -> float:
+    """ATR-normalized Donchian breakout strength: (Close - Highest20) / ATR14."""
+    if atr <= 0.0:
+        return 0.0
+    return round((float(close) - float(hi_level)) / float(atr), 4)
+
+
+def compute_ou_half_life(close_series: pd.Series | np.ndarray | list[float]) -> float | None:
+    """
+    Ornstein-Uhlenbeck half-life via OLS on delta_P_t = a + b * P_{t-1}:
+        half_life = -ln(2) / b
+    Returns None when series is non-reverting (b >= 0) or too short.
+    """
+    arr = np.asarray(close_series, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    if len(arr) < 15:
+        return None
+    y = np.diff(arr)
+    x = arr[:-1]
+    x_var = np.var(x)
+    if x_var <= 1e-12:
+        return None
+    b = float(np.cov(x, y, ddof=0)[0, 1] / x_var)
+    if b >= -1e-6:
+        return None
+    hl = -math.log(2.0) / b
+    return round(min(hl, 500.0), 2)
+
+
+def compute_hurst_exponent(
+    close_series: pd.Series | np.ndarray | list[float],
+    max_lag: int = 20,
+) -> float:
+    """
+    Estimate Hurst exponent H from log(std(P_{t+tau} - P_t)) vs log(tau):
+      H > 0.5 => trend persistence | H < 0.5 => mean reversion | ~0.5 => random walk.
+    """
+    arr = np.asarray(close_series, dtype=float)
+    arr = arr[np.isfinite(arr) & (arr > 0)]
+    if len(arr) < 30:
+        return 0.5
+    log_p = np.log(arr)
+    upper_lag = min(int(max_lag), max(4, len(log_p) // 3))
+    lags = list(range(2, upper_lag + 1))
+    tau_list: list[float] = []
+    valid_lags: list[int] = []
+    for lag in lags:
+        diffs = log_p[lag:] - log_p[:-lag]
+        sd = float(np.std(diffs))
+        if sd > 1e-9:
+            tau_list.append(math.sqrt(sd))
+            valid_lags.append(lag)
+    if len(valid_lags) < 3:
+        return 0.5
+    poly = np.polyfit(np.log(valid_lags), np.log(tau_list), 1)
+    h_est = float(poly[0]) * 2.0
+    return round(_clamp(h_est, 0.05, 0.95), 4)
+
+
+def compute_chandelier_stop(
+    extreme_since_entry: float,
+    atr: float,
+    k: float = 2.5,
+    side: str = "long",
+) -> float:
+    """Chandelier trailing stop: Highest_High - k*ATR (long) or Lowest_Low + k*ATR (short)."""
+    is_short = str(side).lower() == "short"
+    dist = max(0.0, float(k)) * max(0.0, float(atr))
+    if is_short:
+        return round(float(extreme_since_entry) + dist, 4)
+    return round(max(0.01, float(extreme_since_entry) - dist), 4)
+
+
+def compute_trailing_breakeven_stop(
+    entry_px: float,
+    current_px: float,
+    initial_stop: float,
+    trigger_r: float = 1.5,
+    side: str = "long",
+) -> float:
+    """Move protective stop to entry price once unrealized gain reaches `trigger_r` * initial risk."""
+    is_short = str(side).lower() == "short"
+    risk = abs(float(entry_px) - float(initial_stop))
+    if risk <= 0.0:
+        return round(float(initial_stop), 4)
+    gain = (float(entry_px) - float(current_px)) if is_short else (float(current_px) - float(entry_px))
+    r_now = gain / risk
+    if r_now >= float(trigger_r):
+        if is_short:
+            return round(min(float(initial_stop), float(entry_px)), 4)
+        return round(max(float(initial_stop), float(entry_px)), 4)
+    return round(float(initial_stop), 4)
+
+
+def should_time_stop(
+    bars_held: int,
+    half_life: float | None,
+    mult: float = 2.0,
+    unrealized_r: float = 0.0,
+) -> bool:
+    """Time stop: exit after N = mult * half_life bars if position shows <= 0.25R progress."""
+    if half_life is None or float(half_life) <= 0.0:
+        return False
+    max_bars = max(2, math.ceil(float(mult) * float(half_life)))
+    return bool(int(bars_held) >= max_bars and float(unrealized_r) <= 0.25)
+
+
+# ==========================================================================
+# Probability Calibration (Brier, LogLoss, Reliability, Platt) & Kalman MLE
+# ==========================================================================
+
+
+def brier_score(probs: list[float], outcomes: list[int | float]) -> float:
+    """Mean squared probability error: (1/N) * sum((p_i - y_i)^2)."""
+    if not probs or len(probs) != len(outcomes):
+        return 0.25
+    p_arr = np.clip(np.asarray(probs, dtype=float), 0.001, 0.999)
+    y_arr = np.asarray(outcomes, dtype=float)
+    return round(float(np.mean((p_arr - y_arr) ** 2)), 6)
+
+
+def log_loss_score(probs: list[float], outcomes: list[int | float]) -> float:
+    """Binary cross-entropy log loss."""
+    if not probs or len(probs) != len(outcomes):
+        return 0.693147
+    p_arr = np.clip(np.asarray(probs, dtype=float), 1e-5, 1.0 - 1e-5)
+    y_arr = np.asarray(outcomes, dtype=float)
+    loss = -(y_arr * np.log(p_arr) + (1.0 - y_arr) * np.log(1.0 - p_arr))
+    return round(float(np.mean(loss)), 6)
+
+
+def reliability_buckets(
+    probs: list[float],
+    outcomes: list[int | float],
+    n_buckets: int = 10,
+) -> list[dict[str, Any]]:
+    """Bin predictions into decile/percentile buckets comparing predicted vs actual win rate."""
+    if not probs or len(probs) != len(outcomes):
+        return []
+    p_arr = np.clip(np.asarray(probs, dtype=float), 0.0, 1.0)
+    y_arr = np.asarray(outcomes, dtype=float)
+    bins = max(2, int(n_buckets))
+    edges = np.linspace(0.0, 1.0, bins + 1)
+    out: list[dict[str, Any]] = []
+    for i in range(bins):
+        lo, hi = float(edges[i]), float(edges[i + 1])
+        mask = (p_arr >= lo) & (p_arr < hi if i < bins - 1 else p_arr <= hi)
+        cnt = int(np.sum(mask))
+        if cnt > 0:
+            out.append(
+                {
+                    "bucket": f"{round(lo * 100)}-{round(hi * 100)}%",
+                    "lo": round(lo, 2),
+                    "hi": round(hi, 2),
+                    "count": cnt,
+                    "pred_mean": round(float(np.mean(p_arr[mask])), 4),
+                    "actual_rate": round(float(np.mean(y_arr[mask])), 4),
+                }
+            )
+    return out
+
+
+def apply_platt_scaling(p: float, a: float, b: float) -> float:
+    """Calibrated probability via Platt logistic transform in logit space."""
+    z = prob_to_logit(p)
+    return round(1.0 / (1.0 + math.exp(-_clamp(float(a) * z + float(b), -8.0, 8.0))), 6)
+
+
+def fit_platt_scaling(
+    probs: list[float],
+    outcomes: list[int | float],
+    lr: float = 0.08,
+    steps: int = 500,
+    l2: float = 0.01,
+) -> dict[str, float]:
+    """Fit logistic calibration parameters (a, b) minimizing regularized LogLoss on logit(p)."""
+    if not probs or len(probs) != len(outcomes) or len(probs) < 8:
+        return {"a": 1.0, "b": 0.0}
+    z_arr = np.asarray([prob_to_logit(p) for p in probs], dtype=float)
+    y_arr = np.asarray(outcomes, dtype=float)
+    a = 1.0
+    b = 0.0
+    n = float(len(y_arr))
+    for _ in range(int(steps)):
+        logits = np.clip(a * z_arr + b, -10.0, 10.0)
+        preds = 1.0 / (1.0 + np.exp(-logits))
+        err = preds - y_arr
+        grad_a = float(np.sum(err * z_arr) / n + l2 * (a - 1.0))
+        grad_b = float(np.sum(err) / n + l2 * b)
+        a -= lr * grad_a
+        b -= lr * grad_b
+    a = _clamp(a, 0.05, 5.0)
+    b = _clamp(b, -3.0, 3.0)
+    return {"a": round(a, 4), "b": round(b, 4)}
+
+
+def tune_kalman_qr_mle(raw_probs: list[float]) -> dict[str, float]:
+    """
+    Tune local-level Kalman filter (Q, R) by maximizing 1-step-ahead Gaussian
+    innovation log-likelihood in logit space.
+    """
+    if len(raw_probs) < 10:
+        return {"q": 0.06, "r": 0.30, "log_likelihood": 0.0}
+    zs = [prob_to_logit(p) for p in raw_probs]
+    best_ll = float("-inf")
+    best_q, best_r = 0.06, 0.30
+    for q in (0.01, 0.03, 0.06, 0.12, 0.25):
+        for r in (0.05, 0.15, 0.30, 0.50, 0.80):
+            x_est = zs[0]
+            p_err = 1.0
+            ll = 0.0
+            for z in zs[1:]:
+                p_pred = p_err + q
+                s_var = max(p_pred + r, 1e-6)
+                innov = z - x_est
+                ll += -0.5 * (math.log(2.0 * math.pi * s_var) + (innov * innov) / s_var)
+                k = p_pred / s_var
+                x_est = x_est + k * innov
+                p_err = (1.0 - k) * p_pred
+            if ll > best_ll:
+                best_ll = ll
+                best_q, best_r = q, r
+    return {"q": best_q, "r": best_r, "log_likelihood": round(best_ll, 4)}
+
+
+# ==========================================================================
+# Portfolio Heat, VaR/CVaR, Ledoit-Wolf Shrinkage & Performance Metrics
+# ==========================================================================
+
+
+def compute_portfolio_heat(
+    positions: list[dict[str, Any]],
+    open_orders: list[dict[str, Any]],
+    equity: float,
+    unstopped_fallback_pct: float = 0.04,
+) -> dict[str, Any]:
+    """
+    Compute live Portfolio Heat and 'what if all stops hit' dollar risk across positions.
+    Matches open stop orders to positions via `common.normalize_symbol_key`.
+    """
+    safe_eq = max(0.0, float(equity or 0.0))
+    open_statuses = {
+        "new", "accepted", "pending_new", "accepted_for_bidding",
+        "partially_filled", "held", "stopped", "calculated", "pending_replace",
+    }
+    stops_by_sym: dict[str, list[tuple[str, float]]] = {}
+    for o in open_orders or []:
+        st = str(o.get("status") or "").strip().lower()
+        if st and st not in open_statuses:
+            continue
+        sp = float(o.get("stop_price") or 0.0)
+        if sp <= 0.0:
+            continue
+        key = common.normalize_symbol_key(o.get("symbol") or "")
+        side = str(o.get("side") or "").strip().lower()
+        if key:
+            stops_by_sym.setdefault(key, []).append((side, sp))
+
+    per_pos: list[dict[str, Any]] = []
+    total_risk = 0.0
+    stopped_risk = 0.0
+    for p in positions or []:
+        sym = str(p.get("symbol") or "").upper()
+        key = common.normalize_symbol_key(sym)
+        qty = float(p.get("qty") or 0.0)
+        abs_qty = abs(qty)
+        if abs_qty <= 0.0:
+            continue
+        cur_px = float(p.get("current_price") or p.get("avg_entry_price") or 0.0)
+        is_short = qty < 0
+        close_side = "buy" if is_short else "sell"
+        matching = [sp for side, sp in stops_by_sym.get(key, []) if side == close_side]
+
+        stop_px = None
+        if matching:
+            stop_px = min(matching) if is_short else max(matching)
+
+        if stop_px is not None and cur_px > 0.0:
+            loss_per_sh = max(0.0, stop_px - cur_px) if is_short else max(0.0, cur_px - stop_px)
+            risk_usd = abs_qty * loss_per_sh
+            stopped_risk += risk_usd
+            has_stop = True
+        else:
+            risk_usd = abs_qty * cur_px * float(unstopped_fallback_pct)
+            has_stop = False
+
+        total_risk += risk_usd
+        per_pos.append(
+            {
+                "symbol": sym,
+                "side": "short" if is_short else "long",
+                "qty": qty,
+                "current_px": round(cur_px, 4),
+                "stop_px": round(stop_px, 4) if stop_px is not None else None,
+                "has_stop": has_stop,
+                "risk_usd": round(risk_usd, 2),
+                "risk_pct_eq": round((risk_usd / safe_eq) * 100.0, 2) if safe_eq > 0 else 0.0,
+            }
+        )
+
+    heat_pct = (total_risk / safe_eq) * 100.0 if safe_eq > 0 else 0.0
+    stopped_pct = (stopped_risk / safe_eq) * 100.0 if safe_eq > 0 else 0.0
+    return {
+        "heat_pct": round(heat_pct, 2),
+        "total_risk_usd": round(total_risk, 2),
+        "what_if_all_stops_hit_usd": round(stopped_risk, 2),
+        "what_if_all_stops_hit_pct": round(stopped_pct, 2),
+        "per_position": per_pos,
+    }
+
+
+def compute_historical_var_cvar(
+    returns: list[float] | np.ndarray | pd.Series,
+    alpha: float = 0.05,
+) -> dict[str, float]:
+    """Historical Value-at-Risk and Conditional VaR (Expected Shortfall) in percent."""
+    arr = np.asarray(returns, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    if len(arr) < 5:
+        return {"var_pct": 0.0, "cvar_pct": 0.0}
+    q = float(np.quantile(arr, _clamp(alpha, 0.005, 0.25)))
+    tail = arr[arr <= q]
+    cvar = float(np.mean(tail)) if len(tail) > 0 else q
+    return {
+        "var_pct": round(max(0.0, -q * 100.0), 2),
+        "cvar_pct": round(max(0.0, -cvar * 100.0), 2),
+    }
+
+
+def ledoit_wolf_shrinkage_cov(
+    returns_df: pd.DataFrame | np.ndarray,
+    weights: np.ndarray | list[float] | None = None,
+) -> dict[str, Any]:
+    """
+    Ledoit-Wolf style shrinkage toward diagonal target cov matrix:
+        Sigma_shrunk = (1 - lam) * S + lam * diag(S)
+    Returns shrinkage coefficient, correlation matrix, and portfolio annualized vol %.
+    """
+    if isinstance(returns_df, pd.DataFrame):
+        clean = returns_df.dropna(how="any")
+        cols = [str(c) for c in clean.columns]
+        x = clean.to_numpy(dtype=float)
+    else:
+        x = np.asarray(returns_df, dtype=float)
+        cols = [f"A{i}" for i in range(x.shape[1])] if x.ndim == 2 else []
+
+    if x.ndim != 2 or x.shape[0] < 5 or x.shape[1] < 2:
+        return {"shrinkage": 0.0, "symbols": cols, "corr": [], "portfolio_vol_ann_pct": 0.0}
+
+    n, p = x.shape
+    xc = x - np.mean(x, axis=0, keepdims=True)
+    s_cov = (xc.T @ xc) / float(max(n - 1, 1))
+    diag_s = np.diag(np.diag(s_cov))
+
+    # Simplified Ledoit-Wolf shrinkage intensity toward diagonal
+    off_norm_sq = float(np.sum((s_cov - diag_s) ** 2))
+    lam = _clamp(0.15 + (p / max(n, 1)) * 0.35, 0.05, 0.65) if off_norm_sq > 0 else 0.0
+    shrunk = (1.0 - lam) * s_cov + lam * diag_s
+
+    std = np.sqrt(np.maximum(np.diag(shrunk), 1e-12))
+    corr = shrunk / np.outer(std, std)
+    corr = np.clip(corr, -1.0, 1.0)
+    np.fill_diagonal(corr, 1.0)
+
+    if weights is None:
+        w = np.full(p, 1.0 / p)
+    else:
+        w = np.asarray(weights, dtype=float)
+        w_sum = float(np.sum(np.abs(w)))
+        w = w / w_sum if w_sum > 0 else np.full(p, 1.0 / p)
+
+    port_var = float(max(0.0, w.T @ shrunk @ w))
+    ann_vol_pct = math.sqrt(port_var * 252.0) * 100.0
+
+    return {
+        "shrinkage": round(lam, 4),
+        "symbols": cols,
+        "corr": [[round(float(corr[i, j]), 3) for j in range(p)] for i in range(p)],
+        "portfolio_vol_ann_pct": round(ann_vol_pct, 2),
+    }
+
+
+def _norm_cdf(z: float) -> float:
+    return 0.5 * (1.0 + math.erf(float(z) / math.sqrt(2.0)))
+
+
+def compute_performance_metrics(
+    daily_returns: list[float] | np.ndarray | pd.Series,
+    trade_r_multiples: list[float] | None = None,
+    rf_annual: float = 0.0,
+    n_trials: int = 1,
+    periods_per_year: int = 252,
+) -> dict[str, Any]:
+    """
+    Compute portfolio & trade-level evidence metrics:
+      Sharpe, Sortino, Calmar, Max Drawdown, CAGR, t-stat, Deflated Sharpe Ratio,
+      Win Rate, Avg Win R, Avg Loss R, Expectancy R, Profit Factor, SQN.
+    """
+    ret = np.asarray(daily_returns, dtype=float)
+    ret = ret[np.isfinite(ret)]
+    n_days = len(ret)
+
+    if n_days >= 2:
+        cum = np.cumprod(1.0 + ret)
+        total_ret_pct = (cum[-1] - 1.0) * 100.0
+        years = max(n_days / float(periods_per_year), 1.0 / float(periods_per_year))
+        cagr = ((max(cum[-1], 1e-6)) ** (1.0 / years) - 1.0) if cum[-1] > 0 else -1.0
+        cagr_pct = cagr * 100.0
+
+        peaks = np.maximum.accumulate(np.insert(cum, 0, 1.0))[1:]
+        dds = (cum / np.maximum(peaks, 1e-9)) - 1.0
+        max_dd_pct = abs(float(np.min(dds))) * 100.0
+
+        rf_daily = rf_annual / float(periods_per_year)
+        excess = ret - rf_daily
+        std_d = float(np.std(excess, ddof=1))
+        sharpe = (float(np.mean(excess)) / std_d) * math.sqrt(periods_per_year) if std_d > 1e-12 else 0.0
+
+        downside = excess[excess < 0.0]
+        down_std = float(np.sqrt(np.mean(downside ** 2))) if len(downside) > 0 else 0.0
+        sortino = (float(np.mean(excess)) / down_std) * math.sqrt(periods_per_year) if down_std > 1e-12 else sharpe
+        ann_vol_pct = std_d * math.sqrt(periods_per_year) * 100.0
+        calmar = (cagr_pct / max(max_dd_pct, 0.01)) if max_dd_pct > 0 else 0.0
+        sharpe_t_stat = sharpe * math.sqrt(years)
+
+        # Deflated Sharpe Ratio probability vs expected max SR over N parameter trials
+        k_trials = max(1, int(n_trials))
+        sr_bench = 0.0 if k_trials <= 1 else math.sqrt(2.0 * math.log(k_trials)) / math.sqrt(max(n_days / 21.0, 1.0))
+        sr_std = math.sqrt(max(1.0 / max(n_days - 1, 1), 1e-6))
+        dsr = _norm_cdf((sharpe - sr_bench) / max(sr_std * math.sqrt(periods_per_year) * 0.15, 0.25))
+    else:
+        total_ret_pct = cagr_pct = max_dd_pct = sharpe = sortino = ann_vol_pct = calmar = sharpe_t_stat = 0.0
+        dsr = 0.5
+
+    trades = [float(r) for r in (trade_r_multiples or []) if math.isfinite(float(r))]
+    n_trades = len(trades)
+    if n_trades > 0:
+        wins = [r for r in trades if r > 0.0]
+        losses = [abs(r) for r in trades if r <= 0.0]
+        win_rate = len(wins) / float(n_trades)
+        loss_rate = 1.0 - win_rate
+        avg_win_r = float(np.mean(wins)) if wins else 0.0
+        avg_loss_r = float(np.mean(losses)) if losses else 0.0
+        avg_r = float(np.mean(trades))
+        expectancy_r = win_rate * avg_win_r - loss_rate * avg_loss_r
+        gross_win = float(np.sum(wins))
+        gross_loss = float(np.sum(losses))
+        profit_factor = (gross_win / gross_loss) if gross_loss > 1e-9 else (10.0 if gross_win > 0 else 0.0)
+        r_std = float(np.std(trades, ddof=1)) if n_trades >= 2 else 1.0
+        sqn = (math.sqrt(n_trades) * avg_r / r_std) if r_std > 1e-9 else 0.0
+    else:
+        win_rate = avg_win_r = avg_loss_r = avg_r = expectancy_r = profit_factor = sqn = 0.0
+
+    return {
+        "total_return_pct": round(total_ret_pct, 2),
+        "cagr_pct": round(cagr_pct, 2),
+        "ann_vol_pct": round(ann_vol_pct, 2),
+        "max_drawdown_pct": round(max_dd_pct, 2),
+        "sharpe": round(sharpe, 3),
+        "sortino": round(sortino, 3),
+        "calmar": round(calmar, 3),
+        "sharpe_t_stat": round(sharpe_t_stat, 2),
+        "deflated_sharpe": round(dsr, 3),
+        "win_rate_pct": round(win_rate * 100.0, 1),
+        "avg_win_r": round(avg_win_r, 3),
+        "avg_loss_r": round(avg_loss_r, 3),
+        "avg_r": round(avg_r, 3),
+        "expectancy_r": round(expectancy_r, 3),
+        "profit_factor": round(profit_factor, 2),
+        "sqn": round(sqn, 2),
+        "n_trades": n_trades,
+    }
+
 

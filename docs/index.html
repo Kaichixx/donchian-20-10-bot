@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261217i" />
+  <link rel="stylesheet" href="./styles.css?v=20261217j" />
 </head>
 <body>
   <div class="app-shell">
@@ -65,6 +65,10 @@
           <button id="btn-connect-keys" type="button" class="btn btn-primary">Connect Alpaca Keys</button>
           <button id="btn-github-sync" type="button" class="btn" title="Connect GitHub Personal Access Token for 1-click remote sync &amp; bot triggers">⚙ GitHub Sync</button>
           <button id="btn-sound-alerts" type="button" class="btn" aria-pressed="true" title="Toggle live fill &amp; breaker alerts">🔔 Alerts ON</button>
+          <button id="btn-alert-rules" type="button" class="btn" title="Configure per-event alert rules">⚡ Rules</button>
+          <button id="btn-audit-log" type="button" class="btn" title="View &amp; export HUD audit log">📋 Audit</button>
+          <button id="btn-compact-mode" type="button" class="btn" aria-pressed="false" title="Toggle compact mobile summary view">Summary</button>
+          <button id="btn-theme-cycle" type="button" class="btn" title="Switch theme (Blood / Contrast / Light)">Theme: Blood</button>
           <button id="btn-install-app" type="button" class="btn">📱 Phone App</button>
           <button id="btn-control-toggle" type="button" class="btn" aria-pressed="false">
             🔒 Read-Only
@@ -187,6 +191,14 @@
             </div>
             <input id="slider-atr" type="range" min="0.8" max="3.0" step="0.1" value="1.0" class="blood-slider" />
           </label>
+
+          <label class="risk-slider-box">
+            <div class="risk-slider-head">
+              <span>Risk Per Trade (ATR Sizing)</span>
+              <strong id="val-risk-pct" class="mono">1.0% Eq</strong>
+            </div>
+            <input id="slider-risk-pct" type="range" min="0.25" max="3.0" step="0.25" value="1.0" class="blood-slider" />
+          </label>
         </div>
 
         <div class="guardrails-grid" aria-label="Risk guardrails and sleeve weights">
@@ -197,6 +209,14 @@
           <label class="guardrail-field">
             <span>Max Open Positions (0 = Unlim.)</span>
             <input id="input-max-positions" type="number" class="input-control mono" min="0" max="50" step="1" value="0" />
+          </label>
+          <label class="guardrail-field">
+            <span>Max Portfolio Heat % (0 = Unlim.)</span>
+            <input id="input-max-heat" type="number" class="input-control mono" min="0" max="30" step="0.5" value="6.0" />
+          </label>
+          <label class="guardrail-field">
+            <span>Drawdown Scaling Max %</span>
+            <input id="input-dd-scale" type="number" class="input-control mono" min="0" max="30" step="0.5" value="10.0" />
           </label>
           <label class="guardrail-field">
             <span>Ticker Blacklist (comma-sep)</span>
@@ -436,6 +456,47 @@
         </div>
       </section>
     </main>
+
+    <!-- Live Portfolio Risk Dashboard: Heat, What-If All Stops Hit, VaR/CVaR, Sector Exposure & Ledoit-Wolf Correlation -->
+    <section id="risk-dashboard-card" class="card" style="margin-bottom:14px;" aria-labelledby="heading-risk-dashboard">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 id="heading-risk-dashboard" class="card-title">Portfolio Risk Dashboard · Heat, VaR &amp; Ledoit-Wolf Correlation</h2>
+          <span id="risk-evidence-badge" class="badge badge-neutral">RISK ENGINE</span>
+        </div>
+      </div>
+      <div id="risk-dashboard-container" class="card-body">
+        <div class="empty-state">Calculating live portfolio risk...</div>
+      </div>
+    </section>
+
+    <!-- Quantitative Evidence, Calibration, Walk-Forward Backtests & Trade Journal -->
+    <section id="evidence-suite-card" class="card" style="margin-bottom:14px;" aria-labelledby="heading-evidence-suite">
+      <div class="card-header" style="flex-wrap:wrap;gap:8px;">
+        <div class="card-title-group">
+          <h2 id="heading-evidence-suite" class="card-title">Quantitative Evidence, Calibration &amp; Backtest Suite</h2>
+          <span id="evidence-source-badge" class="badge badge-neutral">LOADING...</span>
+        </div>
+        <div class="controls-bar" style="flex-wrap:wrap;">
+          <div id="evidence-tabs" class="pill-bar" role="tablist" aria-label="Evidence suite tabs">
+            <button type="button" class="pill-btn active" data-evtab="performance">Performance</button>
+            <button type="button" class="pill-btn" data-evtab="walkforward">Walk-Forward</button>
+            <button type="button" class="pill-btn" data-evtab="calibration">Calibration</button>
+            <button type="button" class="pill-btn" data-evtab="journal">Trade Journal</button>
+          </div>
+          <div id="wf-strategy-toggle" class="pill-bar hidden" role="group" aria-label="Walk-forward strategy toggle">
+            <button type="button" class="pill-btn active" data-wfstrat="donchian">Donchian</button>
+            <button type="button" class="pill-btn" data-wfstrat="mean_reversion">MeanRev</button>
+          </div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="evidence-tab-performance"><div class="empty-state">Loading sleeve backtest &amp; benchmark curves...</div></div>
+        <div id="evidence-tab-walkforward" class="hidden"></div>
+        <div id="evidence-tab-calibration" class="hidden"></div>
+        <div id="evidence-tab-journal" class="hidden"></div>
+      </div>
+    </section>
 
     <!-- Quant Engine Terminal: Turnover Ranker, Multi-Factor Ensemble, Kalman Filter & Decision Trace -->
     <section class="quant-terminal-grid" aria-label="Quant engine telemetry">
@@ -745,6 +806,10 @@
       <div class="modal-body">
         <p id="confirm-message" style="margin:0;"></p>
         <div id="confirm-details" class="confirm-details mono"></div>
+        <div id="confirm-phrase-wrap" class="form-field hidden">
+          <label id="confirm-phrase-label" for="input-confirm-phrase">Type <strong>FLATTEN</strong> to enable execution:</label>
+          <input id="input-confirm-phrase" type="text" class="input-control mono" placeholder="Type FLATTEN" autocomplete="off" />
+        </div>
       </div>
       <div class="modal-actions">
         <button id="btn-confirm-cancel" type="button" class="btn">Cancel</button>
@@ -762,12 +827,16 @@
       </div>
       <form id="form-github-pat" class="modal-body" autocomplete="off">
         <div class="privacy-note">
-          Save a GitHub Personal Access Token strictly in your browser&apos;s <code>localStorage</code> to push Force/Risk Variables directly to <code>Kaichixx/donchian-20-10-bot</code> and trigger <strong>Run Now</strong> workflows. Requires <strong>Actions (Read &amp; write)</strong> and <strong>Variables (Read &amp; write)</strong>.
+          Use a <strong>fine-grained PAT</strong> scoped <em>only</em> to <code>Kaichixx/donchian-20-10-bot</code> with a short expiry, granting <strong>Actions (Read &amp; write)</strong> and <strong>Variables (Read &amp; write)</strong>. Stored locally in your browser&apos;s storage (never transmitted to third parties).
         </div>
         <div class="form-field">
           <label for="input-github-pat">GitHub Personal Access Token (PAT)</label>
           <input id="input-github-pat" type="password" class="input-control mono" placeholder="github_pat_... or ghp_..." />
         </div>
+        <label class="checkbox-row" for="chk-pat-session-only">
+          <input id="chk-pat-session-only" type="checkbox" />
+          <span>Session-only storage (store PAT in <code>sessionStorage</code> instead of <code>localStorage</code>; wiped when tab closes)</span>
+        </label>
         <div id="github-sync-error" class="modal-error hidden" role="alert"></div>
         <div class="modal-actions" style="padding: 8px 0 0; border-top: none;">
           <button id="btn-clear-github-pat" type="button" class="btn btn-danger">Clear PAT</button>
@@ -801,6 +870,77 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261217i"></script>
+  <!-- HUD Control & Trade Audit Log Modal -->
+  <div id="modal-audit-log" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-audit-title">
+    <div class="modal-dialog" style="max-width:760px;">
+      <div class="modal-header">
+        <h3 id="modal-audit-title" class="modal-title">HUD Audit Log &amp; Compliance Export</h3>
+        <button id="btn-close-audit-modal" type="button" class="btn btn-xs" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="controls-bar" style="justify-content:space-between;flex-wrap:wrap;">
+          <div class="controls-bar">
+            <button id="btn-export-audit-csv" type="button" class="btn btn-xs btn-primary">⬇ Export CSV</button>
+            <button id="btn-export-audit-json" type="button" class="btn btn-xs">⬇ Export JSON</button>
+          </div>
+          <button id="btn-clear-audit-log" type="button" class="btn btn-xs btn-danger">Clear History</button>
+        </div>
+        <div id="audit-log-container" class="table-wrap" style="max-height:360px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Per-Event Alert Rules Modal -->
+  <div id="modal-alert-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-rules-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-rules-title" class="modal-title">Per-Event Alert Rules</h3>
+        <button id="btn-close-alert-rules-modal" type="button" class="btn btn-xs" aria-label="Close modal">✕</button>
+      </div>
+      <form id="form-alert-rules" class="modal-body" autocomplete="off">
+        <label class="checkbox-row" for="chk-rule-fill">
+          <input id="chk-rule-fill" type="checkbox" checked />
+          <span>Notify + chime on every live order fill</span>
+        </label>
+        <label class="checkbox-row" for="chk-rule-stop">
+          <input id="chk-rule-stop" type="checkbox" checked />
+          <span>Distinct high-priority alert when a protective stop-loss fills</span>
+        </label>
+        <label class="checkbox-row" for="chk-rule-heartbeat">
+          <input id="chk-rule-heartbeat" type="checkbox" checked />
+          <span>Alert if any scheduled GitHub Actions bot run fails</span>
+        </label>
+        <div class="form-field">
+          <label for="input-rule-drawdown">Intraday Drawdown Warning Threshold (%)</label>
+          <input id="input-rule-drawdown" type="number" class="input-control mono" min="0.5" max="25" step="0.5" value="2.5" />
+        </div>
+        <div class="modal-actions" style="padding: 8px 0 0; border-top: none;">
+          <button id="btn-save-alert-rules" type="submit" class="btn btn-primary">Save Alert Rules</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Closed Trade Journal Note Modal -->
+  <div id="modal-trade-note" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-note-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-note-title" class="modal-title">Trade Journal Note</h3>
+        <button id="btn-close-trade-note-modal" type="button" class="btn btn-xs" aria-label="Close modal">✕</button>
+      </div>
+      <form id="form-trade-note" class="modal-body" autocomplete="off">
+        <div id="trade-note-summary" class="confirm-details mono"></div>
+        <div class="form-field">
+          <label for="input-trade-note">Execution Rationale / Lesson Learned</label>
+          <textarea id="input-trade-note" class="input-control" rows="4" placeholder="Signal quality, regime notes, slippage, exit discipline..."></textarea>
+        </div>
+        <div class="modal-actions" style="padding: 8px 0 0; border-top: none;">
+          <button id="btn-save-trade-note" type="submit" class="btn btn-primary">Save Note</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js?v=20261217j"></script>
 </body>
 </html>

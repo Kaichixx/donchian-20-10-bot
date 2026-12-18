@@ -752,14 +752,31 @@ import {
   summarizeBotHeartbeats,
 } from "../docs/js/github_api.js";
 import {
+  appendAuditEntry,
   checkCircuitBreaker,
+  clearAuditLog,
   clearGithubPat,
+  computeLivePortfolioHeat,
   computeOrderImpact,
+  computeSectorExposure,
+  exportAuditCsv,
+  exportAuditJson,
+  loadAuditLog,
   loadGithubPat,
+  loadTradeNotes,
   normalizeSymbolKey,
+  pairClosedTradesForJournal,
   saveGithubPat,
+  saveTradeNote,
 } from "../docs/js/state.js";
 import { renderBotOrchestrationHtml } from "../docs/js/ui.js";
+import {
+  renderCalibrationHtml,
+  renderRiskDashboardHtml,
+  renderSleevePerformanceHtml,
+  renderTradeJournalHtml,
+  renderWalkForwardHeatmapHtml,
+} from "../docs/js/evidence_ui.js";
 
 test("computeOrderImpact and checkCircuitBreaker validate risk math cleanly", () => {
   const impShares = computeOrderImpact({
@@ -995,11 +1012,12 @@ test("GitHubActionsClient syncs variables (PATCH->404->POST), triggers workflows
   assert.ok(orchHtml.includes('data-action="run-workflow"'));
 });
 
-test("Execution Terminal DOM IDs and v2 service worker contract match", () => {
+test("Execution Terminal DOM IDs and v3 service worker contract match", () => {
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
   const swSrc = readFileSync(resolve(ROOT, "docs/sw.js"), "utf8");
-  assert.ok(swSrc.includes("t-core-hud-v2"));
-  assert.ok(indexHtml.includes("?v=20261217i"));
+  const appSrc = readFileSync(resolve(ROOT, "docs/js/app.js"), "utf8");
+  assert.ok(swSrc.includes("t-core-hud-v3"));
+  assert.ok(indexHtml.includes("?v=20261217j"));
   assert.equal(/<(script|link)[^>]+https?:\/\//i.test(indexHtml), false);
 
   for (const id of [
@@ -1016,8 +1034,195 @@ test("Execution Terminal DOM IDs and v2 service worker contract match", () => {
     "modal-edit-sltp",
     "btn-push-github-vars",
     "btn-pull-github-vars",
+    "risk-dashboard-card",
+    "evidence-suite-card",
+    "evidence-tabs",
+    "confirm-phrase-wrap",
+    "input-confirm-phrase",
+    "chk-pat-session-only",
+    "modal-audit-log",
+    "modal-alert-rules",
+    "modal-trade-note",
+    "btn-theme-cycle",
+    "btn-compact-mode",
+    "slider-risk-pct",
+    "input-max-heat",
+    "input-dd-scale",
   ]) {
     assert.ok(indexHtml.includes(`id="${id}"`), `Missing execution terminal DOM id="${id}"`);
   }
+
+  assert.ok(appSrc.includes('requirePhrase: "FLATTEN"'));
+  assert.ok(appSrc.includes('inputs.bot = botId === "mean_reversion" ? "mean_reversion"'));
 });
+
+test("computeOrderImpact slippage, computeLivePortfolioHeat, sector exposure, and closed journal pairing work accurately", () => {
+  const costImp = computeOrderImpact({
+    symbol: "BTC/USD",
+    side: "buy",
+    qtyMode: "notional",
+    rawQty: 50000,
+    price: 50000,
+    equity: 100000,
+    buyingPower: 150000,
+    stopPrice: 48000,
+  });
+  assert.equal(costImp.spreadBps, 10);
+  assert.ok(costImp.slippageBps > 0);
+  assert.ok(costImp.estCostUsd > 25);
+
+  const heat = computeLivePortfolioHeat({
+    attributedPositions: [
+      { symbol: "NVDA", side: "long", qty: 100, currentPrice: 140, stopPrice: 133 },
+      { symbol: "BTC/USD", side: "long", qty: 0.5, currentPrice: 60000, stopPrice: null },
+    ],
+    equity: 100000,
+    unstoppedFallbackPct: 0.04,
+  });
+  assert.equal(heat.stoppedCount, 1);
+  assert.equal(heat.unstoppedCount, 1);
+  assert.equal(heat.whatIfAllStopsHitUsd, 700);
+  assert.equal(heat.totalRiskUsd, 1900);
+  assert.ok(Math.abs(heat.heatPct - 1.9) < 1e-6);
+
+  const sectors = computeSectorExposure({
+    positions: [
+      { symbol: "NVDA", market_value: "20000", asset_class: "us_equity" },
+      { symbol: "BTC/USD", market_value: "15000", asset_class: "crypto" },
+    ],
+    equity: 100000,
+    sectorMap: { NVDA: "Semiconductors", "BTC/USD": "Crypto" },
+  });
+  assert.equal(sectors[0].sector, "Semiconductors");
+  assert.equal(sectors[0].pctEq, 20);
+  assert.equal(sectors[1].sector, "Crypto");
+
+  const closed = pairClosedTradesForJournal([
+    {
+      id: "e1",
+      symbol: "SPY",
+      side: "buy",
+      status: "filled",
+      filled_qty: "10",
+      filled_avg_price: "500",
+      filled_at: "2026-12-17T10:00:00Z",
+      client_order_id: "donchian_entry_SPY_1",
+    },
+    {
+      id: "x1",
+      symbol: "SPY",
+      side: "sell",
+      status: "filled",
+      filled_qty: "10",
+      filled_avg_price: "525",
+      filled_at: "2026-12-17T16:00:00Z",
+      client_order_id: "donchian_exit_SPY_1",
+    },
+  ]);
+  assert.equal(closed.length, 1);
+  assert.equal(closed[0].bot, "donchian");
+  assert.equal(closed[0].pnlUsd, 250);
+  assert.ok(Math.abs(closed[0].pnlPct - 5) < 1e-6);
+});
+
+test("Audit log CSV/JSON exports, Trade Notes, and Session-Only PAT isolation work safely", () => {
+  const mkStore = () => {
+    const m = new Map();
+    return {
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: (k) => m.delete(k),
+    };
+  };
+  const local = mkStore();
+  const sess = mkStore();
+
+  saveGithubPat(local, "github_pat_session_secret", { sessionOnly: true, sessionStore: sess });
+  assert.equal(loadGithubPat(local), "");
+  assert.equal(loadGithubPat(local, sess), "github_pat_session_secret");
+  clearGithubPat(local, sess);
+  assert.equal(loadGithubPat(local, sess), "");
+
+  appendAuditEntry(local, { account: "kai", action: "flatten_all", symbol: "ACCOUNT", status: "ok", detail: 'Quote "test"' });
+  const logs = loadAuditLog(local);
+  assert.equal(logs.length, 1);
+  const csv = exportAuditCsv(logs);
+  assert.ok(csv.includes('"flatten_all"'));
+  assert.ok(csv.includes('""test""'));
+  const jsonTxt = exportAuditJson(logs);
+  assert.ok(JSON.parse(jsonTxt)[0].account === "KAI");
+  clearAuditLog(local);
+  assert.equal(loadAuditLog(local).length, 0);
+
+  saveTradeNote(local, "x1", "Strong RVOL confirmation");
+  assert.equal(loadTradeNotes(local).x1, "Strong RVOL confirmation");
+});
+
+test("evidence_ui renderers produce Performance, Heatmap, Calibration, Risk & Journal HTML and escape XSS", () => {
+  const sampleEvidence = {
+    data_source: "yfinance-live",
+    updated_at: "2026-12-18T00:00:00Z",
+    sleeves: {
+      donchian: { label: "Donchian 20/10", nav_curve: [{ t: "2025-01-01", nav: 100 }, { t: "2026-01-01", nav: 118 }], metrics: { total_return_pct: 18, cagr_pct: 18, max_drawdown_pct: 6.2, sharpe: 1.4, sortino: 2.1, calmar: 2.9, win_rate_pct: 48, expectancy_r: 0.35, profit_factor: 1.85, sqn: 2.1, sharpe_t_stat: 1.9, deflated_sharpe: 0.92 } },
+      combined: { label: "Combined", nav_curve: [{ t: "2025-01-01", nav: 100 }, { t: "2026-01-01", nav: 114 }], metrics: { var_95_pct: 1.6, cvar_95_pct: 2.4 } },
+    },
+    benchmarks: {
+      spy_bh: { label: "SPY B&H", nav_curve: [{ t: "2025-01-01", nav: 100 }, { t: "2026-01-01", nav: 112 }], metrics: { total_return_pct: 12 } },
+    },
+    heatmaps: {
+      donchian: { rows: ["E20"], cols: ["X10"], n_trials: 9, cells: [{ row: "E20", col: "X10", sharpe: 1.35, total_return_pct: 16.5, n_trades: 24 }] },
+    },
+    walk_forward: {
+      donchian: [{ window: 1, test_start: "2025-06-01", test_end: "2025-09-01", selected: "E20/X10", train_sharpe: 1.4, test_sharpe: 1.1, test_return_pct: 5.2, test_max_dd_pct: 3.1, test_win_rate_pct: 52 }],
+    },
+    calibration: {
+      sample_count: 500,
+      oos_count: 200,
+      base_rate: 0.54,
+      raw_brier: 0.241,
+      kalman_brier: 0.232,
+      platt_brier: 0.221,
+      raw_log_loss: 0.67,
+      platt_log_loss: 0.63,
+      kalman_mle: { q: 0.03, r: 0.15 },
+      platt_params: { a: 1.15, b: 0.04 },
+      reliability_kalman: [{ bucket: "50-62%", count: 60, pred_mean: 0.56, actual_rate: 0.58 }],
+      reliability_platt: [{ bucket: "50-62%", count: 60, pred_mean: 0.57, actual_rate: 0.58 }],
+    },
+    portfolio_risk: {
+      correlation: { shrinkage: 0.18, symbols: ["SPY", "QQQ"], corr: [[1.0, 0.85], [0.85, 1.0]], portfolio_vol_ann_pct: 17.5 },
+    },
+  };
+
+  const perfHtml = renderSleevePerformanceHtml(sampleEvidence);
+  assert.ok(perfHtml.includes("<svg"));
+  assert.ok(perfHtml.includes("Donchian 20/10"));
+  assert.ok(perfHtml.includes("SPY B&amp;H"));
+
+  const wfHtml = renderWalkForwardHeatmapHtml(sampleEvidence, "donchian");
+  assert.ok(wfHtml.includes("hm-cell-hi"));
+  assert.ok(wfHtml.includes("E20/X10"));
+
+  const calHtml = renderCalibrationHtml(sampleEvidence);
+  assert.ok(calHtml.includes("0.2210"));
+  assert.ok(calHtml.includes("Q=0.03 R=0.15"));
+
+  const riskHtml = renderRiskDashboardHtml({
+    heat: { heatPct: 2.1, totalRiskUsd: 2100, whatIfAllStopsHitUsd: 1500, whatIfAllStopsHitPct: 1.5, stoppedCount: 2, unstoppedCount: 1 },
+    sectorExposure: [{ sector: "Semiconductors", value: 20000, pctEq: 20 }],
+    evidence: sampleEvidence,
+    maxHeatPct: 6,
+  });
+  assert.ok(riskHtml.includes("Semiconductors"));
+  assert.ok(riskHtml.includes("0.85"));
+
+  const xssJournal = renderTradeJournalHtml(
+    [{ id: "t1", symbol: "<img src=x onerror=alert(1)>", side: "long", bot: "donchian", qty: 5, entryPx: 10, exitPx: 12, pnlUsd: 10, pnlPct: 20, exitAt: "2026-12-18T00:00:00Z" }],
+    { t1: "<script>evil()</script>" }
+  );
+  assert.equal(xssJournal.includes("<img src=x"), false);
+  assert.equal(xssJournal.includes("<script>evil"), false);
+  assert.ok(xssJournal.includes("&lt;img src=x"));
+});
+
 

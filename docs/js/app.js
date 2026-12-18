@@ -10,25 +10,31 @@ import {
   generateDemoBars,
   getDemoSnapshot,
   isCryptoSymbol,
-} from "./alpaca.js?v=20261217i";
-import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261217i";
+} from "./alpaca.js?v=20261217j";
+import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261217j";
 import {
   formatBarReadoutHtml,
   renderCandlestickChartSvg,
-} from "./live_chart.js?v=20261217i";
+} from "./live_chart.js?v=20261217j";
 import {
   GitHubActionsClient,
   summarizeBotHeartbeats,
   WORKFLOW_FILES,
-} from "./github_api.js?v=20261217i";
+} from "./github_api.js?v=20261217j";
 import {
+  appendAuditEntry,
   attributePositions,
   checkCircuitBreaker,
+  clearAuditLog,
   clearCredentials,
   clearGithubPat,
+  computeLivePortfolioHeat,
   computeOrderImpact,
+  computeSectorExposure,
   createControlGuard,
   escapeHtml,
+  exportAuditCsv,
+  exportAuditJson,
   filterOrdersByBot,
   formatCurrency,
   formatDualClock,
@@ -37,17 +43,27 @@ import {
   formatSignedPercent,
   formatTimestampTR,
   loadActiveAccountSlot,
+  loadAlertRules,
+  loadAuditLog,
+  loadCompactMode,
   loadCredentials,
   loadGithubPat,
   loadSoundAlerts,
+  loadTheme,
+  loadTradeNotes,
   normalizeSymbolKey,
+  pairClosedTradesForJournal,
   safeFloat,
   saveActiveAccountSlot,
+  saveAlertRules,
+  saveCompactMode,
   saveCredentials,
   saveGithubPat,
   saveSoundAlerts,
+  saveTheme,
+  saveTradeNote,
   STORAGE_KEYS,
-} from "./state.js?v=20261217i";
+} from "./state.js?v=20261217j";
 import {
   renderBotOrchestrationHtml,
   renderBriefingParts,
@@ -55,7 +71,7 @@ import {
   renderMeanRevRowsHtml,
   renderOrdersHtml,
   renderPositionsHtml,
-} from "./ui.js?v=20261217i";
+} from "./ui.js?v=20261217j";
 import {
   renderActivityMatrixHtml,
   renderCryptoRadarRowsHtml,
@@ -65,7 +81,14 @@ import {
   renderKalmanChartSvg,
   renderTickerTapeHtml,
   renderTurnoverRankerHtml,
-} from "./quant_ui.js?v=20261217i";
+} from "./quant_ui.js?v=20261217j";
+import {
+  renderCalibrationHtml,
+  renderRiskDashboardHtml,
+  renderSleevePerformanceHtml,
+  renderTradeJournalHtml,
+  renderWalkForwardHeatmapHtml,
+} from "./evidence_ui.js?v=20261217j";
 
 const controlGuard = createControlGuard();
 
@@ -80,8 +103,11 @@ const RISK_PRESETS = {
 };
 
 const DEFAULT_GUARDRAILS = {
+  riskPerTradePct: 1.0,
   maxDailyLossPct: 0,
   maxOpenPositions: 0,
+  maxPortfolioHeatPct: 6.0,
+  drawdownScaleMaxPct: 10.0,
   blacklist: "",
   donchianAllocPct: 50,
   meanrevAllocPct: 30,
@@ -111,6 +137,7 @@ const state = {
   slowTimer: null,
   clockTimer: null,
   confirmCallback: null,
+  confirmRequiredPhrase: "",
   account: null,
   clock: null,
   positions: [],
@@ -118,8 +145,19 @@ const state = {
   history: null,
   heartbeats: [],
   soundAlerts: true,
+  alertRules: { fill: true, stopHit: true, heartbeatFail: true, drawdownPct: 2.5 },
+  auditLog: [],
+  tradeNotes: {},
+  editingTradeId: null,
+  patSessionOnly: false,
+  theme: "blood",
+  compactMode: false,
+  evidenceTab: "performance",
+  wfStrategy: "donchian",
   seenFilledOrderIds: new Set(),
+  seenFailedRunIds: new Set(),
   fillsSeeded: false,
+  ddAlertFired: false,
   editingSltpPos: null,
   liveChart: {
     symbol: "BTC/USD",
@@ -143,6 +181,7 @@ const state = {
     crypto_turnover: null,
     briefing: null,
     quant_telemetry: null,
+    evidence: null,
   },
 };
 
@@ -270,22 +309,37 @@ function checkNewFills(orders = []) {
     state.fillsSeeded = true;
     return;
   }
-  const fresh = [];
+  const freshFills = [];
+  const freshStops = [];
   for (const o of filledOrders) {
     const id = String(o.id);
     if (!state.seenFilledOrderIds.has(id)) {
       state.seenFilledOrderIds.add(id);
-      fresh.push(o);
+      const oType = String(o.type || "").toLowerCase();
+      const cid = String(o.client_order_id || "").toLowerCase();
+      const isStop = oType === "stop" || oType === "stop_limit" || cid.includes("_stop_") || cid.includes("_sl_");
+      if (isStop) {
+        freshStops.push(o);
+      } else {
+        freshFills.push(o);
+      }
     }
   }
-  if (fresh.length > 0 && state.soundAlerts) {
-    const first = fresh[0];
+  const rules = state.alertRules || {};
+  if (freshStops.length > 0 && state.soundAlerts && rules.stopHit !== false) {
+    const st = freshStops[0];
+    const px = safeFloat(st.filled_avg_price, 0);
+    const qtyText = formatQty(st.filled_qty ?? st.qty);
+    showBanner(`STOP HIT ALERT: ${st.symbol} (${qtyText} sh @ ${formatCurrency(px)})`, "error");
+    playFillChime();
+  } else if (freshFills.length > 0 && state.soundAlerts && rules.fill !== false) {
+    const first = freshFills[0];
     const px = safeFloat(first.filled_avg_price, 0);
     const qtyText = formatQty(first.filled_qty ?? first.qty);
     const msg =
-      fresh.length === 1
+      freshFills.length === 1
         ? `LIVE FILL: ${String(first.side || "").toUpperCase()} ${qtyText} ${first.symbol} @ ${formatCurrency(px)}`
-        : `${fresh.length} NEW FILLS EXECUTED (${first.symbol} +${fresh.length - 1} more)`;
+        : `${freshFills.length} NEW FILLS EXECUTED (${first.symbol} +${freshFills.length - 1} more)`;
     showBanner(msg, "success");
     playFillChime();
   }
@@ -301,6 +355,18 @@ function renderCircuitBreakerBanner() {
     account: state.account,
     maxDailyLossPct: state.riskConfig.maxDailyLossPct,
   });
+  const warnThresh = Math.max(0.5, safeFloat(state.alertRules?.drawdownPct, 2.5));
+  if (state.soundAlerts && status.dayPnlPct <= -warnThresh && !state.ddAlertFired) {
+    state.ddAlertFired = true;
+    showBanner(
+      `DRAWDOWN RULE ALERT: Day P&L ${status.dayPnlPct.toFixed(2)}% crossed -${warnThresh.toFixed(1)}% threshold.`,
+      "error"
+    );
+    playFillChime();
+  } else if (status.dayPnlPct > -warnThresh * 0.5) {
+    state.ddAlertFired = false;
+  }
+
   if (status.tripped) {
     textEl.textContent = `⚠ ${status.message} (${formatSignedCurrency(status.dayPnl)})`;
     banner.classList.remove("hidden");
@@ -399,6 +465,12 @@ function renderPortfolioSection() {
   renderEquityChartSection();
   if (typeof renderRiskPressurePanel === "function") {
     renderRiskPressurePanel();
+  }
+  if (typeof renderRiskDashboard === "function") {
+    renderRiskDashboard();
+  }
+  if (typeof renderEvidenceSuite === "function") {
+    renderEvidenceSuite();
   }
 }
 
@@ -637,11 +709,19 @@ async function loadPublicSnapshots() {
     // Optional telemetry file may not exist before first run
   }
 
+  try {
+    state.publicData.evidence = await fetchJsonSafe("./data/evidence.json");
+  } catch {
+    // Optional evidence snapshot may not exist before first workflow generation
+  }
+
   renderQuantTelemetryPanels();
   renderDonchianCard();
   renderMeanRevCard();
   renderCryptoCard();
   renderBriefingCard();
+  renderRiskDashboard();
+  renderEvidenceSuite();
 }
 
 async function refreshPortfolioData() {
@@ -875,11 +955,14 @@ function buildRiskEnvMap() {
     TURBO_MAX_SLOT_PCT: (cfg.slotPct / 100).toFixed(2),
     KALMAN_ENTRY_TRIGGER: String(Math.round(cfg.kalmanTrigger)),
     ATR_STOP_MULT: cfg.atrStop.toFixed(1),
+    RISK_PER_TRADE_PCT: safeFloat(cfg.riskPerTradePct, 1.0).toFixed(2),
     DONCHIAN_ALLOC_PCT: (Math.max(0, safeFloat(cfg.donchianAllocPct, 50)) / 100).toFixed(2),
     MEANREV_ALLOC_PCT: (Math.max(0, safeFloat(cfg.meanrevAllocPct, 30)) / 100).toFixed(2),
     CRYPTO_ALLOC_PCT: (Math.max(0, safeFloat(cfg.cryptoAllocPct, 40)) / 100).toFixed(2),
     MAX_DAILY_LOSS_PCT: String(Math.max(0, safeFloat(cfg.maxDailyLossPct, 0))),
     MAX_OPEN_POSITIONS: String(Math.max(0, Math.round(safeFloat(cfg.maxOpenPositions, 0)))),
+    MAX_PORTFOLIO_HEAT_PCT: String(Math.max(0, safeFloat(cfg.maxPortfolioHeatPct, 6.0))),
+    DRAWDOWN_SCALE_MAX_PCT: String(Math.max(0, safeFloat(cfg.drawdownScaleMaxPct, 10.0))),
     TICKER_BLACKLIST: String(cfg.blacklist || "").trim().toUpperCase(),
     BOT_PAUSED_TURBO: paused.turbo_margin ? "true" : "false",
     BOT_PAUSED_CRYPTO: paused.crypto_turnover ? "true" : "false",
@@ -909,6 +992,7 @@ function applyPulledVars(varMap = {}) {
     }
   }
   cfg.atrStop = numFrom("ATR_STOP_MULT", cfg.atrStop, 0.8, 3.0);
+  cfg.riskPerTradePct = numFrom("RISK_PER_TRADE_PCT", cfg.riskPerTradePct ?? 1.0, 0.25, 3.0);
   if (varMap.DONCHIAN_ALLOC_PCT !== undefined) {
     const raw = Number(varMap.DONCHIAN_ALLOC_PCT);
     if (Number.isFinite(raw)) cfg.donchianAllocPct = Math.round(raw <= 1 ? raw * 100 : raw);
@@ -923,6 +1007,8 @@ function applyPulledVars(varMap = {}) {
   }
   cfg.maxDailyLossPct = numFrom("MAX_DAILY_LOSS_PCT", cfg.maxDailyLossPct, 0, 25);
   cfg.maxOpenPositions = Math.round(numFrom("MAX_OPEN_POSITIONS", cfg.maxOpenPositions, 0, 50));
+  cfg.maxPortfolioHeatPct = numFrom("MAX_PORTFOLIO_HEAT_PCT", cfg.maxPortfolioHeatPct ?? 6.0, 0, 30);
+  cfg.drawdownScaleMaxPct = numFrom("DRAWDOWN_SCALE_MAX_PCT", cfg.drawdownScaleMaxPct ?? 10.0, 0, 30);
   if (varMap.TICKER_BLACKLIST !== undefined) {
     cfg.blacklist = String(varMap.TICKER_BLACKLIST || "").trim().toUpperCase();
   }
@@ -937,6 +1023,7 @@ function applyPulledVars(varMap = {}) {
   saveRiskConfig();
   renderRiskPressurePanel();
   renderBotOrchestration();
+  renderRiskDashboard();
 }
 
 function renderBotOrchestration() {
@@ -954,6 +1041,14 @@ async function refreshGitHubHeartbeats() {
   try {
     const runs = await state.githubClient.fetchWorkflowRuns({ perPage: 18 });
     state.heartbeats = summarizeBotHeartbeats(runs);
+    if (state.soundAlerts && state.alertRules?.heartbeatFail !== false) {
+      for (const hb of state.heartbeats) {
+        if (hb.status === "completed" && hb.conclusion === "failure" && hb.runId && !state.seenFailedRunIds.has(hb.runId)) {
+          state.seenFailedRunIds.add(hb.runId);
+          showBanner(`BOT HEARTBEAT ALERT: ${hb.label} run #${hb.runNumber || hb.runId} failed.`, "error");
+        }
+      }
+    }
     renderBotOrchestration();
   } catch {
     renderBotOrchestration();
@@ -1014,6 +1109,7 @@ function updateOrderTicketPreview() {
     <span>Px ~<strong class="mono">${info.refPrice > 0 ? escapeHtml(formatCurrency(info.refPrice)) : "MKT"}</strong></span>
     <span>Est Shares: <strong class="mono">${escapeHtml(formatQty(info.shares))}</strong></span>
     <span>Notional: <strong class="mono">${escapeHtml(formatCurrency(info.notional))}</strong></span>
+    <span>Est Cost: <strong class="mono">${escapeHtml(formatCurrency(info.estCostUsd))}</strong> (${info.spreadBps}+${info.slippageBps}bp)</span>
     <span>BP Impact: <strong class="mono">${info.bpImpactPct.toFixed(1)}%</strong></span>
     <span>Risk to SL: <strong class="mono neg">${escapeHtml(formatCurrency(info.dollarRisk))}</strong> (${info.riskPctOfEquity.toFixed(2)}% Eq)</span>
     ${warnText}
@@ -1097,33 +1193,61 @@ function closeKeysModal() {
   if (modal) modal.classList.add("hidden");
 }
 
-function openConfirmModal({ title, message, details, confirmLabel = "Confirm & Execute", onConfirm }) {
+function openConfirmModal({
+  title,
+  message,
+  details,
+  confirmLabel = "Confirm & Execute",
+  requirePhrase = "",
+  onConfirm,
+}) {
   const modal = el("modal-confirm");
   const titleEl = el("confirm-title");
   const msgEl = el("confirm-message");
   const detailsEl = el("confirm-details");
   const proceedBtn = el("btn-confirm-proceed");
+  const phraseWrap = el("confirm-phrase-wrap");
+  const phraseLabel = el("confirm-phrase-label");
+  const phraseInp = el("input-confirm-phrase");
 
   if (!modal) return;
+  const req = String(requirePhrase || "").trim();
+  state.confirmRequiredPhrase = req;
   if (titleEl) titleEl.textContent = title;
   if (msgEl) msgEl.textContent = message;
   if (detailsEl) detailsEl.textContent = details;
-  if (proceedBtn) proceedBtn.textContent = confirmLabel;
+  if (proceedBtn) {
+    proceedBtn.textContent = confirmLabel;
+    proceedBtn.disabled = Boolean(req);
+  }
+  if (phraseWrap) phraseWrap.classList.toggle("hidden", !req);
+  if (phraseLabel && req) {
+    phraseLabel.innerHTML = `Type <strong>${escapeHtml(req)}</strong> to enable execution:`;
+  }
+  if (phraseInp) {
+    phraseInp.value = "";
+    phraseInp.placeholder = req ? `Type ${req}` : "";
+  }
 
   state.confirmCallback = onConfirm;
   modal.classList.remove("hidden");
+  if (req && phraseInp) phraseInp.focus();
 }
 
 function closeConfirmModal() {
   const modal = el("modal-confirm");
   if (modal) modal.classList.add("hidden");
+  if (el("confirm-phrase-wrap")) el("confirm-phrase-wrap").classList.add("hidden");
+  if (el("input-confirm-phrase")) el("input-confirm-phrase").value = "";
+  if (el("btn-confirm-proceed")) el("btn-confirm-proceed").disabled = false;
+  state.confirmRequiredPhrase = "";
   state.confirmCallback = null;
   controlGuard.cancelPendingAction();
 }
 
 /* ---------- Control Mode Action Execution ---------- */
 
-function requestControlAction(action, { title, message, details }) {
+function requestControlAction(action, { title, message, details, requirePhrase = "" }) {
   if (!controlGuard.isUnlocked()) {
     showBanner("Control Mode is locked (Read-Only). Unlock Control Mode first.", "error");
     return;
@@ -1136,7 +1260,15 @@ function requestControlAction(action, { title, message, details }) {
     message,
     details,
     confirmLabel: "Confirm & Execute",
+    requirePhrase,
     onConfirm: async () => {
+      const targetSym =
+        action.symbol ||
+        action.payload?.symbol ||
+        action.sleeveLabel ||
+        action.label ||
+        action.workflow ||
+        "ACCOUNT";
       try {
         await controlGuard.executeAction(token, async (confirmed) => {
           // GitHub workflow triggers execute via GitHub REST API regardless of Alpaca Demo/Live mode
@@ -1145,6 +1277,7 @@ function requestControlAction(action, { title, message, details }) {
               ref: "main",
               inputs: confirmed.inputs || {},
             });
+            recordAudit("run_workflow", confirmed.label || confirmed.workflow, "ok", JSON.stringify(confirmed.inputs || {}));
             showBanner(`Dispatched ${confirmed.workflow} (${confirmed.label || "bot"}) on GitHub Actions.`, "success");
             setTimeout(() => refreshGitHubHeartbeats(), 2500);
             return;
@@ -1163,6 +1296,7 @@ function requestControlAction(action, { title, message, details }) {
               ref: "main",
               inputs: { bot: "all", account: slot },
             });
+            recordAudit("run_all_workflows", "ALL_BOTS", "ok", `Dispatched all 3 workflows on ${slot.toUpperCase()}`);
             showBanner(`Dispatched all 3 workflows for ${slot.toUpperCase()} on GitHub Actions.`, "success");
             setTimeout(() => refreshGitHubHeartbeats(), 2500);
             return;
@@ -1259,6 +1393,7 @@ function requestControlAction(action, { title, message, details }) {
               );
               showBanner("[DEMO] Simulated Emergency Flatten All.", "success");
             }
+            recordAudit(confirmed.type, targetSym, "ok", "[DEMO] Simulated control action");
             renderPortfolioSection();
             return;
           }
@@ -1345,9 +1480,11 @@ function requestControlAction(action, { title, message, details }) {
             await state.client.flattenAll();
             showBanner("Emergency Flatten All executed on Paper account.", "success");
           }
+          recordAudit(confirmed.type, targetSym, "ok", `[LIVE] Executed ${confirmed.type}`);
           await refreshPortfolioData();
         });
       } catch (err) {
+        recordAudit(action.type, targetSym, "error", err?.message || "Control action failed");
         showBanner(err?.message || "Control action failed.", "error");
       }
     },
@@ -1387,7 +1524,7 @@ function renderRiskPressurePanel() {
   const maxDeploy = equity * cfg.leverage;
   const deployEl = el("risk-deploy-readout");
   if (deployEl) {
-    deployEl.textContent = `Max Paper Deploy: ~${formatCurrency(maxDeploy, 0)} · Slot: ${cfg.slotPct}% · Trigger: p≥${cfg.kalmanTrigger}%`;
+    deployEl.textContent = `Max Paper Deploy: ~${formatCurrency(maxDeploy, 0)} · Risk/Trade: ${safeFloat(cfg.riskPerTradePct, 1.0).toFixed(2)}% Eq · Heat Cap: ${safeFloat(cfg.maxPortfolioHeatPct, 6.0)}% · Slot: ${cfg.slotPct}%`;
   }
 
   const setVal = (id, text) => {
@@ -1398,6 +1535,7 @@ function renderRiskPressurePanel() {
   setVal("val-slot", `${cfg.slotPct}%`);
   setVal("val-kalman", `${cfg.kalmanTrigger}%`);
   setVal("val-atr", `${cfg.atrStop.toFixed(1)}× ATR`);
+  setVal("val-risk-pct", `${safeFloat(cfg.riskPerTradePct, 1.0).toFixed(2)}% Eq`);
 
   const setInput = (id, v) => {
     const node = el(id);
@@ -1407,8 +1545,11 @@ function renderRiskPressurePanel() {
   setInput("slider-slot", cfg.slotPct);
   setInput("slider-kalman", cfg.kalmanTrigger);
   setInput("slider-atr", cfg.atrStop);
+  setInput("slider-risk-pct", cfg.riskPerTradePct ?? 1.0);
   setInput("input-max-daily-loss", cfg.maxDailyLossPct ?? 0);
   setInput("input-max-positions", cfg.maxOpenPositions ?? 0);
+  setInput("input-max-heat", cfg.maxPortfolioHeatPct ?? 6.0);
+  setInput("input-dd-scale", cfg.drawdownScaleMaxPct ?? 10.0);
   setInput("input-blacklist", cfg.blacklist ?? "");
   setInput("input-alloc-donchian", cfg.donchianAllocPct ?? 50);
   setInput("input-alloc-meanrev", cfg.meanrevAllocPct ?? 30);
@@ -1441,8 +1582,11 @@ function loadRiskConfig() {
         slotPct: Math.max(10, Math.min(50, safeFloat(parsed.slotPct, 35))),
         kalmanTrigger: Math.max(50, Math.min(65, safeFloat(parsed.kalmanTrigger, 52))),
         atrStop: Math.max(0.8, Math.min(3.0, safeFloat(parsed.atrStop, 1.0))),
+        riskPerTradePct: Math.max(0.25, Math.min(3.0, safeFloat(parsed.riskPerTradePct, 1.0))),
         maxDailyLossPct: Math.max(0, Math.min(25, safeFloat(parsed.maxDailyLossPct, 0))),
         maxOpenPositions: Math.max(0, Math.min(50, Math.round(safeFloat(parsed.maxOpenPositions, 0)))),
+        maxPortfolioHeatPct: Math.max(0, Math.min(30, safeFloat(parsed.maxPortfolioHeatPct, 6.0))),
+        drawdownScaleMaxPct: Math.max(0, Math.min(30, safeFloat(parsed.drawdownScaleMaxPct, 10.0))),
         blacklist: String(parsed.blacklist || "").trim().toUpperCase(),
         donchianAllocPct: Math.max(0, Math.min(100, safeFloat(parsed.donchianAllocPct, 50))),
         meanrevAllocPct: Math.max(0, Math.min(100, safeFloat(parsed.meanrevAllocPct, 30))),
@@ -1535,9 +1679,10 @@ function bindEvents() {
     if (!btn) return;
     const key = btn.getAttribute("data-preset");
     if (!key || !RISK_PRESETS[key]) return;
-    state.riskConfig = { ...RISK_PRESETS[key], preset: key };
+    state.riskConfig = { ...state.riskConfig, ...RISK_PRESETS[key], preset: key };
     saveRiskConfig();
     renderRiskPressurePanel();
+    renderRiskDashboard();
   });
 
   const bindRiskSlider = (id, prop, parseFn) => {
@@ -1552,6 +1697,7 @@ function bindEvents() {
   bindRiskSlider("slider-slot", "slotPct", (v) => Number(v));
   bindRiskSlider("slider-kalman", "kalmanTrigger", (v) => Number(v));
   bindRiskSlider("slider-atr", "atrStop", (v) => Number(v));
+  bindRiskSlider("slider-risk-pct", "riskPerTradePct", (v) => Number(v));
 
   const bindGuardrailInput = (id, prop, parseFn) => {
     el(id)?.addEventListener("input", (ev) => {
@@ -1560,10 +1706,13 @@ function bindEvents() {
       saveRiskConfig();
       renderCircuitBreakerBanner();
       updateOrderTicketPreview();
+      renderRiskDashboard();
     });
   };
   bindGuardrailInput("input-max-daily-loss", "maxDailyLossPct", (v) => Math.max(0, safeFloat(v, 0)));
   bindGuardrailInput("input-max-positions", "maxOpenPositions", (v) => Math.max(0, Math.round(safeFloat(v, 0))));
+  bindGuardrailInput("input-max-heat", "maxPortfolioHeatPct", (v) => Math.max(0, Math.min(30, safeFloat(v, 6))));
+  bindGuardrailInput("input-dd-scale", "drawdownScaleMaxPct", (v) => Math.max(0, Math.min(30, safeFloat(v, 10))));
   bindGuardrailInput("input-blacklist", "blacklist", (v) => String(v || "").toUpperCase());
   bindGuardrailInput("input-alloc-donchian", "donchianAllocPct", (v) => Math.max(0, Math.min(100, safeFloat(v, 50))));
   bindGuardrailInput("input-alloc-meanrev", "meanrevAllocPct", (v) => Math.max(0, Math.min(100, safeFloat(v, 30))));
@@ -1597,8 +1746,10 @@ function bindEvents() {
       onConfirm: async () => {
         try {
           const res = await state.githubClient.syncVariables(varMap);
+          recordAudit("push_github_vars", "GITHUB", "ok", `Pushed ${res.count} Actions variables`);
           showBanner(`Pushed ${res.count} variables to GitHub Actions Variables cleanly.`, "success");
         } catch (err) {
+          recordAudit("push_github_vars", "GITHUB", "error", err?.message || "Push failed");
           showBanner(err?.message || "Failed to push GitHub variables.", "error");
         }
       },
@@ -1640,8 +1791,10 @@ function bindEvents() {
           saveRiskConfig();
           renderBotOrchestration();
           await state.githubClient.syncVariables(buildRiskEnvMap());
+          recordAudit("circuit_breaker_pause_all", "ALL_BOTS", "ok", "Paused all 4 scheduled bots on GitHub");
           showBanner("All 4 bots marked PAUSED in GitHub Actions Variables.", "success");
         } catch (err) {
+          recordAudit("circuit_breaker_pause_all", "ALL_BOTS", "error", err?.message || "Pause push failed");
           showBanner(err?.message || "Failed to push pause flags.", "error");
         }
       },
@@ -1747,16 +1900,26 @@ function bindEvents() {
         title: "Confirm Emergency Flatten All",
         message: "This will liquidate ALL open positions and cancel ALL open orders.",
         details: `Action: DELETE /v2/positions?cancel_orders=true\nOpen Positions: ${state.positions.length}\nMode: ${state.mode.toUpperCase()}`,
+        requirePhrase: "FLATTEN",
       }
     );
   });
 
   el("btn-confirm-cancel")?.addEventListener("click", closeConfirmModal);
   el("btn-confirm-proceed")?.addEventListener("click", async () => {
+    const req = String(state.confirmRequiredPhrase || "").trim();
+    if (req) {
+      const entered = String(el("input-confirm-phrase")?.value || "").trim().toUpperCase();
+      if (entered !== req.toUpperCase()) {
+        showBanner(`Type "${req}" exactly to unlock execution.`, "error");
+        return;
+      }
+    }
     const cb = state.confirmCallback;
     const modal = el("modal-confirm");
     if (modal) modal.classList.add("hidden");
     state.confirmCallback = null;
+    state.confirmRequiredPhrase = "";
     if (typeof cb === "function") {
       await cb();
     }
@@ -2067,6 +2230,7 @@ function bindEvents() {
     const impactLines = [
       `Order: ${uiSide.toUpperCase()} ${payload.qty ? `${payload.qty} sh` : `$${payload.notional}`} ${payload.symbol} (${orderType.toUpperCase()} ${payload.time_in_force.toUpperCase()})`,
       `Est. Notional: ${formatCurrency(impact.notional)} (${impact.bpImpactPct.toFixed(1)}% of Buying Power)`,
+      `Est. Cost (Sprd+Slip): ${formatCurrency(impact.estCostUsd)} (${impact.spreadBps}bp sprd + ${impact.slippageBps}bp slip)`,
       `Est. Risk to SL: ${formatCurrency(impact.dollarRisk)} (${impact.riskPctOfEquity.toFixed(2)}% Equity)`,
       tpPx > 0 ? `Take-Profit: ${formatCurrency(tpPx)}` : null,
       slPx > 0 ? `Stop-Loss: ${formatCurrency(slPx)}` : null,
@@ -2115,7 +2279,7 @@ function bindEvents() {
       const slot = state.activeAccount === "kai" ? "kai" : "main";
       const inputs = { account: slot };
       if (wf === WORKFLOW_FILES.daily_trade) {
-        inputs.bot = botId === "mean_reversion" ? "meanrev" : botId === "donchian" ? "donchian" : "all";
+        inputs.bot = botId === "mean_reversion" ? "mean_reversion" : botId === "donchian" ? "donchian" : "all";
       }
       requestControlAction(
         { type: "run_workflow", workflow: wf, label: botId.toUpperCase(), inputs },
@@ -2157,21 +2321,130 @@ function bindEvents() {
     if (state.soundAlerts) playFillChime();
   });
 
+  // Typed phrase gate for dangerous Emergency Flatten confirmation
+  el("input-confirm-phrase")?.addEventListener("input", (ev) => {
+    const req = String(state.confirmRequiredPhrase || "").trim();
+    const btn = el("btn-confirm-proceed");
+    if (!req || !btn) return;
+    btn.disabled = String(ev.target.value || "").trim().toUpperCase() !== req.toUpperCase();
+  });
+
+  // Theme Switcher (Blood / Contrast / Light)
+  el("btn-theme-cycle")?.addEventListener("click", () => {
+    const idx = THEME_CYCLE.indexOf(state.theme);
+    const next = THEME_CYCLE[(idx + 1) % THEME_CYCLE.length];
+    applyTheme(next);
+    saveTheme(globalThis.localStorage, next);
+  });
+
+  // Compact Mobile Summary Toggle
+  el("btn-compact-mode")?.addEventListener("click", () => {
+    const next = !state.compactMode;
+    applyCompactMode(next);
+    saveCompactMode(globalThis.localStorage, next);
+  });
+
+  // Audit Log Modal & CSV/JSON Exports
+  el("btn-audit-log")?.addEventListener("click", openAuditModal);
+  el("btn-close-audit-modal")?.addEventListener("click", closeAuditModal);
+  el("modal-audit-log")?.addEventListener("click", (ev) => {
+    if (ev.target === el("modal-audit-log")) closeAuditModal();
+  });
+  el("btn-export-audit-csv")?.addEventListener("click", () => {
+    downloadTextFile(
+      `t-core-audit-${new Date().toISOString().slice(0, 10)}.csv`,
+      exportAuditCsv(state.auditLog),
+      "text/csv;charset=utf-8"
+    );
+  });
+  el("btn-export-audit-json")?.addEventListener("click", () => {
+    downloadTextFile(
+      `t-core-audit-${new Date().toISOString().slice(0, 10)}.json`,
+      exportAuditJson(state.auditLog),
+      "application/json;charset=utf-8"
+    );
+  });
+  el("btn-clear-audit-log")?.addEventListener("click", () => {
+    clearAuditLog(globalThis.localStorage);
+    state.auditLog = [];
+    renderAuditModal();
+    showBanner("Cleared HUD audit history from browser storage.", "info");
+  });
+
+  // Per-Event Alert Rules Modal
+  el("btn-alert-rules")?.addEventListener("click", openAlertRulesModal);
+  el("btn-close-alert-rules-modal")?.addEventListener("click", closeAlertRulesModal);
+  el("modal-alert-rules")?.addEventListener("click", (ev) => {
+    if (ev.target === el("modal-alert-rules")) closeAlertRulesModal();
+  });
+  el("form-alert-rules")?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    state.alertRules = {
+      fill: Boolean(el("chk-rule-fill")?.checked),
+      stopHit: Boolean(el("chk-rule-stop")?.checked),
+      heartbeatFail: Boolean(el("chk-rule-heartbeat")?.checked),
+      drawdownPct: Math.max(0.5, safeFloat(el("input-rule-drawdown")?.value, 2.5)),
+    };
+    saveAlertRules(globalThis.localStorage, state.alertRules);
+    state.ddAlertFired = false;
+    closeAlertRulesModal();
+    showBanner("Saved per-event alert rules.", "success");
+  });
+
+  // Evidence Suite Tabs & Walk-Forward Strategy Toggle
+  el("evidence-tabs")?.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-evtab]");
+    if (!btn) return;
+    state.evidenceTab = btn.getAttribute("data-evtab") || "performance";
+    el("evidence-tabs")
+      ?.querySelectorAll("button[data-evtab]")
+      .forEach((b) => b.classList.toggle("active", b === btn));
+    renderEvidenceSuite();
+  });
+
+  el("wf-strategy-toggle")?.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button[data-wfstrat]");
+    if (!btn) return;
+    state.wfStrategy = btn.getAttribute("data-wfstrat") || "donchian";
+    el("wf-strategy-toggle")
+      ?.querySelectorAll("button[data-wfstrat]")
+      .forEach((b) => b.classList.toggle("active", b === btn));
+    renderEvidenceSuite();
+  });
+
+  // Closed Trade Journal Note Modal
+  el("btn-close-trade-note-modal")?.addEventListener("click", closeTradeNoteModal);
+  el("modal-trade-note")?.addEventListener("click", (ev) => {
+    if (ev.target === el("modal-trade-note")) closeTradeNoteModal();
+  });
+  el("form-trade-note")?.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    if (!state.editingTradeId) return;
+    const text = el("input-trade-note")?.value || "";
+    state.tradeNotes = saveTradeNote(globalThis.localStorage, state.editingTradeId, text);
+    closeTradeNoteModal();
+    renderEvidenceSuite();
+    showBanner("Saved trade journal note locally.", "success");
+  });
+
   // GitHub PAT Modal
   el("btn-github-sync")?.addEventListener("click", () => openGithubSyncModal());
   el("btn-close-github-modal")?.addEventListener("click", closeGithubSyncModal);
   el("btn-clear-github-pat")?.addEventListener("click", () => {
-    clearGithubPat(globalThis.localStorage);
+    clearGithubPat(globalThis.localStorage, globalThis.sessionStorage);
     state.githubClient = new GitHubActionsClient();
+    state.patSessionOnly = false;
     const inp = el("input-github-pat");
     if (inp) inp.value = "";
     closeGithubSyncModal();
     updateModeAndControlUi();
-    showBanner("Cleared saved GitHub PAT from local storage.", "info");
+    recordAudit("clear_github_pat", "GITHUB", "ok", "Cleared PAT from browser storage");
+    showBanner("Cleared saved GitHub PAT from browser storage.", "info");
   });
   el("form-github-pat")?.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const raw = el("input-github-pat")?.value?.trim() || "";
+    const sessionOnly = Boolean(el("chk-pat-session-only")?.checked);
     const errEl = el("github-sync-error");
     const btn = el("btn-save-github-pat");
     if (!raw) {
@@ -2189,12 +2462,25 @@ function bindEvents() {
     try {
       const candidate = new GitHubActionsClient({ token: raw });
       await candidate.getRepoVariables({ perPage: 10 });
-      saveGithubPat(globalThis.localStorage, raw);
+      saveGithubPat(globalThis.localStorage, raw, {
+        sessionOnly,
+        sessionStore: globalThis.sessionStorage,
+      });
+      state.patSessionOnly = sessionOnly;
       state.githubClient = candidate;
       closeGithubSyncModal();
       updateModeAndControlUi();
       refreshGitHubHeartbeats();
-      showBanner("GitHub PAT verified! Remote Sync & Run Now triggers are active.", "success");
+      recordAudit(
+        "save_github_pat",
+        "GITHUB",
+        "ok",
+        `Verified fine-grained PAT (${sessionOnly ? "sessionStorage" : "localStorage"})`
+      );
+      showBanner(
+        `GitHub PAT verified (${sessionOnly ? "session-only" : "persistent"})! Remote Sync & Run Now triggers are active.`,
+        "success"
+      );
     } catch (err) {
       if (errEl) {
         errEl.textContent = err?.message || "Failed to verify GitHub PAT.";
@@ -2248,7 +2534,7 @@ function bindEvents() {
     );
   });
 
-  // Global delegated Chart Symbol clicks & Lightning Quick-Trade launcher
+  // Global delegated Chart Symbol clicks, Lightning Quick-Trade launcher, & Journal Note editor
   document.addEventListener("click", (ev) => {
     const chartBtn = ev.target.closest("[data-chart-symbol]");
     if (chartBtn) {
@@ -2267,6 +2553,14 @@ function bindEvents() {
         selectChartSymbol(symbol, { scroll: false });
         openOrderTicketForSymbol({ symbol, side, price, stopPrice });
       }
+      return;
+    }
+
+    const noteBtn = ev.target.closest("button[data-action='edit-trade-note']");
+    if (noteBtn) {
+      const tradeId = noteBtn.getAttribute("data-trade-id") || "";
+      const summaryText = noteBtn.getAttribute("data-summary") || "";
+      if (tradeId) openTradeNoteModal(tradeId, summaryText);
     }
   });
 }
@@ -2274,9 +2568,11 @@ function bindEvents() {
 function openGithubSyncModal(hintMsg = "") {
   const modal = el("modal-github-sync");
   const inp = el("input-github-pat");
+  const sessChk = el("chk-pat-session-only");
   const errEl = el("github-sync-error");
   if (!modal) return;
-  if (inp) inp.value = loadGithubPat(globalThis.localStorage);
+  if (inp) inp.value = loadGithubPat(globalThis.localStorage, globalThis.sessionStorage);
+  if (sessChk) sessChk.checked = Boolean(state.patSessionOnly);
   if (errEl) {
     if (hintMsg) {
       errEl.textContent = hintMsg;
@@ -2393,6 +2689,198 @@ function initPwaAndInstallUi() {
   }
 }
 
+const THEME_CYCLE = ["blood", "contrast", "light"];
+const THEME_LABELS = {
+  blood: "Theme: Blood",
+  contrast: "Theme: Contrast",
+  light: "Theme: Light",
+};
+
+function applyTheme(theme) {
+  const clean = THEME_CYCLE.includes(theme) ? theme : "blood";
+  state.theme = clean;
+  if (typeof document !== "undefined") {
+    if (clean === "blood") {
+      document.documentElement.removeAttribute("data-theme");
+    } else {
+      document.documentElement.setAttribute("data-theme", clean);
+    }
+  }
+  const btn = el("btn-theme-cycle");
+  if (btn) btn.textContent = THEME_LABELS[clean] || "Theme: Blood";
+}
+
+function applyCompactMode(enabled) {
+  state.compactMode = Boolean(enabled);
+  if (typeof document !== "undefined") {
+    document.body.classList.toggle("compact-mode", state.compactMode);
+  }
+  const btn = el("btn-compact-mode");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(state.compactMode));
+    btn.textContent = state.compactMode ? "Full View" : "Summary";
+  }
+}
+
+function recordAudit(action, symbol = "—", status = "ok", detail = "") {
+  state.auditLog = appendAuditEntry(globalThis.localStorage, {
+    account: state.activeAccount,
+    action,
+    symbol,
+    status,
+    detail,
+  });
+}
+
+function downloadTextFile(filename, content, mime = "text/plain;charset=utf-8") {
+  try {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    showBanner("Browser prevented file download.", "error");
+  }
+}
+
+function renderAuditModal() {
+  const box = el("audit-log-container");
+  if (!box) return;
+  const rows = state.auditLog || [];
+  if (!rows.length) {
+    box.innerHTML = `<div class="empty-state">No HUD actions recorded yet. Every order, flatten, SL/TP edit, and GitHub push is logged here.</div>`;
+    return;
+  }
+  const trs = rows
+    .map(
+      (r) => `
+      <tr>
+        <td class="mono muted">${escapeHtml(formatTimestampTR(r.ts))}</td>
+        <td class="mono"><strong>${escapeHtml(r.account || "MAIN")}</strong></td>
+        <td class="mono">${escapeHtml(r.action || "—")}</td>
+        <td class="mono">${escapeHtml(r.symbol || "—")}</td>
+        <td class="mono ${r.status === "error" ? "neg" : "pos"}">${escapeHtml(r.status || "ok")}</td>
+        <td class="mono muted">${escapeHtml(r.detail || "")}</td>
+      </tr>
+    `
+    )
+    .join("");
+  box.innerHTML = `
+    <table class="data-table audit-table">
+      <thead>
+        <tr>
+          <th>Time (TR)</th>
+          <th>Acct</th>
+          <th>Action</th>
+          <th>Symbol</th>
+          <th>Status</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody>${trs}</tbody>
+    </table>
+  `;
+}
+
+function openAuditModal() {
+  state.auditLog = loadAuditLog(globalThis.localStorage);
+  renderAuditModal();
+  el("modal-audit-log")?.classList.remove("hidden");
+}
+
+function closeAuditModal() {
+  el("modal-audit-log")?.classList.add("hidden");
+}
+
+function openAlertRulesModal() {
+  const r = state.alertRules || {};
+  if (el("chk-rule-fill")) el("chk-rule-fill").checked = r.fill !== false;
+  if (el("chk-rule-stop")) el("chk-rule-stop").checked = r.stopHit !== false;
+  if (el("chk-rule-heartbeat")) el("chk-rule-heartbeat").checked = r.heartbeatFail !== false;
+  if (el("input-rule-drawdown")) el("input-rule-drawdown").value = String(safeFloat(r.drawdownPct, 2.5));
+  el("modal-alert-rules")?.classList.remove("hidden");
+}
+
+function closeAlertRulesModal() {
+  el("modal-alert-rules")?.classList.add("hidden");
+}
+
+function openTradeNoteModal(tradeId, summaryText = "") {
+  state.editingTradeId = String(tradeId || "");
+  if (!state.editingTradeId) return;
+  if (el("trade-note-summary")) el("trade-note-summary").textContent = summaryText || state.editingTradeId;
+  if (el("input-trade-note")) el("input-trade-note").value = state.tradeNotes?.[state.editingTradeId] || "";
+  el("modal-trade-note")?.classList.remove("hidden");
+  el("input-trade-note")?.focus();
+}
+
+function closeTradeNoteModal() {
+  el("modal-trade-note")?.classList.add("hidden");
+  state.editingTradeId = null;
+}
+
+function renderRiskDashboard() {
+  const box = el("risk-dashboard-container");
+  if (!box) return;
+  const eq = safeFloat(state.account?.equity, 100000);
+  const attributed = attributePositions(state.positions, state.orders);
+  const heat = computeLivePortfolioHeat({
+    attributedPositions: attributed,
+    equity: eq,
+  });
+  const secMap = state.publicData.evidence?.portfolio_risk?.sector_map || {};
+  const sectorExposure = computeSectorExposure({
+    positions: state.positions,
+    equity: eq,
+    sectorMap: secMap,
+  });
+  const maxHeat = safeFloat(state.riskConfig.maxPortfolioHeatPct, 6.0);
+  const badge = el("risk-evidence-badge");
+  if (badge) {
+    badge.textContent = `HEAT ${heat.heatPct.toFixed(1)}% / ${maxHeat > 0 ? `${maxHeat}% CAP` : "UNLIM"}`;
+    badge.className = `badge ${maxHeat > 0 && heat.heatPct >= maxHeat ? "badge-neg" : "badge-neutral"}`;
+  }
+  box.innerHTML = renderRiskDashboardHtml({
+    heat,
+    sectorExposure,
+    evidence: state.publicData.evidence,
+    maxHeatPct: maxHeat,
+  });
+}
+
+function renderEvidenceSuite() {
+  const ev = state.publicData.evidence;
+  const srcBadge = el("evidence-source-badge");
+  if (srcBadge) {
+    srcBadge.textContent = ev
+      ? `${String(ev.data_source || "live").toUpperCase()} · ${formatTimestampTR(ev.updated_at)}`
+      : "NO EVIDENCE.JSON";
+  }
+
+  const tabs = ["performance", "walkforward", "calibration", "journal"];
+  const curTab = tabs.includes(state.evidenceTab) ? state.evidenceTab : "performance";
+  for (const t of tabs) {
+    el(`evidence-tab-${t}`)?.classList.toggle("hidden", t !== curTab);
+  }
+  el("wf-strategy-toggle")?.classList.toggle("hidden", curTab !== "walkforward");
+
+  if (curTab === "performance" && el("evidence-tab-performance")) {
+    el("evidence-tab-performance").innerHTML = renderSleevePerformanceHtml(ev);
+  } else if (curTab === "walkforward" && el("evidence-tab-walkforward")) {
+    el("evidence-tab-walkforward").innerHTML = renderWalkForwardHeatmapHtml(ev, state.wfStrategy);
+  } else if (curTab === "calibration" && el("evidence-tab-calibration")) {
+    el("evidence-tab-calibration").innerHTML = renderCalibrationHtml(ev);
+  } else if (curTab === "journal" && el("evidence-tab-journal")) {
+    const closed = pairClosedTradesForJournal(state.orders);
+    el("evidence-tab-journal").innerHTML = renderTradeJournalHtml(closed, state.tradeNotes);
+  }
+}
+
 function init() {
   // Restore saved refresh interval if present
   try {
@@ -2409,11 +2897,25 @@ function init() {
     // Ignore
   }
 
-  // Restore saved GitHub PAT & sound preference
+  // Restore saved GitHub PAT, sound preference, theme, compact view, alert rules, audit log & trade notes
+  try {
+    state.patSessionOnly =
+      String(globalThis.localStorage?.getItem(STORAGE_KEYS.githubPatSessionOnly) || "0") === "1";
+  } catch {
+    state.patSessionOnly = false;
+  }
   state.githubClient = new GitHubActionsClient({
-    token: loadGithubPat(globalThis.localStorage),
+    token: loadGithubPat(globalThis.localStorage, globalThis.sessionStorage),
   });
   state.soundAlerts = loadSoundAlerts(globalThis.localStorage);
+  state.theme = loadTheme(globalThis.localStorage);
+  state.compactMode = loadCompactMode(globalThis.localStorage);
+  state.alertRules = loadAlertRules(globalThis.localStorage);
+  state.auditLog = loadAuditLog(globalThis.localStorage);
+  state.tradeNotes = loadTradeNotes(globalThis.localStorage);
+
+  applyTheme(state.theme);
+  applyCompactMode(state.compactMode);
 
   // Restore active account slot & saved Alpaca Paper credentials if present
   state.activeAccount = loadActiveAccountSlot(globalThis.localStorage);
@@ -2434,6 +2936,8 @@ function init() {
   updateModeAndControlUi();
   renderRiskPressurePanel();
   renderBotOrchestration();
+  renderRiskDashboard();
+  renderEvidenceSuite();
   loadPublicSnapshots();
   refreshPortfolioData();
   loadLiveChartBars({ force: true });

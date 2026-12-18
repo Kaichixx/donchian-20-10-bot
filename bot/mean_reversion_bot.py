@@ -138,7 +138,18 @@ def compute_signals_from_df(
 
     bull_regime = close > sma200
     exit_signal = (rsi2 > RSI_EXIT_THRESH) or (close > sma5)
-    buy_signal = bull_regime and (not exit_signal) and (rsi2 < RSI_BUY_THRESH or ibs < IBS_BUY_THRESH)
+
+    from bot import quant_engine
+
+    roll_mean = work["Close"].rolling(20, min_periods=5).mean().iloc[-1]
+    roll_std = work["Close"].rolling(20, min_periods=5).std().iloc[-1]
+    z_score = float((close - roll_mean) / roll_std) if roll_std and roll_std > 1e-9 else 0.0
+    half_life = quant_engine.compute_ou_half_life(work["Close"].tail(90))
+    hurst = quant_engine.compute_hurst_exponent(work["Close"].tail(90))
+
+    max_hl = max(0.0, get_env_float("MAX_HALF_LIFE_BARS", 0.0))
+    hl_ok = max_hl <= 0.0 or (half_life is not None and half_life <= max_hl)
+    buy_signal = bull_regime and (not exit_signal) and hl_ok and (rsi2 < RSI_BUY_THRESH or ibs < IBS_BUY_THRESH)
 
     if exit_signal:
         public_action = "EXIT"
@@ -159,6 +170,9 @@ def compute_signals_from_df(
         "ibs": round(ibs, 4),
         "atr": round(atr, 2),
         "stop_px": round(max(0.01, close - atr * SL_ATR_MULT), 2),
+        "z_score": round(z_score, 3),
+        "half_life": half_life,
+        "hurst": round(hurst, 3),
         "bull_regime": bull_regime,
         "buy_signal": buy_signal,
         "exit_signal": exit_signal,
@@ -191,6 +205,9 @@ def build_public_snapshot(
             "ibs": round(float(s["ibs"]), 4),
             "atr": round(float(s["atr"]), 2),
             "stop_px": round(float(s["stop_px"]), 2),
+            "z_score": round(float(s.get("z_score", 0.0)), 3),
+            "half_life": s.get("half_life"),
+            "hurst": round(float(s.get("hurst", 0.5)), 3),
             "bull_regime": bool(s["bull_regime"]),
             "buy_signal": bool(s["buy_signal"]),
             "exit_signal": bool(s["exit_signal"]),
@@ -408,8 +425,19 @@ def run_bot(
         and str(o.get("client_order_id") or "").strip().lower().startswith(BOT_PREFIX)
     }
 
-    # 2) Entries using Mean-Reversion capital sleeve + Guardrails
-    guard = check_entry_guardrails(acct, all_positions, BOT_ID)
+    # 2) Entries using Mean-Reversion capital sleeve + Guardrails + ATR sizing
+    from bot import quant_engine
+
+    bot_pos_val = compute_bot_positions_value(bot_owned, all_positions)
+    eq_val = float(acct.get("equity") or 0.0)
+    sleeve_exp_pct = (bot_pos_val / eq_val * 100.0) if eq_val > 0 else 0.0
+    guard = check_entry_guardrails(
+        acct,
+        all_positions,
+        BOT_ID,
+        open_orders=open_orders,
+        sleeve_exposure_pct=sleeve_exp_pct,
+    )
     sl_mult = max(0.5, get_env_float("ATR_STOP_MULT", SL_ATR_MULT))
     buy_candidates = [
         s for s in signals
@@ -422,7 +450,6 @@ def run_bot(
     if buy_candidates and not guard["allowed"]:
         print(f"\n[GUARDRAIL] {guard['reason']}; skipping Mean-Reversion new entries.")
     elif buy_candidates:
-        bot_pos_val = compute_bot_positions_value(bot_owned, all_positions)
         budget = compute_bot_budget(
             account=acct,
             bot_positions_value=bot_pos_val,
@@ -436,7 +463,7 @@ def run_bot(
         print(
             f"\nAllocating Mean-Reversion sleeve budget ${avail_budget:,.2f} "
             f"(sleeve target ${budget['sleeve_target']:,.2f}, deployed ${bot_pos_val:,.2f}) "
-            f"across {len(buy_candidates)} signal(s) (up to ${per_trade_alloc:,.2f}/trade)..."
+            f"across {len(buy_candidates)} signal(s) (up to ${per_trade_alloc:,.2f}/trade, risk {guard['risk_per_trade_pct']:.2f}%)..."
         )
 
         open_count = len(all_positions)
@@ -447,9 +474,19 @@ def run_bot(
                 break
             sym = s["symbol"]
             alloc = min(avail_budget, per_trade_alloc)
-            qty = int(alloc // s["close"])
+            sized = quant_engine.atr_position_size(
+                equity=eq_val,
+                close=float(s["close"]),
+                atr=float(s.get("atr") or float(s["close"]) * 0.02),
+                risk_per_trade_pct=guard["risk_per_trade_pct"],
+                sl_atr_mult=sl_mult,
+                max_slot_dollars=alloc,
+                fractional=False,
+                drawdown_scale=guard["drawdown_scale"],
+            )
+            qty = int(sized["shares"])
             if qty <= 0:
-                print(f"Skipping {sym}: insufficient sleeve budget (${avail_budget:,.2f}) for 1 share.")
+                print(f"Skipping {sym}: ATR/slot budget yields 0 shares (${alloc:,.2f} cap).")
                 continue
             print(f"Buying {qty} shares of {sym} (market day, tagged {BOT_PREFIX})...")
             try:

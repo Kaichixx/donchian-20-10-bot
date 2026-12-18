@@ -127,7 +127,29 @@ def compute_signals_from_df(
         raise ValueError(f"NaN indicator values computed for {symbol}")
 
     bull_regime = close > sma200
-    buy_signal = bull_regime and close > hi20
+    adx_series = quant_engine_adx = None
+    from bot import quant_engine
+
+    adx14 = float(quant_engine.compute_adx(work["High"], work["Low"], work["Close"], period=ATR_LEN).iloc[-1])
+    rvol20 = (
+        float(quant_engine.compute_rvol(work["Volume"], period=20).iloc[-1])
+        if "Volume" in work.columns
+        else 1.0
+    )
+    breakout_z = quant_engine.compute_breakout_z(close, hi20, atr)
+    hurst = quant_engine.compute_hurst_exponent(work["Close"].tail(90))
+    if "Volume" in work.columns:
+        adv_dollars = float((work["Close"] * work["Volume"]).tail(20).mean())
+    else:
+        adv_dollars = 0.0
+    ann_vol = float(work["Close"].pct_change().dropna().tail(20).std() * np.sqrt(252.0) * 100.0) if len(work) > 25 else 0.0
+    del adx_series, quant_engine_adx
+
+    min_adx = max(0.0, get_env_float("MIN_ADX_TREND", 0.0))
+    min_rvol = max(0.0, get_env_float("MIN_RVOL_BREAKOUT", 0.0))
+    quality_ok = (min_adx <= 0.0 or adx14 >= min_adx) and (min_rvol <= 0.0 or rvol20 >= min_rvol)
+
+    buy_signal = bull_regime and close > hi20 and quality_ok
     exit_signal = close < lo10
     dist_to_hi20_pct = round(((close - hi20) / hi20) * 100.0, 2) if hi20 > 0 else 0.0
 
@@ -149,6 +171,12 @@ def compute_signals_from_df(
         "lo10": round(lo10, 2),
         "atr": round(atr, 2),
         "stop_px": round(max(0.01, close - atr * SL_ATR_MULT), 2),
+        "breakout_z": round(breakout_z, 3),
+        "adx14": round(adx14, 1),
+        "rvol20": round(rvol20, 2),
+        "hurst": round(hurst, 3),
+        "ann_vol": round(ann_vol, 2) if np.isfinite(ann_vol) else 0.0,
+        "adv_dollars": round(adv_dollars, 0) if np.isfinite(adv_dollars) else 0.0,
         "bull_regime": bull_regime,
         "buy_signal": buy_signal,
         "exit_signal": exit_signal,
@@ -181,6 +209,10 @@ def build_public_snapshot(
             "lo10": round(float(s["lo10"]), 2),
             "atr": round(float(s["atr"]), 2),
             "stop_px": round(float(s["stop_px"]), 2),
+            "breakout_z": round(float(s.get("breakout_z", 0.0)), 3),
+            "adx14": round(float(s.get("adx14", 0.0)), 1),
+            "rvol20": round(float(s.get("rvol20", 1.0)), 2),
+            "hurst": round(float(s.get("hurst", 0.5)), 3),
             "bull_regime": bool(s["bull_regime"]),
             "buy_signal": bool(s["buy_signal"]),
             "exit_signal": bool(s["exit_signal"]),
@@ -519,9 +551,61 @@ def run_bot(
         and str(o.get("client_order_id") or "").strip().lower().startswith(BOT_PREFIX)
     }
 
-    # 2) Process new entries using Donchian capital sleeve + Guardrails
-    guard = check_entry_guardrails(acct, all_positions, BOT_ID)
+    # 2) Process new entries using Donchian capital sleeve + Guardrails + ATR sizing
+    from bot import quant_engine
+
+    bot_pos_val = compute_bot_positions_value(bot_owned, all_positions)
+    eq_val = float(acct.get("equity") or 0.0)
+    sleeve_exp_pct = (bot_pos_val / eq_val * 100.0) if eq_val > 0 else 0.0
+    guard = check_entry_guardrails(
+        acct,
+        all_positions,
+        BOT_ID,
+        open_orders=open_orders,
+        sleeve_exposure_pct=sleeve_exp_pct,
+    )
     sl_mult = max(0.5, get_env_float("ATR_STOP_MULT", SL_ATR_MULT))
+    if os.getenv("ENABLE_TRAILING_STOPS", "false").strip().lower() == "true":
+        for s in signals:
+            sym = s["symbol"]
+            owned_qty = bot_owned.get(sym, 0.0)
+            if owned_qty <= 0 or s["exit_signal"]:
+                continue
+            cur_pos = next((p for p in all_positions if str(p.get("symbol", "")).upper() == sym), None)
+            if not cur_pos:
+                continue
+            avg_ent = float(cur_pos.get("avg_entry_price") or s["close"])
+            cur_px = float(cur_pos.get("current_price") or s["close"])
+            own_stops = [
+                o for o in open_orders
+                if str(o.get("symbol", "")).upper() == sym
+                and str(o.get("side", "")).lower() == "sell"
+                and str(o.get("client_order_id") or "").strip().lower().startswith(BOT_PREFIX)
+                and float(o.get("stop_price") or 0.0) > 0
+            ]
+            if not own_stops:
+                continue
+            cur_stop = max(float(o["stop_price"]) for o in own_stops)
+            cand_chand = quant_engine.compute_chandelier_stop(cur_px, s["atr"], k=sl_mult, side="long")
+            cand_be = quant_engine.compute_trailing_breakeven_stop(avg_ent, cur_px, cur_stop, trigger_r=1.5, side="long")
+            new_stop = round(max(cand_chand, cand_be), 2)
+            if new_stop > cur_stop * 1.003:
+                try:
+                    for o in own_stops:
+                        alpaca.cancel_order(str(o["id"]))
+                    alpaca.submit_order({
+                        "symbol": sym,
+                        "qty": str(owned_qty).rstrip("0").rstrip(".") if "." in str(owned_qty) else str(owned_qty),
+                        "side": "sell",
+                        "type": "stop",
+                        "stop_price": str(new_stop),
+                        "time_in_force": "gtc",
+                        "client_order_id": make_client_order_id(BOT_PREFIX, "trail", sym),
+                    })
+                    executed.append(f"TRAIL STOP {sym} ${cur_stop:.2f}->${new_stop:.2f}")
+                except (RuntimeError, ValueError, KeyError, TypeError, OSError) as exc:
+                    print(f"[WARN] Trailing stop update failed for {sym}: {exc}")
+
     buy_candidates = [
         s for s in signals
         if bot_owned.get(s["symbol"], 0.0) <= 0
@@ -533,7 +617,6 @@ def run_bot(
     if buy_candidates and not guard["allowed"]:
         print(f"\n[GUARDRAIL] {guard['reason']}; skipping Donchian new entries.")
     elif buy_candidates:
-        bot_pos_val = compute_bot_positions_value(bot_owned, all_positions)
         budget = compute_bot_budget(
             account=acct,
             bot_positions_value=bot_pos_val,
@@ -551,7 +634,7 @@ def run_bot(
         print(
             f"\nAllocating Donchian sleeve budget ${avail_budget:,.2f} "
             f"(sleeve target ${budget['sleeve_target']:,.2f}, deployed ${bot_pos_val:,.2f}) "
-            f"across {len(buy_candidates)} signal(s) (up to ${per_trade_alloc:,.2f}/trade)..."
+            f"across {len(buy_candidates)} signal(s) (up to ${per_trade_alloc:,.2f}/trade, risk {guard['risk_per_trade_pct']:.2f}%)..."
         )
 
         open_count = len(all_positions)
@@ -562,9 +645,19 @@ def run_bot(
                 break
             sym = s["symbol"]
             alloc = min(avail_budget, per_trade_alloc)
-            qty = int(alloc // s["close"])
+            sized = quant_engine.atr_position_size(
+                equity=eq_val,
+                close=float(s["close"]),
+                atr=float(s.get("atr") or float(s["close"]) * 0.02),
+                risk_per_trade_pct=guard["risk_per_trade_pct"],
+                sl_atr_mult=sl_mult,
+                max_slot_dollars=alloc,
+                fractional=False,
+                drawdown_scale=guard["drawdown_scale"],
+            )
+            qty = int(sized["shares"])
             if qty <= 0:
-                print(f"Skipping {sym}: insufficient sleeve budget (${avail_budget:,.2f}) for 1 share.")
+                print(f"Skipping {sym}: ATR/slot budget yields 0 shares (${alloc:,.2f} cap).")
                 continue
             print(f"Buying {qty} shares of {sym} (market day, tagged {BOT_PREFIX})...")
             try:

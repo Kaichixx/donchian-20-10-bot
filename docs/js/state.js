@@ -12,7 +12,13 @@ export const STORAGE_KEYS = Object.freeze({
   refreshMs: "qd_refresh_interval_ms",
   period: "qd_chart_period",
   githubPat: "qd_github_pat",
+  githubPatSessionOnly: "qd_github_pat_session_only",
   soundAlerts: "qd_sound_alerts",
+  theme: "qd_hud_theme",
+  compactMode: "qd_hud_compact_mode",
+  auditLog: "qd_hud_audit_log",
+  tradeNotes: "qd_hud_trade_notes",
+  alertRules: "qd_hud_alert_rules",
 });
 
 export function normalizeSymbolKey(symbol) {
@@ -677,28 +683,49 @@ export function formatTimestampTR(isoStr) {
   }).format(dt);
 }
 
-export function loadGithubPat(storage) {
+export function isGithubPatSessionOnly(storage) {
   try {
+    return String(storage?.getItem?.(STORAGE_KEYS.githubPatSessionOnly) || "0") === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function loadGithubPat(storage, sessionStore = null) {
+  try {
+    const sessVal = String(sessionStore?.getItem?.(STORAGE_KEYS.githubPat) || "").trim();
+    if (sessVal) return sessVal;
     return String(storage?.getItem?.(STORAGE_KEYS.githubPat) || "").trim();
   } catch {
     return "";
   }
 }
 
-export function saveGithubPat(storage, pat) {
+export function saveGithubPat(storage, pat, { sessionOnly = false, sessionStore = null } = {}) {
   const clean = String(pat || "").trim();
-  if (!clean || !storage?.setItem) return false;
+  if (!clean) return false;
   try {
+    if (sessionOnly && sessionStore?.setItem) {
+      sessionStore.setItem(STORAGE_KEYS.githubPat, clean);
+      storage?.removeItem?.(STORAGE_KEYS.githubPat);
+      storage?.setItem?.(STORAGE_KEYS.githubPatSessionOnly, "1");
+      return true;
+    }
+    if (!storage?.setItem) return false;
     storage.setItem(STORAGE_KEYS.githubPat, clean);
+    storage.setItem(STORAGE_KEYS.githubPatSessionOnly, "0");
+    sessionStore?.removeItem?.(STORAGE_KEYS.githubPat);
     return true;
   } catch {
     return false;
   }
 }
 
-export function clearGithubPat(storage) {
+export function clearGithubPat(storage, sessionStore = null) {
   try {
     storage?.removeItem?.(STORAGE_KEYS.githubPat);
+    storage?.removeItem?.(STORAGE_KEYS.githubPatSessionOnly);
+    sessionStore?.removeItem?.(STORAGE_KEYS.githubPat);
   } catch {
     // Ignore storage access errors
   }
@@ -720,9 +747,149 @@ export function saveSoundAlerts(storage, enabled) {
   }
 }
 
+export function loadTheme(storage) {
+  try {
+    const t = String(storage?.getItem?.(STORAGE_KEYS.theme) || "blood").toLowerCase();
+    return t === "contrast" || t === "light" ? t : "blood";
+  } catch {
+    return "blood";
+  }
+}
+
+export function saveTheme(storage, theme) {
+  try {
+    const norm = theme === "contrast" || theme === "light" ? theme : "blood";
+    storage?.setItem?.(STORAGE_KEYS.theme, norm);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function loadCompactMode(storage) {
+  try {
+    return String(storage?.getItem?.(STORAGE_KEYS.compactMode) || "0") === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveCompactMode(storage, enabled) {
+  try {
+    storage?.setItem?.(STORAGE_KEYS.compactMode, enabled ? "1" : "0");
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function loadAlertRules(storage) {
+  const defaults = { fill: true, stopHit: true, heartbeatFail: true, drawdownPct: 2.5 };
+  try {
+    const raw = storage?.getItem?.(STORAGE_KEYS.alertRules);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      fill: parsed?.fill !== false,
+      stopHit: parsed?.stopHit !== false,
+      heartbeatFail: parsed?.heartbeatFail !== false,
+      drawdownPct: Math.max(0.5, safeFloat(parsed?.drawdownPct, 2.5)),
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export function saveAlertRules(storage, rules) {
+  try {
+    storage?.setItem?.(STORAGE_KEYS.alertRules, JSON.stringify(rules));
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function loadAuditLog(storage) {
+  try {
+    const raw = storage?.getItem?.(STORAGE_KEYS.auditLog);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function appendAuditEntry(storage, entry) {
+  const existing = loadAuditLog(storage);
+  const next = [
+    {
+      ts: new Date().toISOString(),
+      account: String(entry?.account || "main").toUpperCase(),
+      action: String(entry?.action || "action"),
+      symbol: String(entry?.symbol || "—"),
+      status: String(entry?.status || "ok"),
+      detail: String(entry?.detail || "").slice(0, 220),
+    },
+    ...existing,
+  ].slice(0, 200);
+  try {
+    storage?.setItem?.(STORAGE_KEYS.auditLog, JSON.stringify(next));
+  } catch {
+    // Ignore storage access errors
+  }
+  return next;
+}
+
+export function clearAuditLog(storage) {
+  try {
+    storage?.removeItem?.(STORAGE_KEYS.auditLog);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function exportAuditCsv(entries = []) {
+  const cols = ["ts", "account", "action", "symbol", "status", "detail"];
+  const esc = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+  const lines = [cols.join(",")];
+  for (const row of Array.isArray(entries) ? entries : []) {
+    lines.push(cols.map((c) => esc(row?.[c])).join(","));
+  }
+  return lines.join("\n");
+}
+
+export function exportAuditJson(entries = []) {
+  return JSON.stringify(Array.isArray(entries) ? entries : [], null, 2);
+}
+
+export function loadTradeNotes(storage) {
+  try {
+    const raw = storage?.getItem?.(STORAGE_KEYS.tradeNotes);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveTradeNote(storage, tradeId, note) {
+  const notes = loadTradeNotes(storage);
+  const cleanId = String(tradeId || "").trim();
+  if (!cleanId) return notes;
+  const cleanNote = String(note || "").trim();
+  if (cleanNote) {
+    notes[cleanId] = cleanNote.slice(0, 500);
+  } else {
+    delete notes[cleanId];
+  }
+  try {
+    storage?.setItem?.(STORAGE_KEYS.tradeNotes, JSON.stringify(notes));
+  } catch {
+    // Ignore storage access errors
+  }
+  return notes;
+}
+
 /**
  * Compute pre-trade share count, notional exposure, buying power impact,
- * and estimated dollar risk to stop-loss for manual orders / quick-trade confirmation.
+ * square-root market-impact slippage estimate, and estimated dollar risk to stop-loss.
  */
 export function computeOrderImpact({
   symbol = "",
@@ -734,7 +901,11 @@ export function computeOrderImpact({
   buyingPower = 0,
   stopPrice = null,
   atrDistPct = 2.0,
+  advDollars = null,
+  sigmaDaily = null,
 } = {}) {
+  const cleanSym = String(symbol || "").trim().toUpperCase();
+  const isCrypto = cleanSym.includes("/") || (cleanSym.endsWith("USD") && cleanSym.length >= 6);
   const px = Math.max(0, safeFloat(price, 0));
   const eq = Math.max(0, safeFloat(equity, 0));
   const bp = Math.max(0, safeFloat(buyingPower, eq));
@@ -766,11 +937,18 @@ export function computeOrderImpact({
   }
   const riskPctOfEquity = eq > 0 ? (dollarRisk / eq) * 100 : 0;
 
+  const estAdv = Math.max(100_000, safeFloat(advDollars, isCrypto ? 15_000_000 : 40_000_000));
+  const sigD = Math.max(0.004, safeFloat(sigmaDaily, isCrypto ? 0.028 : 0.015));
+  const spreadBps = isCrypto ? 10.0 : 4.0;
+  const slippageBps =
+    notional > 0 ? Math.min(250, 0.1 * sigD * Math.sqrt(notional / estAdv) * 10_000) : 0;
+  const estCostUsd = notional * ((spreadBps * 0.5 + slippageBps) / 10_000);
+
   const warnings = [];
   if (bp > 0 && notional > bp) {
     warnings.push("Order notional exceeds available buying power.");
   }
-  if (!String(symbol || "").trim()) {
+  if (!cleanSym) {
     warnings.push("Symbol is empty.");
   }
   if (shares <= 0 && notional <= 0) {
@@ -778,7 +956,7 @@ export function computeOrderImpact({
   }
 
   return {
-    symbol: String(symbol || "").trim().toUpperCase(),
+    symbol: cleanSym,
     side: String(side || "buy").toLowerCase(),
     shares,
     notional,
@@ -786,6 +964,9 @@ export function computeOrderImpact({
     eqPct,
     dollarRisk,
     riskPctOfEquity,
+    spreadBps: Number(spreadBps.toFixed(1)),
+    slippageBps: Number(slippageBps.toFixed(2)),
+    estCostUsd: Number(estCostUsd.toFixed(2)),
     warnings,
   };
 }
@@ -811,4 +992,159 @@ export function checkCircuitBreaker({ account = null, maxDailyLossPct = 0 } = {}
       : "",
   };
 }
+
+/**
+ * Compute live Portfolio Heat and 'What If All Stops Hit' risk from attributed positions.
+ */
+export function computeLivePortfolioHeat({
+  attributedPositions = [],
+  equity = 0,
+  unstoppedFallbackPct = 0.04,
+} = {}) {
+  const safeEq = Math.max(0, safeFloat(equity, 0));
+  let totalRiskUsd = 0;
+  let whatIfAllStopsHitUsd = 0;
+  let stoppedCount = 0;
+  let unstoppedCount = 0;
+
+  for (const pos of Array.isArray(attributedPositions) ? attributedPositions : []) {
+    const absQty = Math.abs(safeFloat(pos?.qty, 0));
+    const curPx = Math.max(0, safeFloat(pos?.currentPrice, 0));
+    const stopPx = pos?.stopPrice !== null && pos?.stopPrice !== undefined ? safeFloat(pos.stopPrice, 0) : 0;
+    if (absQty <= 0 || curPx <= 0) continue;
+
+    if (stopPx > 0) {
+      const lossPerShare =
+        pos.side === "short" ? Math.max(0, stopPx - curPx) : Math.max(0, curPx - stopPx);
+      const rUsd = absQty * lossPerShare;
+      totalRiskUsd += rUsd;
+      whatIfAllStopsHitUsd += rUsd;
+      stoppedCount += 1;
+    } else {
+      const fallbackUsd = absQty * curPx * unstoppedFallbackPct;
+      totalRiskUsd += fallbackUsd;
+      unstoppedCount += 1;
+    }
+  }
+
+  return {
+    heatPct: safeEq > 0 ? (totalRiskUsd / safeEq) * 100 : 0,
+    totalRiskUsd,
+    whatIfAllStopsHitUsd,
+    whatIfAllStopsHitPct: safeEq > 0 ? (whatIfAllStopsHitUsd / safeEq) * 100 : 0,
+    stoppedCount,
+    unstoppedCount,
+  };
+}
+
+/**
+ * Group open positions by GICS Sector / Crypto using evidence sectorMap.
+ */
+export function computeSectorExposure({
+  positions = [],
+  equity = 0,
+  sectorMap = {},
+} = {}) {
+  const safeEq = Math.max(1, safeFloat(equity, 0));
+  const totals = new Map();
+  for (const pos of Array.isArray(positions) ? positions : []) {
+    const sym = String(pos?.symbol || "").trim().toUpperCase();
+    const norm = normalizeSymbolKey(sym);
+    const mv = Math.abs(safeFloat(pos?.market_value ?? pos?.marketValue, 0));
+    if (!sym || mv <= 0) continue;
+    const isCrypto =
+      String(pos?.asset_class || "").toLowerCase() === "crypto" ||
+      sym.includes("/") ||
+      (sym.endsWith("USD") && sym.length >= 6);
+    const sec =
+      sectorMap?.[sym] ||
+      sectorMap?.[norm] ||
+      (isCrypto ? "Crypto" : "Other Equities");
+    totals.set(sec, (totals.get(sec) || 0) + mv);
+  }
+  return Array.from(totals.entries())
+    .map(([sector, value]) => ({
+      sector,
+      value,
+      pctEq: (value / safeEq) * 100,
+    }))
+    .sort((a, b) => b.value - a.value);
+}
+
+/**
+ * Pair filled chronological buy/sell orders into realized round-trip Trade Journal entries.
+ */
+export function pairClosedTradesForJournal(orders = []) {
+  const filled = (Array.isArray(orders) ? orders : [])
+    .map((o, idx) => ({
+      o,
+      idx,
+      tsMs: parseIsoUtcMs(o?.filled_at || o?.updated_at || o?.submitted_at || o?.created_at),
+    }))
+    .filter(
+      ({ o }) =>
+        String(o?.status || "").trim().toLowerCase() === "filled" &&
+        safeFloat(o?.filled_qty, 0) > 0 &&
+        safeFloat(o?.filled_avg_price, 0) > 0
+    )
+    .sort((a, b) => (a.tsMs !== b.tsMs ? a.tsMs - b.tsMs : a.idx - b.idx));
+
+  const lots = new Map(); // normSym -> { side, qty, avgPx, bot, openedAt }
+  const closed = [];
+
+  for (const { o } of filled) {
+    const rawSym = String(o.symbol || "").trim().toUpperCase();
+    const key = normalizeSymbolKey(rawSym);
+    const orderSide = String(o.side || "").trim().toLowerCase();
+    const qty = safeFloat(o.filled_qty, 0);
+    const px = safeFloat(o.filled_avg_price, 0);
+    const bot = parseBotFromClientOrderId(o.client_order_id);
+    const ts = o.filled_at || o.updated_at || o.submitted_at || "";
+
+    const cur = lots.get(key);
+    if (!cur || cur.qty <= 1e-8) {
+      lots.set(key, { symbol: rawSym, side: orderSide, qty, avgPx: px, bot, openedAt: ts });
+      continue;
+    }
+
+    if (cur.side === orderSide) {
+      const nextQty = cur.qty + qty;
+      cur.avgPx = (cur.avgPx * cur.qty + px * qty) / nextQty;
+      cur.qty = nextQty;
+      continue;
+    }
+
+    const matchQty = Math.min(cur.qty, qty);
+    const isLong = cur.side === "buy";
+    const pnlUsd = isLong ? (px - cur.avgPx) * matchQty : (cur.avgPx - px) * matchQty;
+    const costBasis = cur.avgPx * matchQty;
+    const pnlPct = costBasis > 0 ? (pnlUsd / costBasis) * 100 : 0;
+
+    closed.push({
+      id: String(o.id || `${key}_${ts}_${closed.length}`),
+      symbol: cur.symbol || rawSym,
+      side: isLong ? "long" : "short",
+      bot: bot !== "manual" ? bot : cur.bot,
+      qty: matchQty,
+      entryPx: cur.avgPx,
+      exitPx: px,
+      pnlUsd,
+      pnlPct,
+      entryAt: cur.openedAt,
+      exitAt: ts,
+    });
+
+    const rem = qty - matchQty;
+    if (cur.qty - matchQty > 1e-8) {
+      cur.qty -= matchQty;
+    } else if (rem > 1e-8) {
+      lots.set(key, { symbol: rawSym, side: orderSide, qty: rem, avgPx: px, bot, openedAt: ts });
+    } else {
+      lots.delete(key);
+    }
+  }
+
+  return closed.reverse();
+}
+
 

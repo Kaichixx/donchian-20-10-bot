@@ -2143,3 +2143,350 @@ body {
   margin-top: 2px;
 }
 
+/* ==========================================================================
+   T CORE EVIDENCE SUITE, RISK DASHBOARD, THEMES & COMPACT LAYOUT
+   ========================================================================== */
+
+.risk-sliders-grid {
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+}
+
+.risk-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.risk-lower-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.cal-split-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .risk-lower-grid,
+  .cal-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ev-subhead {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.ev-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 8px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.ev-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ev-legend-item i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+
+.sector-bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sector-bar-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 120px) 1fr minmax(95px, auto);
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+}
+
+.sector-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+}
+
+.sector-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #dc2626, #fbbf24);
+}
+
+.hm-table th,
+.hm-table td,
+.corr-table th,
+.corr-table td {
+  padding: 5px 6px;
+  font-size: 0.74rem;
+}
+
+.hm-sub {
+  font-size: 0.67rem;
+  color: var(--text-secondary);
+}
+
+.hm-cell-hi {
+  background: rgba(16, 185, 129, 0.24) !important;
+  color: #6ee7b7 !important;
+}
+
+.hm-cell-mid {
+  background: rgba(245, 158, 11, 0.18) !important;
+  color: #fcd34d !important;
+}
+
+.hm-cell-flat {
+  background: rgba(148, 163, 184, 0.14) !important;
+}
+
+.hm-cell-neg {
+  background: rgba(244, 63, 94, 0.24) !important;
+  color: #fda4af !important;
+}
+
+.audit-table th,
+.audit-table td {
+  font-size: 0.76rem;
+  padding: 6px 8px;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.checkbox-row input[type="checkbox"] {
+  margin-top: 3px;
+  accent-color: #dc2626;
+}
+
+/* ---------- Mobile / Compact Summary Mode ---------- */
+body.compact-mode #risk-pressure-card,
+body.compact-mode #order-ticket-card,
+body.compact-mode #live-chart-card,
+body.compact-mode #evidence-suite-card,
+body.compact-mode .quant-terminal-grid,
+body.compact-mode .radar-grid,
+body.compact-mode #briefing-card {
+  display: none !important;
+}
+
+/* ---------- High-Contrast Slate/Obsidian Theme ---------- */
+html[data-theme="contrast"] {
+  --bg-canvas: #0a0f1a;
+  --bg-card: #121a2b;
+  --bg-elevated: #1b253b;
+  --bg-input: #0e1524;
+  --border-subtle: #273552;
+  --border-strong: #3b4f7a;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --pos: #22c55e;
+  --neg: #fb7185;
+}
+
+html[data-theme="contrast"] body {
+  background-color: #0a0f1a !important;
+  background-image: none !important;
+  color: #f8fafc !important;
+}
+
+html[data-theme="contrast"] body::after {
+  display: none !important;
+}
+
+html[data-theme="contrast"] .top-header,
+html[data-theme="contrast"] .hud-ticker-wrap,
+html[data-theme="contrast"] .card,
+html[data-theme="contrast"] .kpi-card,
+html[data-theme="contrast"] .risk-slider-box,
+html[data-theme="contrast"] .orch-bot-tile,
+html[data-theme="contrast"] .clock-chip,
+html[data-theme="contrast"] .live-chart-readout {
+  background: #121a2b !important;
+  background-image: none !important;
+  border-color: #334155 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45) !important;
+}
+
+html[data-theme="contrast"] .card::before,
+html[data-theme="contrast"] .card::after {
+  border-color: #38bdf8 !important;
+}
+
+html[data-theme="contrast"] .brand-title,
+html[data-theme="contrast"] .card-title {
+  color: #f8fafc !important;
+  text-shadow: none !important;
+}
+
+html[data-theme="contrast"] .card-title::before {
+  color: #38bdf8 !important;
+}
+
+html[data-theme="contrast"] .btn-primary,
+html[data-theme="contrast"] .pill-btn.active {
+  background: #2563eb !important;
+  border-color: #3b82f6 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="contrast"] .pos,
+html[data-theme="contrast"] .val-pos {
+  color: #22c55e !important;
+}
+
+html[data-theme="contrast"] .neg,
+html[data-theme="contrast"] .val-neg {
+  color: #fb7185 !important;
+}
+
+/* ---------- Daylight Clean Theme ---------- */
+html[data-theme="light"] {
+  --bg-canvas: #f4f6fa;
+  --bg-card: #ffffff;
+  --bg-elevated: #eef2f7;
+  --bg-input: #f8fafc;
+  --border-subtle: #cbd5e1;
+  --border-strong: #94a3b8;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --pos: #047857;
+  --pos-bg: rgba(4, 120, 87, 0.12);
+  --neg: #be123c;
+  --neg-bg: rgba(190, 18, 60, 0.12);
+  --neutral-bg: rgba(100, 116, 139, 0.12);
+}
+
+html[data-theme="light"] body {
+  background-color: #f4f6fa !important;
+  background-image: none !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] body::after {
+  display: none !important;
+}
+
+html[data-theme="light"] .top-header,
+html[data-theme="light"] .hud-ticker-wrap,
+html[data-theme="light"] .card,
+html[data-theme="light"] .kpi-card,
+html[data-theme="light"] .risk-slider-box,
+html[data-theme="light"] .guardrail-field,
+html[data-theme="light"] .orch-bot-tile,
+html[data-theme="light"] .clock-chip,
+html[data-theme="light"] .live-chart-readout,
+html[data-theme="light"] .modal-dialog {
+  background: #ffffff !important;
+  background-image: none !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08) !important;
+}
+
+html[data-theme="light"] .card::before,
+html[data-theme="light"] .card::after {
+  border-color: #94a3b8 !important;
+}
+
+html[data-theme="light"] .brand-title,
+html[data-theme="light"] .card-title,
+html[data-theme="light"] .orch-bot-name,
+html[data-theme="light"] .chart-readout-sym,
+html[data-theme="light"] .chart-readout-kv b {
+  color: #0f172a !important;
+  text-shadow: none !important;
+}
+
+html[data-theme="light"] .hud-ticker-wrap::before {
+  background: linear-gradient(90deg, #f4f6fa, transparent) !important;
+}
+
+html[data-theme="light"] .hud-ticker-wrap::after {
+  background: linear-gradient(270deg, #f4f6fa, transparent) !important;
+}
+
+html[data-theme="light"] .btn,
+html[data-theme="light"] .pill-btn,
+html[data-theme="light"] .select-control,
+html[data-theme="light"] .input-control {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html[data-theme="light"] .btn-primary,
+html[data-theme="light"] .pill-btn.active {
+  background: #1d4ed8 !important;
+  border-color: #1e40af !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="light"] .data-table th {
+  background: #eef2f7;
+  color: #334155;
+  border-bottom-color: #cbd5e1;
+}
+
+html[data-theme="light"] .data-table td {
+  color: #0f172a;
+  border-bottom-color: #e2e8f0;
+}
+
+html[data-theme="light"] .hm-cell-hi {
+  background: rgba(4, 120, 87, 0.16) !important;
+  color: #065f46 !important;
+}
+
+html[data-theme="light"] .hm-cell-mid {
+  background: rgba(217, 119, 6, 0.15) !important;
+  color: #92400e !important;
+}
+
+html[data-theme="light"] .hm-cell-neg {
+  background: rgba(190, 18, 60, 0.15) !important;
+  color: #9f1239 !important;
+}
+
+html[data-theme="light"] .pos,
+html[data-theme="light"] .val-pos {
+  color: #047857 !important;
+}
+
+html[data-theme="light"] .neg,
+html[data-theme="light"] .val-neg {
+  color: #be123c !important;
+}

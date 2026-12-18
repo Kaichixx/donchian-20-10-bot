@@ -872,17 +872,64 @@ def _is_truthy_env(name: str) -> bool:
     return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on", "paused"}
 
 
+def check_data_freshness(
+    last_bar_dt: datetime | str | None,
+    max_age_minutes: float | None = None,
+    now_utc: datetime | None = None,
+) -> dict[str, Any]:
+    """Check whether market data timestamp is fresh enough for live execution."""
+    limit = (
+        max(0.0, float(max_age_minutes))
+        if max_age_minutes is not None
+        else max(0.0, get_env_float("STALE_DATA_MAX_MINUTES", 0.0))
+    )
+    if last_bar_dt is None:
+        return {"fresh": True, "age_minutes": None, "reason": "No timestamp supplied"}
+
+    if isinstance(last_bar_dt, str):
+        try:
+            dt = datetime.fromisoformat(last_bar_dt.strip())
+        except ValueError:
+            return {"fresh": True, "age_minutes": None, "reason": "Unparseable timestamp"}
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+    else:
+        dt = last_bar_dt
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+
+    ref_now = now_utc or datetime.now(UTC)
+    if ref_now.tzinfo is None:
+        ref_now = ref_now.replace(tzinfo=UTC)
+    age_min = max(0.0, (ref_now - dt).total_seconds() / 60.0)
+    if limit > 0.0 and age_min > limit:
+        return {
+            "fresh": False,
+            "age_minutes": round(age_min, 1),
+            "reason": f"Stale market quote/bar ({age_min:.1f}m > {limit:.1f}m limit)",
+        }
+    return {"fresh": True, "age_minutes": round(age_min, 1), "reason": "OK"}
+
+
 def check_entry_guardrails(
     account: dict[str, Any],
     positions: list[dict[str, Any]],
     bot_id: str,
+    *,
+    open_orders: list[dict[str, Any]] | None = None,
+    sleeve_exposure_pct: float | None = None,
+    data_age_minutes: float | None = None,
+    max_data_age_minutes: float | None = None,
 ) -> dict[str, Any]:
     """
     Evaluate global and per-sleeve entry guardrails before submitting new trades:
-      1. Per-sleeve kill switch (`BOT_PAUSED_DONCHIAN`, `BOT_PAUSED_MEANREV`, etc.)
-      2. Daily Loss Circuit Breaker (`MAX_DAILY_LOSS_PCT`, e.g. 2.5 => halt at <= -2.5%)
-      3. Hard Cap on Simultaneous Open Positions (`MAX_OPEN_POSITIONS`)
-      4. Ticker Blacklist (`TICKER_BLACKLIST`)
+      1. Per-sleeve kill switch (`BOT_PAUSED_*`)
+      2. Stale-data guard (`STALE_DATA_MAX_MINUTES`)
+      3. Daily Loss Circuit Breaker (`MAX_DAILY_LOSS_PCT`)
+      4. Portfolio Heat cap (`MAX_PORTFOLIO_HEAT_PCT`)
+      5. Per-sleeve exposure cap (`MAX_SLEEVE_EXPOSURE_PCT`)
+      6. Hard Cap on Simultaneous Open Positions (`MAX_OPEN_POSITIONS`)
+      7. Ticker Blacklist (`TICKER_BLACKLIST`), risk budget & drawdown scale
     """
     clean_bot = str(bot_id or "").strip().lower()
     pause_vars = {f"BOT_PAUSED_{clean_bot.upper()}"}
@@ -896,6 +943,36 @@ def check_entry_guardrails(
     blacklist = parse_ticker_blacklist()
     max_loss_pct = max(0.0, get_env_float("MAX_DAILY_LOSS_PCT", 0.0))
     max_open_positions = max(0, get_env_int("MAX_OPEN_POSITIONS", 0))
+    max_heat_pct = max(0.0, get_env_float("MAX_PORTFOLIO_HEAT_PCT", 0.0))
+    max_sleeve_cap_pct = max(0.0, get_env_float("MAX_SLEEVE_EXPOSURE_PCT", 0.0))
+    stale_limit = (
+        max(0.0, float(max_data_age_minutes))
+        if max_data_age_minutes is not None
+        else max(0.0, get_env_float("STALE_DATA_MAX_MINUTES", 0.0))
+    )
+    risk_per_trade_pct = max(0.1, get_env_float("RISK_PER_TRADE_PCT", 1.0))
+    dd_scale_max = max(0.0, get_env_float("DRAWDOWN_SCALE_MAX_PCT", 0.0))
+    if dd_scale_max > 0.0 and day_pnl_pct < 0.0:
+        drawdown_scale = round(max(0.0, min(1.0, 1.0 - abs(day_pnl_pct) / dd_scale_max)), 4)
+    else:
+        drawdown_scale = 1.0
+
+    heat_pct = 0.0
+    if open_orders is not None or max_heat_pct > 0.0:
+        from bot import quant_engine
+
+        heat_info = quant_engine.compute_portfolio_heat(positions, open_orders or [], equity)
+        heat_pct = float(heat_info.get("heat_pct", 0.0))
+
+    base_meta = {
+        "blacklist": blacklist,
+        "max_open_positions": max_open_positions,
+        "day_pnl_pct": round(day_pnl_pct, 2),
+        "risk_per_trade_pct": round(risk_per_trade_pct, 3),
+        "drawdown_scale": drawdown_scale,
+        "portfolio_heat_pct": round(heat_pct, 2),
+        "max_portfolio_heat_pct": round(max_heat_pct, 2),
+    }
 
     for pvar in sorted(pause_vars):
         if _is_truthy_env(pvar):
@@ -903,19 +980,39 @@ def check_entry_guardrails(
                 "allowed": False,
                 "reason": f"Paused via Per-Sleeve Kill Switch ({pvar}=true)",
                 "action": "PAUSED_KILL_SWITCH",
-                "blacklist": blacklist,
-                "max_open_positions": max_open_positions,
-                "day_pnl_pct": round(day_pnl_pct, 2),
+                **base_meta,
             }
+
+    if stale_limit > 0.0 and data_age_minutes is not None and float(data_age_minutes) > stale_limit:
+        return {
+            "allowed": False,
+            "reason": f"Stale market data ({float(data_age_minutes):.1f}m > {stale_limit:.1f}m limit)",
+            "action": "STALE_DATA_HALT",
+            **base_meta,
+        }
 
     if max_loss_pct > 0.0 and day_pnl_pct <= -max_loss_pct:
         return {
             "allowed": False,
             "reason": f"Daily Loss Circuit Breaker tripped ({day_pnl_pct:.2f}% <= -{max_loss_pct:.2f}%)",
             "action": "CIRCUIT_BREAKER",
-            "blacklist": blacklist,
-            "max_open_positions": max_open_positions,
-            "day_pnl_pct": round(day_pnl_pct, 2),
+            **base_meta,
+        }
+
+    if max_heat_pct > 0.0 and heat_pct >= max_heat_pct:
+        return {
+            "allowed": False,
+            "reason": f"Portfolio Heat cap reached ({heat_pct:.2f}% >= {max_heat_pct:.2f}%)",
+            "action": "MAX_HEAT_CAP",
+            **base_meta,
+        }
+
+    if max_sleeve_cap_pct > 0.0 and sleeve_exposure_pct is not None and float(sleeve_exposure_pct) >= max_sleeve_cap_pct:
+        return {
+            "allowed": False,
+            "reason": f"Sleeve exposure cap reached ({float(sleeve_exposure_pct):.1f}% >= {max_sleeve_cap_pct:.1f}%)",
+            "action": "SLEEVE_CAP",
+            **base_meta,
         }
 
     if max_open_positions > 0 and len(positions) >= max_open_positions:
@@ -923,17 +1020,14 @@ def check_entry_guardrails(
             "allowed": False,
             "reason": f"Max Open Positions cap reached ({len(positions)}/{max_open_positions})",
             "action": "MAX_POSITIONS_CAP",
-            "blacklist": blacklist,
-            "max_open_positions": max_open_positions,
-            "day_pnl_pct": round(day_pnl_pct, 2),
+            **base_meta,
         }
 
     return {
         "allowed": True,
         "reason": "OK",
         "action": "OK",
-        "blacklist": blacklist,
-        "max_open_positions": max_open_positions,
-        "day_pnl_pct": round(day_pnl_pct, 2),
+        **base_meta,
     }
+
 

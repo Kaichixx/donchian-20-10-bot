@@ -181,12 +181,22 @@ def analyze_turbo_symbol(
     tp_pct_dec = TP_ATR_MULT * atr_pct_dec
     sl_pct_dec = sl_mult * atr_pct_dec
 
+    vol_series = pd.to_numeric(df["Volume"], errors="coerce").fillna(0.0) if "Volume" in df.columns else pd.Series([0.0] * len(df))
+    adv_dollars = float((close * vol_series).tail(24).mean())
+    sigma_bar = float(close.pct_change().dropna().tail(24).std() or atr_pct_dec * 0.5)
+
     long_turnover = quant_engine.compute_turnover_score(
         p_up=p_up,
         tp_pct=tp_pct_dec,
         sl_pct=sl_pct_dec,
         fee_pct=FEE_PCT,
         hold_hours=EXPECTED_HOLD_HOURS,
+        spread_pct=0.0004,
+        order_notional=25000.0,
+        adv_dollars=max(adv_dollars, 20_000_000.0),
+        sigma_daily=sigma_bar,
+        sigma_trade=atr_pct_dec,
+        sample_n=max(len(df), 32),
     )
     short_turnover = quant_engine.compute_turnover_score(
         p_up=p_down,
@@ -194,6 +204,12 @@ def analyze_turbo_symbol(
         sl_pct=sl_pct_dec,
         fee_pct=FEE_PCT,
         hold_hours=EXPECTED_HOLD_HOURS,
+        spread_pct=0.0004,
+        order_notional=25000.0,
+        adv_dollars=max(adv_dollars, 20_000_000.0),
+        sigma_daily=sigma_bar,
+        sigma_trade=atr_pct_dec,
+        sample_n=max(len(df), 32),
     )
 
     # Pick stronger direction (LONG or SHORT)
@@ -297,7 +313,25 @@ def run_bot(
 
             lev_mult = common.get_env_float("TURBO_MAX_LEVERAGE", MAX_GROSS_EXPOSURE_MULT)
             slot_pct = common.get_env_float("TURBO_MAX_SLOT_PCT", MAX_SINGLE_SLOT_PCT)
-            guard = common.check_entry_guardrails(account, positions, BOT_ID)
+            turbo_sl_mult = max(0.4, common.get_env_float("ATR_STOP_MULT", SL_ATR_MULT))
+            turbo_risk_pct = common.get_env_float("RISK_PER_TRADE_PCT", 2.5)
+            vix_level: float | None = None
+            brief_file = (data_dir or common.DOCS_DATA_DIR) / "bots" / "briefing.json"
+            if brief_file.exists():
+                import json as _json
+
+                try:
+                    raw_b = _json.loads(brief_file.read_text(encoding="utf-8"))
+                    vix_level = float(raw_b.get("vix", {}).get("value") or 0) or None
+                except (OSError, ValueError, TypeError, KeyError):
+                    vix_level = None
+            reg_scale = quant_engine.compute_vix_regime_scale(vix_level)
+            guard = common.check_entry_guardrails(
+                account,
+                positions,
+                BOT_ID,
+                open_orders=orders,
+            )
 
             equity = float(account.get("equity", 0.0) or 0.0)
             buying_power = float(account.get("buying_power", 0.0) or 0.0)
@@ -365,8 +399,27 @@ def run_bot(
                     if active_count >= eff_max_pos:
                         break
 
-                    notional = min(avail_bp, slot_dollars)
-                    qty = int(notional // row["close"])
+                    slot_cap = min(avail_bp, slot_dollars)
+                    atr_abs = float(row["close"]) * (float(row["atr_pct"]) / 100.0)
+                    kelly_cap = quant_engine.compute_fractional_kelly(
+                        row["p_dir"],
+                        TP_ATR_MULT / max(turbo_sl_mult, 0.5),
+                        max_cap=max(slot_pct * lev_mult, 0.5),
+                    )
+                    sized = quant_engine.atr_position_size(
+                        equity=equity,
+                        close=float(row["close"]),
+                        atr=atr_abs,
+                        risk_per_trade_pct=turbo_risk_pct,
+                        sl_atr_mult=turbo_sl_mult,
+                        max_slot_dollars=slot_cap,
+                        fractional=False,
+                        drawdown_scale=guard["drawdown_scale"],
+                        regime_scale=reg_scale,
+                        kelly_cap_pct=max(kelly_cap, 0.15),
+                    )
+                    qty = int(sized["shares"])
+                    notional = float(sized["notional"])
                     if qty < 1 or notional < MIN_ORDER_DOLLARS:
                         continue
 

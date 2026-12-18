@@ -51,6 +51,10 @@ jobs:
           BOT_PAUSED_CRYPTO: ${{ vars.BOT_PAUSED_CRYPTO || 'false' }}
           MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
           MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          MAX_PORTFOLIO_HEAT_PCT: ${{ vars.MAX_PORTFOLIO_HEAT_PCT || '0' }}
+          DRAWDOWN_SCALE_MAX_PCT: ${{ vars.DRAWDOWN_SCALE_MAX_PCT || '0' }}
+          RISK_PER_TRADE_PCT: ${{ vars.RISK_PER_TRADE_PCT || '' }}
+          STALE_DATA_MAX_MINUTES: ${{ vars.STALE_DATA_MAX_MINUTES || '0' }}
           TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
           KALMAN_ENTRY_TRIGGER: ${{ vars.KALMAN_ENTRY_TRIGGER || '' }}
           ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}
@@ -70,6 +74,10 @@ jobs:
           BOT_PAUSED_CRYPTO: ${{ vars.BOT_PAUSED_CRYPTO || 'false' }}
           MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
           MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
+          MAX_PORTFOLIO_HEAT_PCT: ${{ vars.MAX_PORTFOLIO_HEAT_PCT || '0' }}
+          DRAWDOWN_SCALE_MAX_PCT: ${{ vars.DRAWDOWN_SCALE_MAX_PCT || '0' }}
+          RISK_PER_TRADE_PCT: ${{ vars.RISK_PER_TRADE_PCT || '' }}
+          STALE_DATA_MAX_MINUTES: ${{ vars.STALE_DATA_MAX_MINUTES || '0' }}
           TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
           KALMAN_ENTRY_TRIGGER: ${{ vars.KALMAN_ENTRY_TRIGGER || '' }}
           ATR_STOP_MULT: ${{ vars.ATR_STOP_MULT || '' }}

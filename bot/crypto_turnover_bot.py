@@ -187,12 +187,21 @@ def analyze_crypto_pair(
     stop_price = max(last_close * (1.0 - sl_pct_dec), 0.0001)
     tp_price = last_close * (1.0 + tp_pct_dec)
 
+    vol_series = pd.to_numeric(df["Volume"], errors="coerce").fillna(0.0) if "Volume" in df.columns else pd.Series([0.0] * len(df))
+    adv_dollars = float((close * vol_series).tail(24).mean())
+    sigma_bar = float(close.pct_change().dropna().tail(24).std() or atr_pct_dec * 0.5)
     turnover = quant_engine.compute_turnover_score(
         p_up=latest_k["kalman_p"],
         tp_pct=tp_pct_dec,
         sl_pct=sl_pct_dec,
         fee_pct=FEE_PCT,
         hold_hours=EXPECTED_HOLD_HOURS,
+        spread_pct=0.0010,
+        order_notional=15000.0,
+        adv_dollars=max(adv_dollars, 5_000_000.0),
+        sigma_daily=sigma_bar,
+        sigma_trade=atr_pct_dec,
+        sample_n=max(len(df), 32),
     )
 
     bull_regime = last_close > last_ema50
@@ -379,7 +388,17 @@ def run_bot(
                 except (RuntimeError, ValueError, KeyError, TypeError, OSError) as exc:
                     print(f"[CRYPTO WARN] Exit failed for {sym}: {exc}")
 
-        guard = common.check_entry_guardrails(account, positions, BOT_ID)
+        sleeve_exp_pct = (bot_deployed / equity * 100.0) if equity > 0 else 0.0
+        guard = common.check_entry_guardrails(
+            account,
+            positions,
+            BOT_ID,
+            open_orders=norm_orders,
+            sleeve_exposure_pct=sleeve_exp_pct,
+        )
+        crypto_sl_mult = max(0.4, common.get_env_float("ATR_STOP_MULT", SL_ATR_MULT))
+        crypto_risk_pct = common.get_env_float("RISK_PER_TRADE_PCT", 2.5)
+        reg_scale = quant_engine.compute_vix_regime_scale(vix_level)
 
         # 2. Entries in Capital-Turnover Rank order (gated by Guardrails)
         if not guard["allowed"]:
@@ -446,7 +465,25 @@ def run_bot(
                     )
                     break
 
-                notional = min(available_budget, max_slot_dollars, MAX_ORDER_NOTIONAL_DOLLARS)
+                slot_cap = min(available_budget, max_slot_dollars, MAX_ORDER_NOTIONAL_DOLLARS)
+                kelly_cap = quant_engine.compute_fractional_kelly(
+                    row["p_kalman"],
+                    TP_ATR_MULT / max(crypto_sl_mult, 0.5),
+                    max_cap=max(sleeve_pct, 0.5),
+                )
+                sized = quant_engine.atr_position_size(
+                    equity=equity,
+                    close=float(row["close"]),
+                    atr=float(row.get("atr") or float(row["close"]) * 0.02),
+                    risk_per_trade_pct=crypto_risk_pct,
+                    sl_atr_mult=crypto_sl_mult,
+                    max_slot_dollars=slot_cap,
+                    fractional=True,
+                    drawdown_scale=guard["drawdown_scale"],
+                    regime_scale=reg_scale,
+                    kelly_cap_pct=max(kelly_cap, 0.10),
+                )
+                notional = min(float(sized["notional"]), slot_cap)
                 if notional < MIN_ORDER_DOLLARS:
                     trace_entries.append(
                         quant_engine.make_trace_entry(
