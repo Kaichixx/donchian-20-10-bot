@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-18T02:26:17Z",
+  "updated_at": "2026-12-18T07:38:20Z",
   "bots": [
     {
       "id": "turbo_margin",
@@ -50,7 +50,7 @@
       "prefix": null,
       "data_file": "data/bots/briefing.json",
       "status": "ok",
-      "last_run_at": "2026-12-17T22:53:00Z"
+      "last_run_at": "2026-12-18T07:38:20Z"
     }
   ]
 }

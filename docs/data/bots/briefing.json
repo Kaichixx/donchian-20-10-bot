@@ -3,7 +3,7 @@
   "bot_id": "briefing",
   "name": "VIX & Market Briefing",
   "type": "briefing",
-  "updated_at": "2026-12-17T22:53:00Z",
+  "updated_at": "2026-12-18T07:38:20Z",
   "vix": {
     "value": 20.38,
     "change_pct": -14.26,
@@ -49,6 +49,13 @@
   },
   "headlines": [
     {
+      "title": "Nasdaq Futures Ease After Micron Earnings Fail To Impress Following Strong AI Bounce \u2014 NVDA, MU, MRNA, GOOG In Focus",
+      "publisher": "Stocktwits",
+      "link": "https://stocktwits.com/news-articles/markets/equity/nasdaq-futures-ease-after-micron-earnings-fail-to-impress-following-strong-ai-bounce-nvda-mu-mrna-goog-in-focus/cNdd5hjRa26",
+      "published_at": "2026-12-18T00:29:22Z",
+      "symbol": "SPY"
+    },
+    {
       "title": "The Dow\u2019s ETF Pays Monthly. Its Checks Range From $0.11 to $1.41 a Share, and That Matters for Retirees",
       "publisher": "24/7 Wall St.",
       "link": "https://247wallst.com/investing/etf/2026/12/17/the-dows-etf-pays-monthly-its-checks-range-from-0-11-to-1-41-a-share-and-that-matters-for-retirees/",
@@ -63,11 +70,18 @@
       "symbol": "SPY"
     },
     {
-      "title": "CarMax Surged 14% After an Earnings Beat. The Stock Makes Up About 1% of the SPDR S&P Retail ETF",
+      "title": "Balchunas Likens Bitcoin ETF Slump to QQQ in 2002 as Fed Rattles Stocks",
+      "publisher": "BeInCrypto",
+      "link": "https://beincrypto.com/bitcoin-etf-slump-mirrors-qqq-2002/?utm_source=yahoo&utm_medium=syndication",
+      "published_at": "2026-12-18T06:00:00Z",
+      "symbol": "QQQ"
+    },
+    {
+      "title": "CNBC\u2019s Scott Wapner Says the Nasdaq Just Did Something It Hasn\u2019t Done Since 2008",
       "publisher": "24/7 Wall St.",
-      "link": "https://247wallst.com/investing/etf/2026/12/17/carmax-surged-14-after-an-earnings-beat-the-stock-makes-up-about-1-of-the-spdr-sp-retail-etf/",
-      "published_at": "2026-12-17T21:43:56Z",
-      "symbol": "SPY"
+      "link": "https://247wallst.com/investing/2026/12/17/cnbcs-scott-wapner-says-the-nasdaq-just-did-something-it-hasnt-done-since-2008/",
+      "published_at": "2026-12-18T00:07:50Z",
+      "symbol": "QQQ"
     },
     {
       "title": "Exchange-Traded Funds Higher as US Equities Advance After Midday",
@@ -77,31 +91,17 @@
       "symbol": "QQQ"
     },
     {
-      "title": "XLK, QQQ And VOO: Count The Stocks, Not Funds",
-      "publisher": "Trefis",
-      "link": "https://www.trefis.com/stock/xlk/articles/635536/voo-qqq-and-xlk-do-you-own-816-000-of-the-same-three-stocks/2026-12-17",
-      "published_at": "2026-12-17T15:41:50Z",
-      "symbol": "QQQ"
-    },
-    {
-      "title": "CoreWeave Joined QQQ At $118 In June. The Fund Must Sell It Around $47 On Friday",
-      "publisher": "Trefis",
-      "link": "https://www.trefis.com/stock/qqq/articles/635630/coreweave-joined-qqq-at-118-in-june-friday-the-fund-must-sell-near-47/2026-12-17",
-      "published_at": "2026-12-17T15:18:49Z",
-      "symbol": "QQQ"
-    },
-    {
-      "title": "Apple stock could be in serious trouble in 2027 as these risks loom",
-      "publisher": "Yahoo Finance",
-      "link": "https://finance.yahoo.com/markets/article/apple-stock-could-be-in-serious-trouble-in-2027-as-these-risks-loom-115726156.html",
-      "published_at": "2026-12-17T11:57:26Z",
+      "title": "Asian stock markets head into weekend on AI-backed rally",
+      "publisher": "AFP",
+      "link": "https://finance.yahoo.com/markets/world-indices/articles/asian-stock-markets-head-weekend-024227207.html",
+      "published_at": "2026-12-18T02:42:27Z",
       "symbol": "AAPL"
     },
     {
-      "title": "Joel Greenblatt Wrote \u2018The Little Book That Beats the Market.\u2019 His Firm Runs an S&P 500 ETF That Has Averaged About 13% a Year Since 2020",
-      "publisher": "24/7 Wall St.",
-      "link": "https://247wallst.com/investing/etf/2026/12/17/joel-greenblatt-wrote-the-little-book-that-beats-the-market-his-firm-runs-an-sp-500-etf-that-has-averaged-about-13-a-year-since-2020/",
-      "published_at": "2026-12-17T21:33:25Z",
+      "title": "What Micron Technology (MU) Said on Its Q1 Earnings Call",
+      "publisher": "MarketBeat",
+      "link": "https://www.marketbeat.com/instant-alerts/transcript-what-micron-technology-mu-said-on-its-q1-earnings-call-2026-12-17/?utm_source=yahoofinance&utm_medium=yahoofinance",
+      "published_at": "2026-12-18T01:13:05Z",
       "symbol": "AAPL"
     }
   ]
