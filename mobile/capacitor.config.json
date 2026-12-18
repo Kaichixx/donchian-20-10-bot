@@ -1,0 +1,18 @@
+{
+  "appId": "com.kaichixx.tcore",
+  "appName": "T Core",
+  "webDir": "www",
+  "backgroundColor": "#050203",
+  "server": {
+    "url": "https://kaichixx.github.io/donchian-20-10-bot/",
+    "cleartext": false,
+    "allowNavigation": [
+      "kaichixx.github.io",
+      "paper-api.alpaca.markets"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#050203",
+    "allowMixedContent": false
+  }
+}

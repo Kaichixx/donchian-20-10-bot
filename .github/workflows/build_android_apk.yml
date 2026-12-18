@@ -1,0 +1,92 @@
+name: Build T Core Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/**'
+      - 'docs/icons/**'
+      - '.github/workflows/build_android_apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-android-apk
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Python & Pillow
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install Python Pillow
+        run: pip install pillow
+
+      - name: Prepare Capacitor Android project
+        run: |
+          rm -rf mobile/www mobile/android
+          cp -r docs mobile/www
+          cd mobile
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Apply T Core Blood-Red branding
+        run: python3 mobile/apply_branding.py
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Build Android APK
+        run: |
+          cd mobile/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Stage and verify T-Core-android.apk
+        run: |
+          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk T-Core-android.apk
+          test -s T-Core-android.apk
+          ls -lh T-Core-android.apk
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: T-Core-android-apk
+          path: T-Core-android.apk
+
+      - name: Publish T-Core-android.apk to GitHub Release android-latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest T-Core-android.apk --clobber
+          else
+            gh release create android-latest T-Core-android.apk \
+              --title "T Core Android App (APK)" \
+              --notes "Blood-Red T Core Quant HUD Android app (Capacitor 7 wrapper around https://kaichixx.github.io/donchian-20-10-bot/). Install directly on Android; Alpaca Paper keys remain strictly on your device."
+          fi

@@ -4,3 +4,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 PROJECT.md
+mobile/node_modules/
+mobile/android/
+mobile/www/
+*.apk

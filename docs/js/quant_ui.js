@@ -399,7 +399,7 @@ export function renderTickerTapeHtml(telemetry, briefing) {
   }
 
   if (items.length === 0) {
-    items.push(`<span class="hud-ticker-item mono">JARVIS QUANT DESK // TELEMETRY LINK ACTIVE // AWAITING MARKET SCAN</span>`);
+    items.push(`<span class="hud-ticker-item mono">T CORE // TELEMETRY LINK ACTIVE // AWAITING MARKET SCAN</span>`);
   }
 
   const joined = items.join(`<span class="hud-ticker-sep">//</span>`);

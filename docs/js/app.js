@@ -4,7 +4,7 @@
  * public JSON snapshot loading, and safety-locked Control Mode workflows.
  */
 
-import { AlpacaBrowserClient, getDemoSnapshot } from "./alpaca.js?v=20261217g";
+import { AlpacaBrowserClient, getDemoSnapshot } from "./alpaca.js?v=20261217h";
 import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js";
 import {
   attributePositions,
@@ -1036,6 +1036,87 @@ function bindEvents() {
   });
 }
 
+function initPwaAndInstallUi() {
+  const installBtn = el("btn-install-app");
+  const installModal = el("modal-install-app");
+  const closeInstallBtn = el("btn-close-install-modal");
+  const triggerPwaBtn = el("btn-trigger-pwa-install");
+
+  const isStandalone = Boolean(
+    globalThis.matchMedia?.("(display-mode: standalone)")?.matches ||
+      globalThis.navigator?.standalone === true ||
+      globalThis.Capacitor
+  );
+
+  if (isStandalone && installBtn) {
+    installBtn.classList.add("hidden");
+  }
+
+  let deferredPrompt = null;
+
+  globalThis.addEventListener?.("beforeinstallprompt", (ev) => {
+    ev.preventDefault();
+    deferredPrompt = ev;
+    if (triggerPwaBtn && !isStandalone) {
+      triggerPwaBtn.classList.remove("hidden");
+    }
+  });
+
+  globalThis.addEventListener?.("appinstalled", () => {
+    deferredPrompt = null;
+    installBtn?.classList.add("hidden");
+    triggerPwaBtn?.classList.add("hidden");
+    installModal?.classList.add("hidden");
+    showBanner("T Core installed on your home screen!", "success");
+  });
+
+  installBtn?.addEventListener("click", () => {
+    installModal?.classList.remove("hidden");
+  });
+
+  closeInstallBtn?.addEventListener("click", () => {
+    installModal?.classList.add("hidden");
+  });
+
+  installModal?.addEventListener("click", (ev) => {
+    if (ev.target === installModal) {
+      installModal.classList.add("hidden");
+    }
+  });
+
+  triggerPwaBtn?.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    try {
+      await deferredPrompt.prompt();
+      const choice = await deferredPrompt.userChoice;
+      if (choice?.outcome === "accepted") {
+        installModal?.classList.add("hidden");
+      }
+    } catch {
+      // Ignore prompt rejection
+    } finally {
+      deferredPrompt = null;
+      triggerPwaBtn.classList.add("hidden");
+    }
+  });
+
+  const nav = globalThis.navigator;
+  const loc = globalThis.location;
+  if (
+    nav &&
+    "serviceWorker" in nav &&
+    !globalThis.Capacitor &&
+    loc &&
+    (loc.protocol === "https:" || loc.hostname === "localhost")
+  ) {
+    globalThis.addEventListener?.("load", () => {
+      nav.serviceWorker.register("./sw.js").catch(() => {
+        // Non-fatal in restricted environments
+      });
+    });
+  }
+}
+
 function init() {
   // Restore saved refresh interval if present
   try {
@@ -1064,6 +1145,7 @@ function init() {
 
   loadRiskConfig();
   bindEvents();
+  initPwaAndInstallUi();
   updateDualClock();
   state.clockTimer = setInterval(updateDualClock, 1000);
 

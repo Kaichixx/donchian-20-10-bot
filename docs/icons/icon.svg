@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="T Core Icon">
+  <defs>
+    <radialGradient id="tcoreBg" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#3a080f" />
+      <stop offset="55%" stop-color="#140307" />
+      <stop offset="100%" stop-color="#050203" />
+    </radialGradient>
+    <radialGradient id="tcoreGlow" cx="50%" cy="50%" r="40%">
+      <stop offset="0%" stop-color="#ff1e42" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#dc2626" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="tcoreRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff4d6d" />
+      <stop offset="50%" stop-color="#dc2626" />
+      <stop offset="100%" stop-color="#991b1b" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="96" fill="url(#tcoreBg)" />
+  <circle cx="256" cy="256" r="200" fill="url(#tcoreGlow)" />
+
+  <!-- Outer segmented HUD rings -->
+  <circle cx="256" cy="256" r="202" fill="none" stroke="#dc2626" stroke-width="6" stroke-dasharray="48 18 16 18" opacity="0.88" />
+  <circle cx="256" cy="256" r="172" fill="none" stroke="#ff1e42" stroke-width="4" stroke-dasharray="28 14" opacity="0.72" />
+  <circle cx="256" cy="256" r="142" fill="none" stroke="#991b1b" stroke-width="3" opacity="0.85" />
+
+  <!-- HUD tick accents -->
+  <line x1="256" y1="36" x2="256" y2="66" stroke="#ff4d6d" stroke-width="6" stroke-linecap="round" />
+  <line x1="256" y1="446" x2="256" y2="476" stroke="#ff4d6d" stroke-width="6" stroke-linecap="round" />
+  <line x1="36" y1="256" x2="66" y2="256" stroke="#ff4d6d" stroke-width="6" stroke-linecap="round" />
+  <line x1="446" y1="256" x2="476" y2="256" stroke="#ff4d6d" stroke-width="6" stroke-linecap="round" />
+
+  <!-- Crisp geometric T monogram -->
+  <path d="M156 154 H356 V198 H280 V364 H232 V198 H156 Z" fill="#fff1f2" stroke="url(#tcoreRed)" stroke-width="6" stroke-linejoin="round" />
+</svg>

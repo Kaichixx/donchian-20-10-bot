@@ -1,0 +1,13 @@
+{
+  "name": "t-core-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "T Core Android wrapper via Capacitor 7",
+  "dependencies": {
+    "@capacitor/core": "^7.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.2.0",
+    "@capacitor/android": "^7.2.0"
+  }
+}

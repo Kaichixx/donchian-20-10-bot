@@ -2,9 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quant Desk Mission Control</title>
-  <link rel="stylesheet" href="./styles.css?v=20261217g" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050203" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="T Core" />
+  <title>T Core</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css?v=20261217h" />
 </head>
 <body>
   <div class="app-shell">
@@ -18,7 +26,7 @@
               <circle class="jarvis-ring-inner" cx="20" cy="20" r="11" fill="none" stroke="#ff1e42" stroke-width="1.6" stroke-dasharray="6 4" />
               <circle class="jarvis-core-dot" cx="20" cy="20" r="4.5" fill="#fca5a5" />
             </svg>
-            JARVIS // BLOODLINE QUANT HUD
+            T CORE // QUANT HUD
           </h1>
           <span id="mode-badge" class="badge badge-demo">DEMO · MAIN</span>
           <span id="market-status-badge" class="badge badge-closed">MARKET —</span>
@@ -55,6 +63,7 @@
             <button type="button" class="pill-btn" data-account="kai">KAI</button>
           </div>
           <button id="btn-connect-keys" type="button" class="btn btn-primary">Connect Alpaca Keys</button>
+          <button id="btn-install-app" type="button" class="btn">📱 Phone App</button>
           <button id="btn-control-toggle" type="button" class="btn" aria-pressed="false">
             🔒 Read-Only
           </button>
@@ -68,7 +77,7 @@
     <!-- Live Scrolling HUD Ticker Tape -->
     <div id="hud-ticker-container" class="hud-ticker-wrap" aria-label="Live top-ranked quant signals">
       <div class="hud-ticker-track">
-        <span class="hud-ticker-item mono">JARVIS BLOODLINE HUD // INITIALIZING LIVE TELEMETRY LINK...</span>
+        <span class="hud-ticker-item mono">T CORE // INITIALIZING LIVE TELEMETRY LINK...</span>
       </div>
     </div>
 
@@ -464,8 +473,52 @@
     </section>
 
     <footer class="app-footer">
-      Quant Desk Mission Control · Static GitHub Pages SPA · Paper API keys remain strictly in your browser localStorage.
+      T Core · Blood-Red Quant HUD · Paper API keys remain strictly on your device.
     </footer>
+  </div>
+
+  <!-- Install T Core Phone App Modal (Android APK + iOS/Android PWA) -->
+  <div id="modal-install-app" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-install-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-install-title" class="modal-title">Install T Core on Your Phone</h3>
+        <button id="btn-close-install-modal" type="button" class="btn btn-xs" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="privacy-note">
+          Run <strong>T Core</strong> full-screen on your phone with zero browser bar. Paper API keys remain encrypted in your device's local storage.
+        </div>
+
+        <div class="controls-bar" style="justify-content:flex-start;">
+          <a
+            id="link-download-apk"
+            href="https://github.com/Kaichixx/donchian-20-10-bot/releases/latest/download/T-Core-android.apk"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-primary"
+            style="text-decoration:none;"
+          >⬇ Download Android APK (T-Core-android.apk)</a>
+          <button id="btn-trigger-pwa-install" type="button" class="btn hidden">⚡ Install Instant App (PWA)</button>
+        </div>
+
+        <div class="install-steps-grid">
+          <div class="install-step-card">
+            <h4>Android (APK or Chrome)</h4>
+            <ol>
+              <li>Tap <strong>Download Android APK</strong> above and open <code>T-Core-android.apk</code> to install directly.</li>
+              <li>Or in Chrome, tap <strong>⋮ Menu → Install app</strong> (or use Instant App button if shown).</li>
+            </ol>
+          </div>
+          <div class="install-step-card">
+            <h4>iPhone / iPad (Safari)</h4>
+            <ol>
+              <li>Open this page in <strong>Safari</strong> and tap the <strong>Share</strong> button (square + arrow).</li>
+              <li>Scroll down and tap <strong>Add to Home Screen</strong> → <strong>Add</strong> for full-screen <strong>T Core</strong>.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Connect Alpaca Paper Keys Modal -->
@@ -523,6 +576,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261217g"></script>
+  <script type="module" src="./js/app.js?v=20261217h"></script>
 </body>
 </html>

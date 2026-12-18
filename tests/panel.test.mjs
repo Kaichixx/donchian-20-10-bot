@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -701,4 +701,37 @@ test("quant_ui renderers produce valid HTML/SVG and escape untrusted input", () 
   ]);
   assert.ok(cryptoRows.includes("BTC/USD"));
   assert.ok(cryptoRows.includes("BUY"));
+});
+
+// ---------- T Core PWA & Mobile Wrapper Contract Tests ----------
+test("T Core PWA manifest, icons, service worker, index.html, and Capacitor config meet contract", () => {
+  const manifestPath = resolve(ROOT, "docs/manifest.webmanifest");
+  assert.ok(existsSync(manifestPath), "docs/manifest.webmanifest must exist");
+  const pwaManifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  assert.equal(pwaManifest.name, "T Core");
+  assert.equal(pwaManifest.short_name, "T Core");
+  assert.equal(pwaManifest.display, "standalone");
+  assert.ok(Array.isArray(pwaManifest.icons) && pwaManifest.icons.length >= 3);
+  for (const icon of pwaManifest.icons) {
+    const iconFile = resolve(ROOT, "docs", String(icon.src).replace(/^\.\//, ""));
+    assert.ok(existsSync(iconFile), `Missing manifest icon file: ${iconFile}`);
+  }
+
+  const swPath = resolve(ROOT, "docs/sw.js");
+  assert.ok(existsSync(swPath), "docs/sw.js must exist");
+  const swSrc = readFileSync(swPath, "utf8");
+  assert.ok(swSrc.includes("url.origin !== self.location.origin"), "sw.js must skip cross-origin requests");
+
+  const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
+  assert.ok(indexHtml.includes("<title>T Core</title>"));
+  assert.ok(indexHtml.includes("./manifest.webmanifest"));
+  assert.ok(indexHtml.includes("apple-touch-icon"));
+  assert.ok(indexHtml.includes('id="btn-install-app"'));
+  assert.ok(indexHtml.includes('id="modal-install-app"'));
+
+  const capConfigPath = resolve(ROOT, "mobile/capacitor.config.json");
+  assert.ok(existsSync(capConfigPath), "mobile/capacitor.config.json must exist");
+  const capConfig = JSON.parse(readFileSync(capConfigPath, "utf8"));
+  assert.equal(capConfig.appName, "T Core");
+  assert.equal(capConfig.appId, "com.kaichixx.tcore");
 });
