@@ -98,7 +98,33 @@ def apply_branding(android_res_dir: Path, icons_dir: Path) -> None:
                 styles_text = styles_text.replace("</style>", f"{injection}", 1)
             styles_xml.write_text(styles_text, encoding="utf-8")
 
+    # 5. Ensure microphone permissions in AndroidManifest.xml for T Core AI Voice Copilot
+    manifest_xml = android_res_dir.parent / "AndroidManifest.xml"
+    if manifest_xml.exists():
+        ensure_audio_permissions(manifest_xml)
+
     print(f"[BRANDING OK] Applied T Core Blood-Red branding to {android_res_dir}")
+
+
+def ensure_audio_permissions(manifest_xml: Path) -> bool:
+    """Idempotently add RECORD_AUDIO and MODIFY_AUDIO_SETTINGS permissions to AndroidManifest.xml."""
+    text = manifest_xml.read_text(encoding="utf-8")
+    needed = [
+        '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+        '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+    ]
+    missing = [line for line in needed if line not in text]
+    if not missing:
+        return False
+    block = "\n    ".join(missing) + "\n"
+    if "<application" in text:
+        updated = text.replace("<application", f"    {block}\n    <application", 1)
+    elif "</manifest>" in text:
+        updated = text.replace("</manifest>", f"    {block}</manifest>", 1)
+    else:
+        updated = text + "\n" + block
+    manifest_xml.write_text(updated, encoding="utf-8")
+    return True
 
 
 def main() -> int:

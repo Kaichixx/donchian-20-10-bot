@@ -19,6 +19,12 @@ export const STORAGE_KEYS = Object.freeze({
   auditLog: "qd_hud_audit_log",
   tradeNotes: "qd_hud_trade_notes",
   alertRules: "qd_hud_alert_rules",
+  aiProvider: "qd_ai_provider",
+  aiApiKey: "qd_ai_api_key",
+  aiSessionOnly: "qd_ai_key_session_only",
+  aiModel: "qd_ai_model",
+  aiBaseUrl: "qd_ai_base_url",
+  aiVoiceSettings: "qd_ai_voice_settings",
 });
 
 export function normalizeSymbolKey(symbol) {
@@ -726,6 +732,137 @@ export function clearGithubPat(storage, sessionStore = null) {
     storage?.removeItem?.(STORAGE_KEYS.githubPat);
     storage?.removeItem?.(STORAGE_KEYS.githubPatSessionOnly);
     sessionStore?.removeItem?.(STORAGE_KEYS.githubPat);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export const DEFAULT_AI_VOICE_SETTINGS = Object.freeze({
+  autoSpeak: true,
+  handsFree: false,
+  language: "auto",
+  rate: 1.05,
+  voiceName: "",
+  includeLiveContext: true,
+  micEngine: "auto",
+});
+
+export function loadAiConfig(localStore, sessionStore = null) {
+  const provider =
+    String(localStore?.getItem?.(STORAGE_KEYS.aiProvider) || "").trim() === "openai_compat"
+      ? "openai_compat"
+      : "gemini";
+  const defaultModel = provider === "openai_compat" ? "gpt-4o-mini" : "gemini-3.8-flash";
+  const defaultBaseUrl =
+    provider === "openai_compat"
+      ? "https://api.openai.com/v1"
+      : "https://generativelanguage.googleapis.com/v1beta";
+
+  let sessionOnly = false;
+  let apiKey = "";
+  try {
+    sessionOnly = String(localStore?.getItem?.(STORAGE_KEYS.aiSessionOnly) || "0") === "1";
+    const sessKey = String(sessionStore?.getItem?.(STORAGE_KEYS.aiApiKey) || "").trim();
+    const locKey = String(localStore?.getItem?.(STORAGE_KEYS.aiApiKey) || "").trim();
+    apiKey = sessionOnly ? sessKey : locKey || sessKey;
+  } catch {
+    apiKey = "";
+  }
+
+  let model = defaultModel;
+  let baseUrl = defaultBaseUrl;
+  let voice = { ...DEFAULT_AI_VOICE_SETTINGS };
+  try {
+    const savedModel = String(localStore?.getItem?.(STORAGE_KEYS.aiModel) || "").trim();
+    if (savedModel) model = savedModel;
+    const savedBase = String(localStore?.getItem?.(STORAGE_KEYS.aiBaseUrl) || "").trim();
+    if (savedBase) baseUrl = savedBase;
+    const rawVoice = localStore?.getItem?.(STORAGE_KEYS.aiVoiceSettings);
+    if (rawVoice) {
+      const parsed = JSON.parse(rawVoice);
+      if (parsed && typeof parsed === "object") {
+        voice = {
+          autoSpeak: parsed.autoSpeak !== false,
+          handsFree: Boolean(parsed.handsFree),
+          language: ["auto", "en-US", "tr-TR"].includes(parsed.language) ? parsed.language : "auto",
+          rate: Math.max(0.75, Math.min(1.5, safeFloat(parsed.rate, DEFAULT_AI_VOICE_SETTINGS.rate))),
+          voiceName: String(parsed.voiceName || ""),
+          includeLiveContext: parsed.includeLiveContext !== false,
+          micEngine: ["auto", "webspeech", "gemini_audio"].includes(parsed.micEngine)
+            ? parsed.micEngine
+            : "auto",
+        };
+      }
+    }
+  } catch {
+    // Keep defaults on malformed JSON/storage errors
+  }
+
+  return {
+    provider,
+    sessionOnly,
+    apiKey,
+    model,
+    baseUrl,
+    voice,
+  };
+}
+
+export function saveAiConfig(localStore, config = {}, { sessionStore = null } = {}) {
+  try {
+    const provider = config?.provider === "openai_compat" ? "openai_compat" : "gemini";
+    const defaultModel = provider === "openai_compat" ? "gpt-4o-mini" : "gemini-3.8-flash";
+    const defaultBaseUrl =
+      provider === "openai_compat"
+        ? "https://api.openai.com/v1"
+        : "https://generativelanguage.googleapis.com/v1beta";
+    const sessionOnly = Boolean(config?.sessionOnly);
+    const model = String(config?.model || "").trim() || defaultModel;
+    const baseUrl = String(config?.baseUrl || "").trim() || defaultBaseUrl;
+    const vIn = config?.voice && typeof config.voice === "object" ? config.voice : {};
+    const voice = {
+      autoSpeak: vIn.autoSpeak !== false,
+      handsFree: Boolean(vIn.handsFree),
+      language: ["auto", "en-US", "tr-TR"].includes(vIn.language) ? vIn.language : "auto",
+      rate: Math.max(0.75, Math.min(1.5, safeFloat(vIn.rate, DEFAULT_AI_VOICE_SETTINGS.rate))),
+      voiceName: String(vIn.voiceName || ""),
+      includeLiveContext: vIn.includeLiveContext !== false,
+      micEngine: ["auto", "webspeech", "gemini_audio"].includes(vIn.micEngine)
+        ? vIn.micEngine
+        : "auto",
+    };
+
+    localStore?.setItem?.(STORAGE_KEYS.aiProvider, provider);
+    localStore?.setItem?.(STORAGE_KEYS.aiModel, model);
+    localStore?.setItem?.(STORAGE_KEYS.aiBaseUrl, baseUrl);
+    localStore?.setItem?.(STORAGE_KEYS.aiSessionOnly, sessionOnly ? "1" : "0");
+    localStore?.setItem?.(STORAGE_KEYS.aiVoiceSettings, JSON.stringify(voice));
+
+    if (config?.apiKey !== undefined) {
+      const cleanKey = String(config.apiKey || "").trim();
+      if (!cleanKey) {
+        localStore?.removeItem?.(STORAGE_KEYS.aiApiKey);
+        sessionStore?.removeItem?.(STORAGE_KEYS.aiApiKey);
+      } else if (sessionOnly) {
+        if (!sessionStore?.setItem) return false;
+        sessionStore.setItem(STORAGE_KEYS.aiApiKey, cleanKey);
+        localStore?.removeItem?.(STORAGE_KEYS.aiApiKey);
+      } else {
+        if (!localStore?.setItem) return false;
+        localStore.setItem(STORAGE_KEYS.aiApiKey, cleanKey);
+        sessionStore?.removeItem?.(STORAGE_KEYS.aiApiKey);
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearAiCredentials(localStore, sessionStore = null) {
+  try {
+    localStore?.removeItem?.(STORAGE_KEYS.aiApiKey);
+    sessionStore?.removeItem?.(STORAGE_KEYS.aiApiKey);
   } catch {
     // Ignore storage access errors
   }

@@ -754,6 +754,7 @@ import {
 import {
   appendAuditEntry,
   checkCircuitBreaker,
+  clearAiCredentials,
   clearAuditLog,
   clearGithubPat,
   computeLivePortfolioHeat,
@@ -761,11 +762,13 @@ import {
   computeSectorExposure,
   exportAuditCsv,
   exportAuditJson,
+  loadAiConfig,
   loadAuditLog,
   loadGithubPat,
   loadTradeNotes,
   normalizeSymbolKey,
   pairClosedTradesForJournal,
+  saveAiConfig,
   saveGithubPat,
   saveTradeNote,
 } from "../docs/js/state.js";
@@ -778,6 +781,16 @@ import {
   renderTradeJournalHtml,
   renderWalkForwardHeatmapHtml,
 } from "../docs/js/evidence_ui.js";
+import {
+  AiAssistantClient,
+  buildHudContextSummary,
+  buildSystemInstruction,
+  detectSpeechLang,
+  extractSuggestedTicketAction,
+  prepareTextForSpeech,
+  renderAiMessagesHtml,
+  sanitizeAiBaseUrl,
+} from "../docs/js/ai_assistant.js";
 
 test("computeOrderImpact and checkCircuitBreaker validate risk math cleanly", () => {
   const impShares = computeOrderImpact({
@@ -1013,12 +1026,12 @@ test("GitHubActionsClient syncs variables (PATCH->404->POST), triggers workflows
   assert.ok(orchHtml.includes('data-action="run-workflow"'));
 });
 
-test("Execution Terminal DOM IDs and v4 service worker contract match", () => {
+test("Execution Terminal DOM IDs and v5 service worker contract match", () => {
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
   const swSrc = readFileSync(resolve(ROOT, "docs/sw.js"), "utf8");
   const appSrc = readFileSync(resolve(ROOT, "docs/js/app.js"), "utf8");
-  assert.ok(swSrc.includes("t-core-hud-v4"));
-  assert.ok(indexHtml.includes("?v=20261218a"));
+  assert.ok(swSrc.includes("t-core-hud-v5"));
+  assert.ok(indexHtml.includes("?v=20261218b"));
   assert.equal(/<(script|link)[^>]+https?:\/\//i.test(indexHtml), false);
 
   for (const id of [
@@ -1050,6 +1063,18 @@ test("Execution Terminal DOM IDs and v4 service worker contract match", () => {
     "slider-risk-pct",
     "input-max-heat",
     "input-dd-scale",
+    "btn-ai-copilot",
+    "ai-copilot-card",
+    "ai-voice-orb",
+    "btn-ai-talk",
+    "btn-ai-handsfree",
+    "btn-ai-stop-voice",
+    "btn-ai-link-key",
+    "form-ai-chat",
+    "modal-ai-link",
+    "form-ai-link",
+    "input-ai-api-key",
+    "chk-ai-session-only",
   ]) {
     assert.ok(indexHtml.includes(`id="${id}"`), `Missing execution terminal DOM id="${id}"`);
   }
@@ -1328,6 +1353,211 @@ test("renderResearchLibraryHtml renders OOS proofs, verdicts, papers and blocks 
   assert.equal(html.includes("<script>bad"), false);
   assert.equal(html.includes("javascript:alert"), false);
 });
+
+test("saveAiConfig / loadAiConfig / clearAiCredentials isolate sessionOnly keys and preserve voice settings", () => {
+  const mkStore = () => {
+    const m = new Map();
+    return {
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: (k) => m.delete(k),
+    };
+  };
+  const local = mkStore();
+  const sess = mkStore();
+
+  assert.equal(
+    saveAiConfig(
+      local,
+      {
+        provider: "gemini",
+        apiKey: "AIza_secret_test_key_1234",
+        sessionOnly: true,
+        model: "gemini-4-hydrogen",
+        voice: { language: "tr-TR", handsFree: true, rate: 1.15 },
+      },
+      { sessionStore: sess }
+    ),
+    true
+  );
+
+  // Secret must ONLY live in sessionStore when sessionOnly=true
+  assert.equal(local.getItem("qd_ai_api_key"), null);
+  assert.equal(sess.getItem("qd_ai_api_key"), "AIza_secret_test_key_1234");
+  const loadedSess = loadAiConfig(local, sess);
+  assert.equal(loadedSess.apiKey, "AIza_secret_test_key_1234");
+  assert.equal(loadedSess.sessionOnly, true);
+  assert.equal(loadedSess.model, "gemini-4-hydrogen");
+  assert.equal(loadedSess.voice.language, "tr-TR");
+  assert.equal(loadedSess.voice.handsFree, true);
+
+  // Switching to persistent local storage wipes sessionStore copy
+  saveAiConfig(
+    local,
+    {
+      provider: "openai_compat",
+      apiKey: "sk-persistent-9876",
+      sessionOnly: false,
+      model: "gpt-4o-mini",
+      baseUrl: "https://api.openai.com/v1",
+      voice: { language: "en-US", handsFree: false, rate: 1.0 },
+    },
+    { sessionStore: sess }
+  );
+  assert.equal(sess.getItem("qd_ai_api_key"), null);
+  assert.equal(loadAiConfig(local, sess).apiKey, "sk-persistent-9876");
+
+  clearAiCredentials(local, sess);
+  const afterClear = loadAiConfig(local, sess);
+  assert.equal(afterClear.apiKey, "");
+  assert.equal(afterClear.voice.language, "en-US");
+});
+
+test("AiAssistantClient calls Gemini & OpenAI-compat safely, sends audio inlineData, redacts secrets, and validates URLs", async () => {
+  assert.equal(sanitizeAiBaseUrl("https://generativelanguage.googleapis.com/v1beta/"), "https://generativelanguage.googleapis.com/v1beta");
+  assert.equal(sanitizeAiBaseUrl("http://localhost:11434/v1/"), "http://localhost:11434/v1");
+  assert.equal(sanitizeAiBaseUrl("javascript:alert(1)", "https://fallback.example/v1"), "https://fallback.example/v1");
+  assert.equal(sanitizeAiBaseUrl("http://evil.example.com/v1", "https://fallback.example/v1"), "https://fallback.example/v1");
+
+  const calls = [];
+  const geminiSecret = "AIzaSuperSecretGeminiKey999";
+  const mockFetch = async (url, opts) => {
+    calls.push({ url, method: opts.method, headers: opts.headers, body: opts.body ? JSON.parse(opts.body) : null });
+    if (url.includes("/models?") || url.endsWith("/models")) {
+      return {
+        status: 200,
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            models: [
+              { name: "models/gemini-3.8-flash", displayName: "Gemini 3.8 Flash", supportedGenerationMethods: ["generateContent"] },
+              { name: "models/embedding-001", displayName: "Embedding", supportedGenerationMethods: ["embedContent"] },
+            ],
+          }),
+      };
+    }
+    if (url.includes("trigger-err")) {
+      return {
+        status: 403,
+        ok: false,
+        text: async () => JSON.stringify({ error: { message: `Denied for ${geminiSecret}` } }),
+      };
+    }
+    if (url.includes("chat/completions")) {
+      return {
+        status: 200,
+        ok: true,
+        text: async () => JSON.stringify({ choices: [{ message: { content: "OpenAI-compat ok." } }] }),
+      };
+    }
+    return {
+      status: 200,
+      ok: true,
+      text: async () =>
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { thought: true, text: "internal reasoning should not speak" },
+                  { text: "NVDA trend intact. [TICKET symbol=nvda side=BUY]" },
+                ],
+              },
+            },
+          ],
+        }),
+    };
+  };
+
+  const gem = new AiAssistantClient({ provider: "gemini", apiKey: geminiSecret, model: "gemini-3.8-flash", fetchImpl: mockFetch });
+  const models = await gem.listModels();
+  assert.equal(models.length, 1);
+  assert.equal(models[0].id, "gemini-3.8-flash");
+  assert.equal(calls[0].headers["x-goog-api-key"], geminiSecret);
+  assert.equal(calls[0].url.includes(geminiSecret), false);
+
+  const reply = await gem.sendMessage({
+    messages: [{ role: "user", text: "What about NVDA?" }],
+    systemPrompt: "SYSTEM",
+    audioData: "data:audio/webm;base64,ZmFrZWF1ZGlv",
+    audioMimeType: "audio/webm;codecs=opus",
+  });
+  assert.equal(reply.text, "NVDA trend intact. [TICKET symbol=nvda side=BUY]");
+  const reqBody = calls[1].body;
+  assert.equal(reqBody.systemInstruction.parts[0].text, "SYSTEM");
+  assert.equal(reqBody.contents[0].parts[1].inlineData.mimeType, "audio/webm");
+  assert.equal(reqBody.contents[0].parts[1].inlineData.data, "ZmFrZWF1ZGlv");
+
+  const errClient = new AiAssistantClient({
+    provider: "gemini",
+    apiKey: geminiSecret,
+    model: "trigger-err",
+    fetchImpl: mockFetch,
+  });
+  await assert.rejects(
+    () => errClient.sendMessage({ messages: [{ role: "user", text: "hi" }] }),
+    (err) => err.message.includes("[REDACTED_AI_KEY]") && !err.message.includes(geminiSecret)
+  );
+
+  const oai = new AiAssistantClient({
+    provider: "openai_compat",
+    apiKey: "sk-test-oai-1234",
+    model: "gpt-4o-mini",
+    fetchImpl: mockFetch,
+  });
+  const oaiReply = await oai.sendMessage({ messages: [{ role: "user", text: "hi" }], systemPrompt: "SYS" });
+  assert.equal(oaiReply.text, "OpenAI-compat ok.");
+  assert.equal(calls[calls.length - 1].headers.Authorization, "Bearer sk-test-oai-1234");
+});
+
+test("AI telemetry summary, speech helpers, ticket parser, and thread renderer work safely", () => {
+  const summary = buildHudContextSummary({
+    mode: "live",
+    activeAccount: "kai",
+    account: { equity: "1025000", last_equity: "1000000", buying_power: "2400000", cash: "450000" },
+    attributedPositions: [{ symbol: "NVDA", side: "long", qty: 100, avgEntryPrice: 130, currentPrice: 140, unrealizedPl: 1000, unrealizedPlpc: 0.077, stopPrice: 125, tpPrice: 165, bots: ["donchian"] }],
+    orders: [],
+    riskConfig: { label: "FULL FORCE", leverage: 3, slotPct: 35, pausedBots: { mean_reversion: true } },
+    portfolioHeat: { heatPct: 2.1, totalRiskUsd: 21500, whatIfAllStopsHitUsd: 15000, whatIfAllStopsHitPct: 1.46, stoppedCount: 1, unstoppedCount: 0 },
+    publicData: {
+      briefing: { date: "2026-12-18", vix: { close: 18.4 }, regime: "RISK ON", news: [{ title: "Fed steady" }] },
+      evidence: {
+        calibration: { platt_brier: 0.248, meta_brier: 0.264 },
+        research_lab: {
+          gmm_regime: { current_regime: "Crisis", current_risk_scale: 0.35 },
+          overfitting_pbo: { donchian: { pbo_pct: 78.6 }, mean_reversion: { pbo_pct: 50.0 } },
+          side_by_side: [{ domain: "Portfolio Allocation", research_name: "HRP", research_sharpe: 1.32, baseline_sharpe: 0.12, verdict: "READY TO PROMOTE" }],
+        },
+      },
+    },
+  });
+  assert.ok(summary.includes("LIVE · KAI"));
+  assert.ok(summary.includes("NVDA"));
+  assert.ok(summary.includes("READY TO PROMOTE"));
+  assert.equal(summary.includes("PKTEST"), false);
+
+  const sysPrompt = buildSystemInstruction(summary, { voiceMode: true, language: "tr-TR" });
+  assert.ok(sysPrompt.includes("VOICE OUTPUT MODE"));
+  assert.ok(sysPrompt.includes("Turkish"));
+
+  assert.equal(detectSpeechLang("Bugün hesap ve risk özeti nedir?", "auto"), "tr-TR");
+  assert.equal(detectSpeechLang("Give me a quick risk briefing.", "auto"), "en-US");
+  assert.equal(prepareTextForSpeech("**Alert:** Buy [NVDA](https://x) now [TICKET symbol=NVDA side=buy]"), "Alert: Buy NVDA now");
+  assert.deepEqual(extractSuggestedTicketAction("Prep order [TICKET symbol=btc/usd side=SHORT]"), { symbol: "BTC/USD", side: "short" });
+
+  const threadHtml = renderAiMessagesHtml([
+    { role: "user", text: "<script>alert(1)</script>", tsLabel: "10:00" },
+    { role: "assistant", text: 'Use <img src=x onerror=alert(1)> cautiously [TICKET symbol=SPY side=buy]', model: "gemini-3.8-flash", tsLabel: "10:01" },
+  ]);
+  assert.equal(threadHtml.includes("<script>"), false);
+  assert.equal(threadHtml.includes("<img src=x"), false);
+  assert.ok(threadHtml.includes("&lt;script&gt;"));
+  assert.ok(threadHtml.includes('data-action="ai-load-ticket"'));
+  assert.ok(threadHtml.includes('data-symbol="SPY"'));
+  assert.ok(threadHtml.includes('data-side="buy"'));
+  assert.equal(threadHtml.includes("[TICKET symbol=SPY"), false);
+});
+
 
 
 

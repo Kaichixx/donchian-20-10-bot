@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261218a" />
+  <link rel="stylesheet" href="./styles.css?v=20261218b" />
 </head>
 <body>
   <div class="app-shell">
@@ -64,6 +64,7 @@
           </div>
           <button id="btn-connect-keys" type="button" class="btn btn-primary">Connect Alpaca Keys</button>
           <button id="btn-github-sync" type="button" class="btn" title="Connect GitHub Personal Access Token for 1-click remote sync &amp; bot triggers">⚙ GitHub Sync</button>
+          <button id="btn-ai-copilot" type="button" class="btn" title="Open T Core AI Voice Copilot (Gemini / LLM)">🎙 AI Copilot</button>
           <button id="btn-sound-alerts" type="button" class="btn" aria-pressed="true" title="Toggle live fill &amp; breaker alerts">🔔 Alerts ON</button>
           <button id="btn-alert-rules" type="button" class="btn" title="Configure per-event alert rules">⚡ Rules</button>
           <button id="btn-audit-log" type="button" class="btn" title="View &amp; export HUD audit log">📋 Audit</button>
@@ -131,6 +132,101 @@
         <span id="kpi-sleeve" class="kpi-value num" style="font-size:1.0rem;color:#ff4d6d;">FULL FORCE (3.0x)</span>
         <span id="kpi-force-sub" class="kpi-sub">Turbo L/S · Crypto · Donchian · MR</span>
       </article>
+    </section>
+
+    <!-- AI Voice Copilot · Jarvis Link (Gemini / Custom LLM) -->
+    <section id="ai-copilot-card" class="card ai-copilot-card" aria-labelledby="heading-ai-copilot">
+      <div class="card-header" style="flex-wrap:wrap;gap:8px;">
+        <div class="card-title-group">
+          <h2 id="heading-ai-copilot" class="card-title">T Core AI Voice Copilot · Jarvis Link</h2>
+          <span id="ai-status-badge" class="badge badge-demo">UNLINKED · VOICE READY</span>
+        </div>
+        <div class="controls-bar" style="flex-wrap:wrap;">
+          <button id="btn-ai-link-key" type="button" class="btn btn-xs btn-primary">⚙ Link Gemini / AI</button>
+          <button id="btn-ai-clear-chat" type="button" class="btn btn-xs">Clear</button>
+          <button id="btn-toggle-ai-card" type="button" class="btn btn-xs" aria-expanded="true">▴ Collapse</button>
+        </div>
+      </div>
+
+      <div id="ai-copilot-body" class="card-body">
+        <div id="ai-voice-stage" class="ai-voice-stage">
+          <div class="ai-orb-group">
+            <div id="ai-voice-orb" class="ai-voice-orb is-idle" aria-hidden="true">
+              <svg class="ai-orb-svg" viewBox="0 0 48 48">
+                <circle class="ai-orb-ring-outer" cx="24" cy="24" r="20" fill="none" stroke="#ef4444" stroke-width="1.6" stroke-dasharray="12 6" />
+                <circle class="ai-orb-ring-inner" cx="24" cy="24" r="13" fill="none" stroke="#ff4d6d" stroke-width="1.6" stroke-dasharray="7 5" />
+                <circle cx="24" cy="24" r="5" fill="#fecaca" />
+              </svg>
+            </div>
+            <div class="ai-voice-status-meta">
+              <div id="ai-voice-state-text" class="ai-voice-state-text mono">READY · LINK GEMINI TO SPEAK</div>
+              <div id="ai-interim-transcript" class="ai-interim-transcript mono">Tap Talk, enable Hands-Free, or ask a question below.</div>
+              <div class="ai-eq-bars" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ai-voice-controls">
+            <button id="btn-ai-talk" type="button" class="btn btn-primary ai-pulse-btn">🎙 Tap to Talk</button>
+            <button id="btn-ai-handsfree" type="button" class="btn" aria-pressed="false" title="Continuous turn-taking voice conversation">📞 Hands-Free</button>
+            <button id="btn-ai-stop-voice" type="button" class="btn btn-danger hidden">⏹ Stop</button>
+            <button id="btn-ai-autospeak" type="button" class="btn" aria-pressed="true" title="Automatically speak Jarvis replies aloud">🔊 Voice ON</button>
+          </div>
+        </div>
+
+        <div class="ai-controls-strip" aria-label="AI Voice and context settings">
+          <label class="guardrail-field">
+            <span>Voice Language</span>
+            <select id="select-ai-lang" class="select-control">
+              <option value="auto" selected>Auto (EN / TR)</option>
+              <option value="en-US">English (US)</option>
+              <option value="tr-TR">Türkçe (TR)</option>
+            </select>
+          </label>
+          <label class="guardrail-field">
+            <span>Mic Engine</span>
+            <select id="select-ai-mic-engine" class="select-control">
+              <option value="auto" selected>Auto Best (Live / Audio)</option>
+              <option value="webspeech">Web Speech Live</option>
+              <option value="gemini_audio">Gemini Native Audio</option>
+            </select>
+          </label>
+          <label class="guardrail-field">
+            <span>TTS Voice</span>
+            <select id="select-ai-tts-voice" class="select-control">
+              <option value="">System Default Voice</option>
+            </select>
+          </label>
+          <label class="risk-slider-box">
+            <div class="risk-slider-head">
+              <span>Voice Speed</span>
+              <strong id="val-ai-rate" class="mono">1.05x</strong>
+            </div>
+            <input id="slider-ai-rate" type="range" min="0.80" max="1.35" step="0.05" value="1.05" class="blood-slider" />
+          </label>
+          <label class="checkbox-row" for="chk-ai-live-context" style="align-self:center;padding:4px 6px;">
+            <input id="chk-ai-live-context" type="checkbox" checked />
+            <span>Live Portfolio &amp; Research Context</span>
+          </label>
+        </div>
+
+        <div id="ai-quick-prompts" class="ai-quick-prompts" role="group" aria-label="Quick quant voice prompts">
+          <button type="button" class="pill-btn" data-ai-prompt="briefing">20s Voice Briefing</button>
+          <button type="button" class="pill-btn" data-ai-prompt="risk_audit">Risk &amp; Unstopped Audit</button>
+          <button type="button" class="pill-btn" data-ai-prompt="top_signals">Top Ranked Signals</button>
+          <button type="button" class="pill-btn" data-ai-prompt="research_proof">Research OOS Proof</button>
+        </div>
+
+        <div id="ai-chat-thread" class="ai-chat-thread" aria-live="polite">
+          <div class="empty-state">Tap <strong>🎙 Tap to Talk</strong> or type below. Ask Jarvis about your equity, open risk, signals, or OOS Research Library verdicts.</div>
+        </div>
+
+        <form id="form-ai-chat" class="ai-chat-form" autocomplete="off">
+          <input id="input-ai-prompt" type="text" class="input-control" placeholder="Ask Jarvis anything about your accounts, risk, or signals..." />
+          <button id="btn-ai-send" type="submit" class="btn btn-primary">Send</button>
+        </form>
+      </div>
     </section>
 
     <!-- Force & Risk Pressure Control Panel -->
@@ -943,6 +1039,60 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261218a"></script>
+  <!-- AI Voice Copilot · Gemini & Custom LLM Link Modal -->
+  <div id="modal-ai-link" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-ai-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-ai-title" class="modal-title">Link Gemini / AI Voice Copilot</h3>
+        <button id="btn-close-ai-modal" type="button" class="btn btn-xs" aria-label="Close modal">✕</button>
+      </div>
+      <form id="form-ai-link" class="modal-body" autocomplete="off">
+        <div class="privacy-note">
+          Your API key stays strictly inside your browser storage and is sent <strong>only</strong> to Google AI Studio or your chosen endpoint via request headers. Live portfolio snapshots (no keys) are shared only when <em>Live Portfolio &amp; Research Context</em> is checked.
+          <div style="margin-top:6px;">
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="btn btn-xs" style="text-decoration:none;">Get Free Gemini API Key (Google AI Studio) ↗</a>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="select-ai-provider">AI Provider</label>
+          <select id="select-ai-provider" class="select-control">
+            <option value="gemini">Google Gemini (AI Studio)</option>
+            <option value="openai_compat">OpenAI / OpenRouter / Custom API</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="input-ai-api-key">API Key</label>
+          <input id="input-ai-api-key" type="password" class="input-control mono" placeholder="AIza... or sk-..." />
+        </div>
+        <label class="checkbox-row" for="chk-ai-session-only">
+          <input id="chk-ai-session-only" type="checkbox" />
+          <span>Session-only storage (store key in <code>sessionStorage</code> instead of <code>localStorage</code>; wiped when tab closes)</span>
+        </label>
+        <div class="form-field">
+          <label for="select-ai-model">Model</label>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <select id="select-ai-model" class="select-control" style="flex:1;"></select>
+            <button id="btn-ai-fetch-models" type="button" class="btn btn-xs">↻ Fetch Models</button>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="input-ai-custom-model">Custom Model ID (optional — overrides dropdown if filled)</label>
+          <input id="input-ai-custom-model" type="text" class="input-control mono" placeholder="e.g. gemini-3.8-flash or gemini-4-hydrogen" />
+        </div>
+        <div id="ai-baseurl-wrap" class="form-field">
+          <label for="input-ai-base-url">API Base URL</label>
+          <input id="input-ai-base-url" type="url" class="input-control mono" placeholder="https://generativelanguage.googleapis.com/v1beta" />
+        </div>
+        <div id="ai-link-error" class="modal-error hidden" role="alert"></div>
+        <div id="ai-link-success" class="confirm-details mono hidden" role="status"></div>
+        <div class="modal-actions" style="padding: 8px 0 0; border-top: none;">
+          <button id="btn-clear-ai-key" type="button" class="btn btn-danger">Clear Key</button>
+          <button id="btn-save-ai-link" type="submit" class="btn btn-primary">Save &amp; Test Link</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js?v=20261218b"></script>
 </body>
 </html>
