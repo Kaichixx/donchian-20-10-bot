@@ -3,7 +3,7 @@
   "bot_id": "briefing",
   "name": "VIX & Market Briefing",
   "type": "briefing",
-  "updated_at": "2026-12-18T08:13:52Z",
+  "updated_at": "2026-12-18T19:13:30Z",
   "vix": {
     "value": 20.38,
     "change_pct": -14.26,
@@ -49,59 +49,59 @@
   },
   "headlines": [
     {
-      "title": "Nasdaq Futures Ease After Micron Earnings Fail To Impress Following Strong AI Bounce \u2014 NVDA, MU, MRNA, GOOG In Focus",
-      "publisher": "Stocktwits",
-      "link": "https://stocktwits.com/news-articles/markets/equity/nasdaq-futures-ease-after-micron-earnings-fail-to-impress-following-strong-ai-bounce-nvda-mu-mrna-goog-in-focus/cNdd5hjRa26",
-      "published_at": "2026-12-18T00:29:22Z",
+      "title": "QQQ Beat SPY In Five Years Despite 35% Fall",
+      "publisher": "Trefis",
+      "link": "https://www.trefis.com/stock/qqq/articles/635532/1-million-in-qqq-five-years-ago-what-is-it-worth-now-2/2026-12-18",
+      "published_at": "2026-12-18T18:31:51Z",
       "symbol": "SPY"
     },
     {
-      "title": "The Dow\u2019s ETF Pays Monthly. Its Checks Range From $0.11 to $1.41 a Share, and That Matters for Retirees",
+      "title": "The Fed\u2019s Hammack Sees \u201ca Few More\u201d Rate Hikes in 2027",
       "publisher": "24/7 Wall St.",
-      "link": "https://247wallst.com/investing/etf/2026/12/17/the-dows-etf-pays-monthly-its-checks-range-from-0-11-to-1-41-a-share-and-that-matters-for-retirees/",
-      "published_at": "2026-12-17T22:33:07Z",
+      "link": "https://247wallst.com/investing/2026/12/18/the-feds-hammack-sees-a-few-more-rate-hikes-in-2027/",
+      "published_at": "2026-12-18T17:43:09Z",
       "symbol": "SPY"
     },
     {
-      "title": "CNBC\u2019s Joe Terranova Says the Best Investors Can Hope for Right Now Is Market Stabilization",
-      "publisher": "24/7 Wall St.",
-      "link": "https://247wallst.com/investing/2026/12/17/cnbcs-joe-terranova-says-the-best-investors-can-hope-for-right-now-is-market-stabilization/",
-      "published_at": "2026-12-17T22:07:56Z",
+      "title": "Defined Outcome ETF (TAPR) Hits New 52-Week High",
+      "publisher": "Zacks",
+      "link": "https://finance.yahoo.com/markets/options/articles/defined-outcome-etf-tapr-hits-163400554.html",
+      "published_at": "2026-12-18T16:34:00Z",
       "symbol": "SPY"
     },
     {
-      "title": "Balchunas Likens Bitcoin ETF Slump to QQQ in 2002 as Fed Rattles Stocks",
-      "publisher": "BeInCrypto",
-      "link": "https://beincrypto.com/bitcoin-etf-slump-mirrors-qqq-2002/?utm_source=yahoo&utm_medium=syndication",
-      "published_at": "2026-12-18T06:00:00Z",
+      "title": "Stock Market Today: Dow Jumps 600 Points As Cisco Hits All-Time High; Tesla Makes Bullish Move (Live Coverage)",
+      "publisher": "Investor's Business Daily",
+      "link": "https://www.investors.com/market-trend/stock-market-today/dow-jones-sp500-nasdaq-inflation-survey-micron-stock-mu-earnings/?src=A00220&yptr=yahoo",
+      "published_at": "2026-12-18T18:21:19Z",
       "symbol": "QQQ"
     },
     {
-      "title": "CNBC\u2019s Scott Wapner Says the Nasdaq Just Did Something It Hasn\u2019t Done Since 2008",
-      "publisher": "24/7 Wall St.",
-      "link": "https://247wallst.com/investing/2026/12/17/cnbcs-scott-wapner-says-the-nasdaq-just-did-something-it-hasnt-done-since-2008/",
-      "published_at": "2026-12-18T00:07:50Z",
-      "symbol": "QQQ"
-    },
-    {
-      "title": "Exchange-Traded Funds Higher as US Equities Advance After Midday",
+      "title": "Exchange-Traded Funds Advance as US Equities Rise After Midday",
       "publisher": "MT Newswires",
-      "link": "https://finance.yahoo.com/markets/stocks/articles/exchange-traded-funds-higher-us-181413943.html",
-      "published_at": "2026-12-17T18:14:13Z",
+      "link": "https://finance.yahoo.com/markets/stocks/articles/exchange-traded-funds-advance-us-180811122.html",
+      "published_at": "2026-12-18T18:08:11Z",
       "symbol": "QQQ"
     },
     {
-      "title": "Asian stock markets head into weekend on AI-backed rally",
-      "publisher": "AFP",
-      "link": "https://finance.yahoo.com/markets/world-indices/articles/asian-stock-markets-head-weekend-024227207.html",
-      "published_at": "2026-12-18T07:41:17Z",
+      "title": "How you might qualify for Apple's iPhone settlement",
+      "publisher": "USA TODAY",
+      "link": "https://finance.yahoo.com/video/might-qualify-apples-iphone-settlement-185608924.html",
+      "published_at": "2026-12-18T18:56:08Z",
       "symbol": "AAPL"
     },
     {
-      "title": "What Micron Technology (MU) Said on Its Q1 Earnings Call",
-      "publisher": "MarketBeat",
-      "link": "https://www.marketbeat.com/instant-alerts/transcript-what-micron-technology-mu-said-on-its-q1-earnings-call-2026-12-17/?utm_source=yahoofinance&utm_medium=yahoofinance",
-      "published_at": "2026-12-18T01:13:05Z",
+      "title": "MoffettNathanson Flags Growing Risks for Apple Stock in 2027",
+      "publisher": "GuruFocus.com",
+      "link": "https://finance.yahoo.com/markets/stocks/articles/moffettnathanson-flags-growing-risks-apple-180752372.html",
+      "published_at": "2026-12-18T18:07:52Z",
+      "symbol": "AAPL"
+    },
+    {
+      "title": "Wall Street stocks rally rolls on",
+      "publisher": "AFP",
+      "link": "https://finance.yahoo.com/markets/world-indices/articles/asian-stock-markets-head-weekend-024227207.html",
+      "published_at": "2026-12-18T17:08:32Z",
       "symbol": "AAPL"
     }
   ]
