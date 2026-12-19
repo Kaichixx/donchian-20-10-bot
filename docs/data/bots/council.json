@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-19T09:43:29Z",
+  "updated_at": "2026-12-19T09:44:12Z",
   "status": "awaiting_keys",
   "provider": "gemini",
   "models": {

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-19T09:43:29Z",
+  "updated_at": "2026-12-19T09:44:12Z",
   "bots": [
     {
       "id": "turbo_margin",
@@ -10,7 +10,7 @@
       "prefix": "turbo_",
       "data_file": "data/bots/turbo_margin.json",
       "status": "ok",
-      "last_run_at": "2026-12-18T19:42:46Z"
+      "last_run_at": "2026-12-18T21:58:14Z"
     },
     {
       "id": "crypto_turnover",
@@ -20,7 +20,7 @@
       "prefix": "crypto_",
       "data_file": "data/bots/crypto_turnover.json",
       "status": "ok",
-      "last_run_at": "2026-12-18T19:42:51Z"
+      "last_run_at": "2026-12-19T06:22:13Z"
     },
     {
       "id": "donchian",
@@ -47,7 +47,7 @@
       "name": "7-Agent AI Council",
       "type": "agent_council",
       "data_file": "data/bots/council.json",
-      "updated_at": "2026-12-19T09:43:29Z",
+      "updated_at": "2026-12-19T09:44:12Z",
       "status": "awaiting_keys",
       "summary": {
         "proposals_count": 0,
