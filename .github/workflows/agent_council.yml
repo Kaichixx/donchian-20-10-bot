@@ -60,9 +60,9 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           COUNCIL_PROVIDER: ${{ vars.COUNCIL_PROVIDER || 'gemini' }}
-          COUNCIL_RESEARCH_MODEL: ${{ vars.COUNCIL_RESEARCH_MODEL || 'gemini-4-neon' }}
-          COUNCIL_AGENT_MODEL: ${{ vars.COUNCIL_AGENT_MODEL || 'gemini-4-neon' }}
-          COUNCIL_JUDGE_MODEL: ${{ vars.COUNCIL_JUDGE_MODEL || 'gemini-4-carbon' }}
+          COUNCIL_RESEARCH_MODEL: ${{ vars.COUNCIL_RESEARCH_MODEL || 'gemini-4-hydrogen' }}
+          COUNCIL_AGENT_MODEL: ${{ vars.COUNCIL_AGENT_MODEL || 'gemini-4-hydrogen' }}
+          COUNCIL_JUDGE_MODEL: ${{ vars.COUNCIL_JUDGE_MODEL || 'gemini-3.8-flash' }}
           BOT_PAUSED_COUNCIL: ${{ vars.BOT_PAUSED_COUNCIL || 'false' }}
           COUNCIL_RISK_PER_TRADE_PCT: ${{ vars.COUNCIL_RISK_PER_TRADE_PCT || '1.0' }}
           COUNCIL_MAX_SLOT_PCT: ${{ vars.COUNCIL_MAX_SLOT_PCT || '0.20' }}

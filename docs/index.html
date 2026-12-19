@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261219a" />
+  <link rel="stylesheet" href="./styles.css?v=20261219b" />
 </head>
 <body class="has-sidebar">
   <div class="app-shell">
@@ -473,7 +473,7 @@
           <div class="form-field">
             <label for="select-council-provider">LLM Provider</label>
             <select id="select-council-provider" class="select-control">
-              <option value="gemini" selected>Google Gemini 4 (Neon + Carbon)</option>
+              <option value="gemini" selected>Google Gemini (Free Tier · Hydrogen + 3.8 Flash)</option>
               <option value="openai">OpenAI (GPT-6.3 Astra)</option>
               <option value="anthropic">Anthropic (Claude Opus 5.5)</option>
               <option value="openrouter">OpenRouter (Multi-Model Mix)</option>
@@ -481,11 +481,11 @@
           </div>
           <div class="form-field">
             <label for="input-council-agent-model">Research &amp; 5 Proposers Model</label>
-            <input id="input-council-agent-model" type="text" class="input-control mono" value="gemini-4-neon" placeholder="gemini-4-neon" />
+            <input id="input-council-agent-model" type="text" class="input-control mono" value="gemini-4-hydrogen" placeholder="gemini-4-hydrogen" />
           </div>
           <div class="form-field">
             <label for="input-council-judge-model">Chief Risk Judge Model</label>
-            <input id="input-council-judge-model" type="text" class="input-control mono" value="gemini-4-carbon" placeholder="gemini-4-carbon" />
+            <input id="input-council-judge-model" type="text" class="input-control mono" value="gemini-3.8-flash" placeholder="gemini-3.8-flash" />
           </div>
           <button id="btn-push-council-models" type="button" class="btn btn-xs btn-primary" style="align-self:flex-end;">⬆ Save Models to GitHub</button>
         </div>
@@ -1138,7 +1138,7 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261219a"></script>
-  <script type="module" src="./js/sidebar.js?v=20261219a"></script>
+  <script type="module" src="./js/app.js?v=20261219b"></script>
+  <script type="module" src="./js/sidebar.js?v=20261219b"></script>
 </body>
 </html>

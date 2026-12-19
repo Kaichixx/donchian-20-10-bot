@@ -204,8 +204,8 @@ def test_full_7_agent_debate_and_deterministic_guardrails(tmp_path: Path, monkey
 
     assert snap["status"] == "ok"
     assert len(llm.models) == 7
-    assert llm.models.count("gemini-4-neon") == 6
-    assert llm.models.count("gemini-4-carbon") == 1
+    assert llm.models.count("gemini-4-hydrogen") == 6
+    assert llm.models.count("gemini-3.8-flash") == 1
     assert len(alpaca.orders) == 1
     assert alpaca.orders[0]["symbol"] == "BTC/USD"
     assert alpaca.orders[0]["client_order_id"].startswith("council_")
@@ -218,3 +218,24 @@ def test_full_7_agent_debate_and_deterministic_guardrails(tmp_path: Path, monkey
     assert statuses["NVDA"] == "BLOCKED_SYMBOL"
 
     common.assert_public_snapshot_safe(snap)
+
+
+def test_gemini_429_auto_fallback_to_flash_lite(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(agent_council.time, "sleep", lambda _s: None)
+    tried: list[str] = []
+
+    def _handler(url: str, headers: dict[str, str], body: dict[str, Any]) -> _FakeResponse:
+        tried.append(url)
+        if "gemini-4-hydrogen" in url or "gemini-3.8-flash" in url:
+            return _FakeResponse(429, text='{"error":{"code":429,"message":"quota exceeded"}}')
+        return _FakeResponse(
+            200,
+            {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": '{"fallback": "ok"}'}]}}]},
+        )
+
+    client = agent_council.FrontierLLMClient(provider="gemini", api_key="AIzaFreeTest", session=_FakeSession(_handler))
+    res = client.generate_json("gemini-4-hydrogen", "SYS", "USR")
+    assert res == {"fallback": "ok"}
+    assert client.last_model_used == "gemini-3.5-flash-lite"
+    assert len(tried) == 3
+

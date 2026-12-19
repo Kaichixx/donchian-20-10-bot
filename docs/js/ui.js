@@ -550,8 +550,8 @@ export function renderAgentCouncilHtml(councilData = null, { hasPat = false, con
   const metaStrip = `
     <div class="council-meta-strip">
       <span class="summary-pill">Provider: <strong class="mono">${escapeHtml(provider)}</strong></span>
-      <span class="summary-pill">Research/Agents: <strong class="mono">${escapeHtml(String(models.agents || "gemini-4-neon"))}</strong></span>
-      <span class="summary-pill">Judge: <strong class="mono">${escapeHtml(String(models.judge || "gemini-4-carbon"))}</strong></span>
+      <span class="summary-pill">Research/Agents: <strong class="mono">${escapeHtml(String(models.agents || "gemini-4-hydrogen"))}</strong></span>
+      <span class="summary-pill">Judge: <strong class="mono">${escapeHtml(String(models.judge || "gemini-3.8-flash"))}</strong></span>
       <span class="summary-pill">Regime: <strong class="mono">${escapeHtml(String(summary.regime || "—"))}</strong></span>
       <span class="summary-pill">Stance: <strong class="mono">${escapeHtml(String(summary.portfolio_stance || "—"))}</strong></span>
       <span class="summary-pill">Pitches: <strong class="mono">${escapeHtml(String(summary.proposals_count ?? 0))}</strong></span>

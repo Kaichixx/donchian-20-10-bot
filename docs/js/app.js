@@ -10,17 +10,17 @@ import {
   generateDemoBars,
   getDemoSnapshot,
   isCryptoSymbol,
-} from "./alpaca.js?v=20261219a";
-import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261219a";
+} from "./alpaca.js?v=20261219b";
+import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261219b";
 import {
   formatBarReadoutHtml,
   renderCandlestickChartSvg,
-} from "./live_chart.js?v=20261219a";
+} from "./live_chart.js?v=20261219b";
 import {
   GitHubActionsClient,
   summarizeBotHeartbeats,
   WORKFLOW_FILES,
-} from "./github_api.js?v=20261219a";
+} from "./github_api.js?v=20261219b";
 import {
   appendAuditEntry,
   attributePositions,
@@ -67,7 +67,7 @@ import {
   saveTheme,
   saveTradeNote,
   STORAGE_KEYS,
-} from "./state.js?v=20261219a";
+} from "./state.js?v=20261219b";
 import {
   renderAgentCouncilHtml,
   renderBotOrchestrationHtml,
@@ -76,7 +76,7 @@ import {
   renderMeanRevRowsHtml,
   renderOrdersHtml,
   renderPositionsHtml,
-} from "./ui.js?v=20261219a";
+} from "./ui.js?v=20261219b";
 import {
   renderActivityMatrixHtml,
   renderCryptoRadarRowsHtml,
@@ -86,7 +86,7 @@ import {
   renderKalmanChartSvg,
   renderTickerTapeHtml,
   renderTurnoverRankerHtml,
-} from "./quant_ui.js?v=20261219a";
+} from "./quant_ui.js?v=20261219b";
 import {
   renderCalibrationHtml,
   renderResearchLibraryHtml,
@@ -94,7 +94,7 @@ import {
   renderSleevePerformanceHtml,
   renderTradeJournalHtml,
   renderWalkForwardHeatmapHtml,
-} from "./evidence_ui.js?v=20261219a";
+} from "./evidence_ui.js?v=20261219b";
 import {
   AI_PROVIDERS,
   AI_QUICK_PROMPTS,
@@ -105,14 +105,14 @@ import {
   detectSpeechLang,
   prepareTextForSpeech,
   renderAiMessagesHtml,
-} from "./ai_assistant.js?v=20261219a";
+} from "./ai_assistant.js?v=20261219b";
 
 const controlGuard = createControlGuard();
 
 const RISK_STORAGE_KEY = "qd_risk_pressure_config";
 
 const COUNCIL_PROVIDER_DEFAULTS = Object.freeze({
-  gemini: Object.freeze({ agentModel: "gemini-4-neon", judgeModel: "gemini-4-carbon" }),
+  gemini: Object.freeze({ agentModel: "gemini-4-hydrogen", judgeModel: "gemini-3.8-flash" }),
   openai: Object.freeze({ agentModel: "gpt-6.3-astra", judgeModel: "gpt-6.3-astra" }),
   anthropic: Object.freeze({ agentModel: "claude-opus-5-5", judgeModel: "claude-opus-5-5" }),
   openrouter: Object.freeze({ agentModel: "google/gemini-4-neon", judgeModel: "anthropic/claude-opus-5-5" }),
@@ -137,8 +137,8 @@ const DEFAULT_GUARDRAILS = {
   meanrevAllocPct: 30,
   cryptoAllocPct: 40,
   councilProvider: "gemini",
-  councilAgentModel: "gemini-4-neon",
-  councilJudgeModel: "gemini-4-carbon",
+  councilAgentModel: "gemini-4-hydrogen",
+  councilJudgeModel: "gemini-3.8-flash",
   pausedBots: {
     turbo_margin: false,
     crypto_turnover: false,
@@ -1020,9 +1020,9 @@ function buildRiskEnvMap() {
     BOT_PAUSED_MEANREV: paused.mean_reversion ? "true" : "false",
     BOT_PAUSED_COUNCIL: paused.council ? "true" : "false",
     COUNCIL_PROVIDER: String(cfg.councilProvider || "gemini").toLowerCase(),
-    COUNCIL_RESEARCH_MODEL: String(cfg.councilAgentModel || "gemini-4-neon").trim(),
-    COUNCIL_AGENT_MODEL: String(cfg.councilAgentModel || "gemini-4-neon").trim(),
-    COUNCIL_JUDGE_MODEL: String(cfg.councilJudgeModel || "gemini-4-carbon").trim(),
+    COUNCIL_RESEARCH_MODEL: String(cfg.councilAgentModel || "gemini-4-hydrogen").trim(),
+    COUNCIL_AGENT_MODEL: String(cfg.councilAgentModel || "gemini-4-hydrogen").trim(),
+    COUNCIL_JUDGE_MODEL: String(cfg.councilJudgeModel || "gemini-3.8-flash").trim(),
   };
 }
 
@@ -1106,10 +1106,10 @@ function renderAgentCouncil() {
     provSel.value = cfg.councilProvider || "gemini";
   }
   if (agentInp && document.activeElement !== agentInp) {
-    agentInp.value = cfg.councilAgentModel || "gemini-4-neon";
+    agentInp.value = cfg.councilAgentModel || "gemini-4-hydrogen";
   }
   if (judgeInp && document.activeElement !== judgeInp) {
-    judgeInp.value = cfg.councilJudgeModel || "gemini-4-carbon";
+    judgeInp.value = cfg.councilJudgeModel || "gemini-3.8-flash";
   }
 
   const hasPat = Boolean(state.githubClient?.hasToken?.());
@@ -2450,13 +2450,13 @@ function bindEvents() {
   });
 
   el("input-council-agent-model")?.addEventListener("change", (ev) => {
-    const val = String(ev.target.value || "").trim() || "gemini-4-neon";
+    const val = String(ev.target.value || "").trim() || "gemini-4-hydrogen";
     state.riskConfig.councilAgentModel = val;
     saveRiskConfig();
   });
 
   el("input-council-judge-model")?.addEventListener("change", (ev) => {
-    const val = String(ev.target.value || "").trim() || "gemini-4-carbon";
+    const val = String(ev.target.value || "").trim() || "gemini-3.8-flash";
     state.riskConfig.councilJudgeModel = val;
     saveRiskConfig();
   });
@@ -2467,8 +2467,8 @@ function bindEvents() {
       return;
     }
     const prov = String(el("select-council-provider")?.value || state.riskConfig.councilProvider || "gemini").toLowerCase();
-    const agentModel = String(el("input-council-agent-model")?.value || state.riskConfig.councilAgentModel || "gemini-4-neon").trim();
-    const judgeModel = String(el("input-council-judge-model")?.value || state.riskConfig.councilJudgeModel || "gemini-4-carbon").trim();
+    const agentModel = String(el("input-council-agent-model")?.value || state.riskConfig.councilAgentModel || "gemini-4-hydrogen").trim();
+    const judgeModel = String(el("input-council-judge-model")?.value || state.riskConfig.councilJudgeModel || "gemini-3.8-flash").trim();
     state.riskConfig.councilProvider = prov;
     state.riskConfig.councilAgentModel = agentModel;
     state.riskConfig.councilJudgeModel = judgeModel;
@@ -2504,7 +2504,7 @@ function bindEvents() {
         message: dryRun
           ? "Run full Research → 5 Agents → Judge debate without submitting any Alpaca orders?"
           : "Run full 7-Agent Council and execute approved ATR-sized trades on the isolated COUNCIL Paper account?",
-        details: `Workflow: ${WORKFLOW_FILES.agent_council}\nAccount: COUNCIL (isolated)\nProvider: ${state.riskConfig.councilProvider || "gemini"}\nModels: ${state.riskConfig.councilAgentModel || "gemini-4-neon"} / ${state.riskConfig.councilJudgeModel || "gemini-4-carbon"}\nInputs: ${JSON.stringify(inputs)}`,
+        details: `Workflow: ${WORKFLOW_FILES.agent_council}\nAccount: COUNCIL (isolated)\nProvider: ${state.riskConfig.councilProvider || "gemini"}\nModels: ${state.riskConfig.councilAgentModel || "gemini-4-hydrogen"} / ${state.riskConfig.councilJudgeModel || "gemini-3.8-flash"}\nInputs: ${JSON.stringify(inputs)}`,
       }
     );
   };

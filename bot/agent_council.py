@@ -27,6 +27,7 @@ import json
 import math
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
@@ -43,9 +44,16 @@ BOT_NAME = "7-Agent AI Council"
 BOT_PREFIX = "council_"
 
 DEFAULT_PROVIDER = "gemini"
-DEFAULT_RESEARCH_MODEL = "gemini-4-neon"
-DEFAULT_AGENT_MODEL = "gemini-4-neon"
-DEFAULT_JUDGE_MODEL = "gemini-4-carbon"
+DEFAULT_RESEARCH_MODEL = "gemini-4-hydrogen"
+DEFAULT_AGENT_MODEL = "gemini-4-hydrogen"
+DEFAULT_JUDGE_MODEL = "gemini-3.8-flash"
+
+GEMINI_FALLBACK_MODELS: tuple[str, ...] = (
+    "gemini-4-hydrogen",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+)
 
 PROVIDER_DEFAULTS: dict[str, dict[str, str]] = {
     "gemini": {
@@ -432,13 +440,38 @@ class FrontierLLMClient:
         if not self.api_key:
             raise RuntimeError(f"Missing API key for provider '{self.provider}'.")
         if self.provider == "gemini":
-            raw = self._call_gemini(model, system_prompt, user_prompt, max_output_tokens)
-        elif self.provider == "openai":
+            candidates = [model, *(m for m in GEMINI_FALLBACK_MODELS if m != model)]
+            last_exc: Exception | None = None
+            for idx, cand_model in enumerate(candidates):
+                try:
+                    if idx > 0:
+                        time.sleep(0.4)
+                    raw = self._call_gemini(cand_model, system_prompt, user_prompt, max_output_tokens)
+                    parsed = extract_json_object(raw)
+                    self.last_model_used = cand_model
+                    return parsed
+                except Exception as exc:
+                    last_exc = exc
+                    msg = str(exc)
+                    fatal_auth = bool(re.search(r"HTTP (401|403)", msg)) or (
+                        "HTTP 400" in msg and bool(re.search(r"api[\s_]?key|invalid.*key|permission", msg, flags=re.IGNORECASE))
+                    )
+                    retryable = bool(
+                        re.search(r"HTTP (404|429|503)|empty visible text|empty text", msg, flags=re.IGNORECASE)
+                    )
+                    if fatal_auth or not retryable:
+                        raise
+            if last_exc is not None:
+                raise last_exc
+            raise RuntimeError("Gemini request failed with no fallback models available.")
+
+        if self.provider == "openai":
             raw = self._call_openai(model, system_prompt, user_prompt, max_output_tokens)
         elif self.provider == "anthropic":
             raw = self._call_anthropic(model, system_prompt, user_prompt, max_output_tokens)
         else:
             raw = self._call_openrouter(model, system_prompt, user_prompt, max_output_tokens)
+        self.last_model_used = model
         return extract_json_object(raw)
 
 
@@ -693,10 +726,11 @@ def run_council_debate(
         '"top_opportunities": ["SYM"], "key_risks": ["..."], "crypto_outlook": "...", "equity_outlook": "..."}.'
     )
     research_user = f"MARKET DATA:\n{market_json}\n\nCURRENT COUNCIL PORTFOLIO:\n{port_json}"
+    pace_free_tier = isinstance(llm_client, FrontierLLMClient) and llm_client.provider == "gemini"
     try:
         raw_brief = llm_client.generate_json(research_model, research_sys, research_user, max_output_tokens=2048)
         research_brief = {
-            "model": research_model,
+            "model": getattr(llm_client, "last_model_used", None) or research_model,
             "status": "ok",
             "regime": str(raw_brief.get("regime", "NEUTRAL")).upper()[:24],
             "summary": str(raw_brief.get("summary", "")).strip()[:500],
@@ -721,8 +755,11 @@ def run_council_debate(
 
     brief_json = json.dumps(research_brief, separators=(",", ":"))
 
-    # Stage 2: 5 Trade-Suggestion Agents in parallel
-    def _run_proposer(spec: dict[str, str]) -> dict[str, Any]:
+    # Stage 2: 5 Trade-Suggestion Agents (paced for Gemini Free Tier RPM caps)
+    def _run_proposer(spec_idx: tuple[int, dict[str, str]]) -> dict[str, Any]:
+        idx, spec = spec_idx
+        if pace_free_tier and idx > 0:
+            time.sleep(1.2)
         sys_prompt = (
             f"You are '{spec['name']}' on a 7-agent trading council. Focus: {spec['focus']} "
             f"Mandate: {spec['mandate']} "
@@ -748,7 +785,7 @@ def run_council_debate(
             return {
                 "id": spec["id"],
                 "name": spec["name"],
-                "model": agent_model,
+                "model": getattr(llm_client, "last_model_used", None) or agent_model,
                 "status": "ok",
                 "stance": str(res.get("stance", "NEUTRAL")).upper()[:16],
                 "note": str(res.get("note", "")).strip()[:220],
@@ -766,8 +803,8 @@ def run_council_debate(
             }
 
     agent_results_by_id: dict[str, dict[str, Any]] = {}
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        futs = {pool.submit(_run_proposer, spec): spec["id"] for spec in PROPOSER_AGENTS}
+    with ThreadPoolExecutor(max_workers=2 if pace_free_tier else 5) as pool:
+        futs = {pool.submit(_run_proposer, (idx, spec)): spec["id"] for idx, spec in enumerate(PROPOSER_AGENTS)}
         for fut in as_completed(futs):
             aid = futs[fut]
             agent_results_by_id[aid] = fut.result()
@@ -802,6 +839,8 @@ def run_council_debate(
             "decisions": [],
         }
     else:
+        if pace_free_tier:
+            time.sleep(1.2)
         try:
             raw_j = llm_client.generate_json(judge_model, judge_sys, judge_usr, max_output_tokens=3072)
             decisions: list[dict[str, Any]] = []
@@ -830,7 +869,7 @@ def run_council_debate(
                     }
                 )
             judge_verdict = {
-                "model": judge_model,
+                "model": getattr(llm_client, "last_model_used", None) or judge_model,
                 "status": "ok",
                 "portfolio_stance": str(raw_j.get("portfolio_stance", "SELECTIVE")).upper()[:20],
                 "verdict_summary": str(raw_j.get("verdict_summary", "")).strip()[:400],

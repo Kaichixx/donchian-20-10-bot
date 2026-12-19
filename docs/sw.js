@@ -1,4 +1,4 @@
-const CACHE_NAME = "t-core-hud-v8";
+const CACHE_NAME = "t-core-hud-v9";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
