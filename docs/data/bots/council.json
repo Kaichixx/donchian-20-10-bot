@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-19T17:30:01Z",
+  "updated_at": "2026-12-19T19:38:05Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,9 +69,9 @@
     }
   ],
   "summary": {
-    "proposals_count": 7,
-    "approved_count": 2,
-    "executed_count": 1,
+    "proposals_count": 3,
+    "approved_count": 0,
+    "executed_count": 0,
     "regime": "NEUTRAL",
     "portfolio_stance": "SELECTIVE",
     "market_open": false,
@@ -81,25 +81,25 @@
     "model": "gemini-3.8-flash",
     "status": "ok",
     "regime": "NEUTRAL",
-    "summary": "Equities stage a strong relief rally pushing short-term oscillators into extreme overbought territory (RSI2 > 90 across mega-caps) despite poor broad breadth (35.3% above SMA200) and elevated VIX (20.38). Crypto maintains strong long-term structure (all core assets above SMA200/EMA50) with short-term RSI deeply oversold, offering mean-reversion upside while equity markets are closed.",
+    "summary": "Equities surged in an aggressive relief rally, pushing mega-cap tech into severely overbought territory (RSI2 > 90 across SPY, QQQ, and semi-conductors) despite broader market breadth remaining weak (35.3% > SMA200) and VIX elevated at 20.38. Crypto maintains a steady recovery structure holding above both 50 EMA and 200 SMA, presenting safer mean-reversion setups than overextended equities.",
     "key_themes": [
-      "Overextended short-term equity rebound facing major moving average resistance",
-      "High VIX stress regime (20.38) demanding tight risk controls",
-      "Crypto structural strength coupled with deep short-term mean-reversion setups (BTC, LINK, SOL oversold RSI2)",
-      "Divergent breadth: mega-cap momentum concealing underlying market fragility"
+      "Overextended short-term equity momentum with extreme RSI2 readings",
+      "Persistent macro headwinds with hawkish Fed rate path expectations into 2027",
+      "Fragile equity market breadth failing to confirm index-level strength",
+      "Crypto consolidating gains above key moving averages with low short-term momentum exhaustion"
     ],
     "top_opportunities": [
-      "BTC/USD",
       "LINK/USD",
-      "SOL/USD"
+      "ETH/USD",
+      "BTC/USD"
     ],
     "key_risks": [
-      "Hawkish monetary policy headlines pointing to extended Fed tightening cycles",
-      "Overbought equity exhaustion leading to spillover volatility across risk assets",
-      "Thin liquidity in crypto post-rebound despite high relative volume spikes"
+      "Mean reversion snap-back risk across tech mega-caps after parabolic short-term moves",
+      "VIX remains in stress regime (>20) indicating underlying volatility remains elevated",
+      "Hawkish Federal Reserve commentary dampening risk appetite"
     ],
-    "crypto_outlook": "Constructive. All tradable crypto pairs trade firmly above their 50-day EMA and 200-day SMA. With 2-period RSI readings heavily depressed across BTC (16.6), LINK (16.2), and SOL (23.7), risk-reward strongly favors accumu",
-    "equity_outlook": "Cautious/Neutral. Equities are currently closed after an aggressive rally that left SPY, QQQ, and key mega-caps with RSI2 readings above 90 and IBS above 0.85-0.95. Poor breadth (35.3% > SMA200) suggests this is an overe"
+    "crypto_outlook": "Constructive. Major crypto pairs (BTC, ETH, SOL, LINK) remain technically healthy above their SMA200 and EMA50. LINK presents a deeply oversold tactical entry (RSI2 at 1.2), while BTC and ETH show stable volume and posit",
+    "equity_outlook": "Tactically cautious. While the session closed strong across major indices, extreme short-term exhaustion (RSI2 > 92 on SPY, QQQ, NVDA, TSLA) combined with weak breadth (35.3%) suggests chasing upside here carries an unfa"
   },
   "agent_reports": [
     {
@@ -107,21 +107,9 @@
       "name": "Trend & Breakout Hunter",
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
-      "stance": "BULLISH",
-      "note": "Crypto assets hold structural strength above major moving averages with high relative volume despite short-term pullbacks.",
-      "proposals": [
-        {
-          "agent_id": "trend_hunter",
-          "symbol": "LINK/USD",
-          "side": "buy",
-          "conviction": "HIGH",
-          "confidence_pct": 75.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "LINK/USD shows exceptionally strong relative volume (4.54) and solid multi-day momentum while trading above its 200 SMA and 50 EMA.",
-          "risk_note": "High VIX environment requires strict adherence to stop losses if crypto momentum fails."
-        }
-      ]
+      "stance": "NEUTRAL",
+      "note": "Equities are extremely overbought and short-term momentum is exhausted, while allowed crypto assets maintain structure above key moving averages.",
+      "proposals": []
     },
     {
       "id": "mean_reversion",
@@ -129,29 +117,18 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "BULLISH",
-      "note": "Crypto assets exhibit deeply oversold short-term conditions while maintaining structural support above major moving averages.",
+      "note": "LINK/USD shows extreme mean-reversion potential with an RSI(2) of 1.2 and IBS of 0.17 while holding structural support above the 200 SMA.",
       "proposals": [
-        {
-          "agent_id": "mean_reversion",
-          "symbol": "BTC/USD",
-          "side": "buy",
-          "conviction": "HIGH",
-          "confidence_pct": 75.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "BTC/USD is trading well above its 200 SMA and 50 EMA, yet carries an extremely depressed 2-period RSI of 16.6 following recent corrective pressure, offering an ideal rubber-band snapback entry.",
-          "risk_note": "Macro stress and VIX elevation require disciplined stop placement below recent swing lows."
-        },
         {
           "agent_id": "mean_reversion",
           "symbol": "LINK/USD",
           "side": "buy",
-          "conviction": "MEDIUM",
-          "confidence_pct": 68.0,
-          "stop_atr_mult": 2.0,
+          "conviction": "HIGH",
+          "confidence_pct": 75.0,
+          "stop_atr_mult": 1.5,
           "tp_atr_mult": 3.0,
-          "thesis": "LINK/USD holds its structural trend above the 200 SMA while flashing an extreme oversold RSI(2) of 16.2 alongside surging relative volume.",
-          "risk_note": "High relative volume can indicate volatility spikes; ensure position size respects strict risk controls."
+          "thesis": "LINK/USD exhibits a severe rubber-band stretch with RSI(2) at 1.2 and IBS at 0.17, while remaining above its structural 200 SMA trend anchor.",
+          "risk_note": "Macro volatility (VIX > 20) and broad crypto correlation can delay mean-reversion snaps; respect tight stops."
         }
       ]
     },
@@ -161,29 +138,18 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "BULLISH",
-      "note": "Crypto markets exhibit strong structural positioning above long-term moving averages with deeply oversold short-term oscillators, offering high-conviction long rotation opportunities.",
+      "note": "Crypto maintains a steady recovery structure above key moving averages while equities show short-term exhaustion.",
       "proposals": [
         {
           "agent_id": "crypto_momentum",
           "symbol": "LINK/USD",
           "side": "buy",
           "conviction": "HIGH",
-          "confidence_pct": 82.0,
+          "confidence_pct": 75.0,
           "stop_atr_mult": 2.0,
           "tp_atr_mult": 3.5,
-          "thesis": "LINK trades firmly above its 200-day SMA and 50-day EMA while displaying an extremely depressed 2-period RSI of 16.2 paired with massive relative volume (4.54 RVOL), presenting a prime mean-reversion setup.",
-          "risk_note": "Maintain strict stops as broader risk sentiment remains vulnerable to equity market exhaustion and VIX stress."
-        },
-        {
-          "agent_id": "crypto_momentum",
-          "symbol": "SOL/USD",
-          "side": "buy",
-          "conviction": "MEDIUM",
-          "confidence_pct": 74.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.0,
-          "thesis": "SOL holds structural support above core moving averages with an oversold RSI2 of 23.7 and strong relative volume, offering robust beta upside during crypto rotation phases.",
-          "risk_note": "Higher beta asset subject to sharper drawdowns if macro headwinds intensify."
+          "thesis": "LINK/USD is trading above its 200 SMA and 50 EMA while presenting an extremely oversold tactical entry with an RSI2 reading of 1.2.",
+          "risk_note": "Elevated macro volatility and broader market uncertainty could induce brief additional downside before mean reversion."
         }
       ]
     },
@@ -192,20 +158,9 @@
       "name": "Macro & Catalyst Strategist",
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "Equities are heavily overbought with extreme RSI2 readings above 90 and weak breadth, while crypto offers oversold mean-reversion setups on structurally sound trends.",
+      "stance": "NEUTRAL",
+      "note": "Equities exhibit extreme short-term exhaustion with RSI2 > 90 alongside elevated VIX, while crypto maintains healthy trend structure above major moving averages.",
       "proposals": [
-        {
-          "agent_id": "macro_catalyst",
-          "symbol": "BTC/USD",
-          "side": "buy",
-          "conviction": "HIGH",
-          "confidence_pct": 72.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "BTC trades firmly above both its 200-day SMA and 50-day EMA while its 2-period RSI is deeply depressed at 16.6, providing an exceptional mean-reversion opportunity while equity markets remain closed.",
-          "risk_note": "Risk asset spillover or hawkish macro policy headlines could delay the rebound; manage via strict ATR-based stops."
-        },
         {
           "agent_id": "macro_catalyst",
           "symbol": "LINK/USD",
@@ -213,9 +168,9 @@
           "conviction": "MEDIUM",
           "confidence_pct": 65.0,
           "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.0,
-          "thesis": "LINK maintains a long-term bullish structure above the 200-day SMA with heavy relative volume spikes and a washed-out 2-period RSI of 16.2, signaling prime accumulation conditions.",
-          "risk_note": "Thin liquidity during weekend crypto sessions can exacerbate volatility spikes."
+          "tp_atr_mult": 3.5,
+          "thesis": "LINK/USD presents a deep tactical oversold reading with RSI2 at 1.2 while maintaining structural support above both SMA200 and EMA50.",
+          "risk_note": "Broader crypto market correlations and low short-term volume could delay immediate mean reversion."
         }
       ]
     },
@@ -225,7 +180,7 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Equities show extreme overbought exhaustion with RSI2 above 90 against poor breadth and a stressed VIX regime, leaving no clean equity short setups since markets are closed.",
+      "note": "Extreme equity momentum exhaustion with RSI2 readings above 90 alongside weak breadth creates a prime fade setup for overextended equities, but strict rules restrict short targets.",
       "proposals": []
     }
   ],
@@ -233,76 +188,31 @@
     "model": "gemini-3.5-flash-lite",
     "status": "ok",
     "portfolio_stance": "SELECTIVE",
-    "verdict_summary": "Equities are closed and overextended with poor breadth and elevated VIX, making crypto mean-reversion the primary opportunity. We approve BTC/USD and LINK/USD as high-conviction, non-overlapping long setups with deeply oversold short-term RSI and strong structural support. SOL/USD is rejected to avoid excessive crypto beta correlation given existing holdings in AVAX, BTC, and ETH.",
+    "verdict_summary": "Equities are dangerously overextended with extreme short-term exhaustion (RSI2 > 90) and high VIX, making crypto the only viable playground. However, the portfolio is already heavily exposed to crypto with existing long positions in AVAX, BTC, ETH, and LINK. Adding more risk violates crowding constraints. Therefore, all new proposals are rejected to preserve capital and consolidate existing holdin",
     "decisions": [
-      {
-        "symbol": "BTC/USD",
-        "side": "buy",
-        "verdict": "APPROVE",
-        "confidence_pct": 75.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.5,
-        "rationale": "BTC trades well above its 200 SMA and 50 EMA with a heavily depressed RSI(2) of 16.6. While we hold BTCUSD in the portfolio, this complements the mean-reversion thesis under high VIX stress.",
-        "proposed_by": [
-          "mean_reversion",
-          "macro_catalyst"
-        ]
-      },
       {
         "symbol": "LINK/USD",
         "side": "buy",
-        "verdict": "APPROVE",
-        "confidence_pct": 82.0,
+        "verdict": "REJECT",
+        "confidence_pct": 65.0,
         "stop_atr_mult": 2.0,
         "tp_atr_mult": 3.5,
-        "rationale": "Exceptional relative volume (4.54) paired with a washed-out RSI(2) of 16.2 and a firm structural trend above core moving averages provides the highest edge setup among the pitches.",
+        "rationale": "While LINK/USD shows strong mean-reversion potential with an RSI2 of 1.2, the portfolio already holds a 19.6% long position in LINKUSD. Approving further exposure would create unacceptable concentration risk and portfolio crowding given the elevated VIX environment.",
         "proposed_by": [
-          "trend_hunter",
           "mean_reversion",
           "crypto_momentum",
           "macro_catalyst"
-        ]
-      },
-      {
-        "symbol": "SOL/USD",
-        "side": "buy",
-        "verdict": "REJECT",
-        "confidence_pct": 74.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.0,
-        "rationale": "Rejected to prevent portfolio over-concentration and excessive beta risk, given we already hold AVAX, BTC, and ETH positions in a volatile VIX 20+ regime.",
-        "proposed_by": [
-          "crypto_momentum"
         ]
       }
     ]
   },
   "execution_results": [
     {
-      "symbol": "BTC/USD",
-      "side": "buy",
-      "verdict": "APPROVE",
-      "execution_status": "SKIPPED_ALREADY_HELD",
-      "note": "Position already open on COUNCIL account.",
-      "planned_notional_pct": 0.0
-    },
-    {
       "symbol": "LINK/USD",
-      "side": "buy",
-      "verdict": "APPROVE",
-      "execution_status": "SUBMITTED",
-      "note": "Exceptional relative volume (4.54) paired with a washed-out RSI(2) of 16.2 and a firm structural trend above core moving averages provides the highest edge setup among the pitches.",
-      "planned_notional_pct": 19.77,
-      "stop_atr_mult": 2.0,
-      "tp_atr_mult": 3.5,
-      "client_order_id": "council_buy_LINKUSD_20261219173245_e820"
-    },
-    {
-      "symbol": "SOL/USD",
       "side": "buy",
       "verdict": "REJECT",
       "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Rejected to prevent portfolio over-concentration and excessive beta risk, given we already hold AVAX, BTC, and ETH positions in a volatile VIX 20+ regime.",
+      "note": "While LINK/USD shows strong mean-reversion potential with an RSI2 of 1.2, the portfolio already holds a 19.6% long position in LINKUSD. Approving further exposure would create unacceptable concentrati",
       "planned_notional_pct": 0.0
     }
   ]
