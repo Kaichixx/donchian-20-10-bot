@@ -1029,12 +1029,12 @@ test("GitHubActionsClient syncs variables (PATCH->404->POST), triggers workflows
   assert.ok(orchHtml.includes('data-action="run-workflow"'));
 });
 
-test("Execution Terminal DOM IDs and v9 service worker contract match", () => {
+test("Execution Terminal DOM IDs and v10 service worker contract match", () => {
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
   const swSrc = readFileSync(resolve(ROOT, "docs/sw.js"), "utf8");
   const appSrc = readFileSync(resolve(ROOT, "docs/js/app.js"), "utf8");
-  assert.ok(swSrc.includes("t-core-hud-v9"));
-  assert.ok(indexHtml.includes("?v=20261219b"));
+  assert.ok(swSrc.includes("t-core-hud-v10"));
+  assert.ok(indexHtml.includes("?v=20261219c"));
   assert.equal(/<(script|link)[^>]+https?:\/\//i.test(indexHtml), false);
 
   for (const id of [
@@ -1743,7 +1743,7 @@ test("AI telemetry summary, speech helpers, ticket parser, and thread renderer w
 test("Command sidebar nav targets and option proxies resolve to real HUD elements", async () => {
   const { SIDEBAR_NAV, SIDEBAR_ACTIONS, renderSidebarHtml } = await import("../docs/js/sidebar.js");
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
-  assert.ok(indexHtml.includes('src="./js/sidebar.js?v=20261219b"'));
+  assert.ok(indexHtml.includes('src="./js/sidebar.js?v=20261219c"'));
   assert.ok(SIDEBAR_NAV.length >= 10);
   for (const n of SIDEBAR_NAV) {
     if (n.target.startsWith("#")) {
@@ -1833,3 +1833,128 @@ test("COUNCIL 3rd account slot, order attribution, heartbeat, and renderAgentCou
   assert.ok(xssHtml.includes("&lt;script&gt;"));
   assert.ok(xssHtml.includes("council-verdict-approve"));
 });
+
+test("Investor Demo snapshots span MAIN, KAI ($1M + short), and COUNCIL with closed journal trades", () => {
+  const mainSnap = getDemoSnapshot("1M", "main");
+  const kaiSnap = getDemoSnapshot("1M", "kai");
+  const councilSnap = getDemoSnapshot("1M", "council");
+
+  assert.equal(mainSnap.account.account_number, "DEMO-MAIN-100K");
+  assert.equal(kaiSnap.account.account_number, "DEMO-KAI-1M");
+  assert.equal(councilSnap.account.account_number, "DEMO-COUNCIL-7STEP");
+
+  assert.ok(Number(mainSnap.account.equity) > 100000 && Number(mainSnap.account.equity) < 200000);
+  assert.ok(Number(kaiSnap.account.equity) > 1000000);
+  assert.ok(Number(councilSnap.account.equity) > 100000 && Number(councilSnap.account.equity) < 200000);
+
+  for (const period of ["1D", "1W", "1M", "3M"]) {
+    for (const [slot, expectedEq] of [
+      ["main", 112846.4],
+      ["kai", 1148920.5],
+      ["council", 106425.8],
+    ]) {
+      const s = getDemoSnapshot(period, slot);
+      assert.equal(s.history.equity[s.history.equity.length - 1], expectedEq, `${slot} ${period} endEq`);
+    }
+  }
+
+  // MAIN shared SPY attribution + multi-bot coverage
+  const mainAttr = attributePositions(mainSnap.positions, mainSnap.orders);
+  const mainSpy = mainAttr.find((p) => p.symbol === "SPY");
+  assert.equal(mainSpy?.isShared, true);
+  assert.ok(mainAttr.some((p) => p.bots.includes("turbo_margin")));
+  assert.ok(mainAttr.some((p) => p.bots.includes("crypto_turnover")));
+  assert.ok(mainAttr.some((p) => p.bots.includes("manual")));
+
+  // KAI active short TSLA + shared SPY + 7 positions
+  const kaiAttr = attributePositions(kaiSnap.positions, kaiSnap.orders);
+  assert.equal(kaiAttr.length, 7);
+  const kaiTsla = kaiAttr.find((p) => p.symbol === "TSLA");
+  assert.equal(kaiTsla?.side, "short");
+  assert.ok(kaiTsla?.stopPrice > Number(kaiTsla?.currentPrice));
+
+  // COUNCIL 100% council_ attribution
+  const councilAttr = attributePositions(councilSnap.positions, councilSnap.orders);
+  assert.equal(councilAttr.length, 4);
+  assert.ok(councilAttr.every((p) => p.bots.includes("council")));
+
+  // Non-empty Trade Journal round-trips on all 3 accounts
+  assert.ok(pairClosedTradesForJournal(mainSnap.orders).length >= 3);
+  assert.ok(pairClosedTradesForJournal(kaiSnap.orders).length >= 3);
+  assert.ok(pairClosedTradesForJournal(councilSnap.orders).length >= 3);
+});
+
+test("renderBotOrchestrationHtml falls back to manifest.json when live heartbeats are empty", () => {
+  const html = renderBotOrchestrationHtml({
+    heartbeats: [],
+    manifest: {
+      bots: [
+        { id: "turbo_margin", status: "ok", last_run_at: "2026-12-18T21:58:14Z" },
+        { id: "crypto_turnover", status: "ok", last_run_at: "2026-12-19T06:22:13Z" },
+        { id: "council", status: "dry_run", updated_at: "2026-12-19T10:14:34Z" },
+      ],
+    },
+    pausedBots: {},
+    hasPat: false,
+    controlUnlocked: false,
+  });
+  assert.ok(html.includes("OK · SYNC"));
+  assert.ok(html.includes("DRY RUN"));
+  assert.equal(html.includes("No runs fetched"), true); // unconfigured bots (donchian/meanrev) still show WAIT
+});
+
+test("Jarvis AI Copilot reads live briefing.vix.value/regime, ranked_entries, and 7-Agent Council telemetry", () => {
+  const livePub = {
+    briefing: {
+      updated_at: "2026-12-18T19:13:30Z",
+      vix: { value: 20.38, regime: "STRESS" },
+      headlines: [{ title: "Tech rallies on cooling inflation" }],
+    },
+    quant_telemetry: {
+      ranked_entries: [
+        { symbol: "NVDL", bot: "turbo_margin", side: "LONG", p_kalman: 0.69, score_bps_per_hr: 60.8 },
+      ],
+    },
+    council: {
+      status: "dry_run",
+      summary: { proposals_count: 6, approved_count: 1, regime: "NEUTRAL", portfolio_stance: "SELECTIVE" },
+      judge_verdict: { portfolio_stance: "SELECTIVE", verdict_summary: "Approved BTC/USD mean reversion." },
+      execution_results: [
+        { symbol: "BTC/USD", side: "buy", verdict: "APPROVE" },
+        { symbol: "ETH/USD", side: "buy", verdict: "REJECT" },
+      ],
+    },
+  };
+  const snap = {
+    mode: "demo",
+    activeAccount: "council",
+    account: { equity: "106425.80", last_equity: "104890.00", buying_power: "212851.60", cash: "46980.40" },
+    attributedPositions: [],
+    orders: [],
+    portfolioHeat: { heatPct: 2.3, totalRiskUsd: 2450, whatIfAllStopsHitUsd: 2450, whatIfAllStopsHitPct: 2.3, stoppedCount: 4, unstoppedCount: 0 },
+    publicData: livePub,
+  };
+
+  const ctx = buildHudContextSummary(snap);
+  assert.ok(ctx.includes("VIX=20.38 (STRESS)"));
+  assert.ok(ctx.includes("Tech rallies on cooling inflation"));
+  assert.ok(ctx.includes("NVDL"));
+  assert.ok(ctx.includes("7-AGENT AI COUNCIL"));
+  assert.ok(ctx.includes("BUY BTC/USD"));
+
+  const sigReply = buildLocalQuantReply("What are the top signals?", snap);
+  assert.ok(sigReply.includes("NVDL"));
+
+  const councilEn = buildLocalQuantReply("Give me the 7-agent council verdict", snap);
+  assert.ok(councilEn.includes("NEUTRAL"));
+  assert.ok(councilEn.includes("BUY BTC/USD"));
+
+  const councilTr = buildLocalQuantReply("7 ajanlı konsey kararı nedir?", snap, { language: "tr-TR" });
+  assert.ok(councilTr.includes("Konsey"));
+  assert.ok(councilTr.includes("BTC/USD"));
+
+  const briefReply = buildLocalQuantReply("Quick summary", snap);
+  assert.ok(briefReply.includes("20.4"));
+  assert.ok(briefReply.includes("STRESS"));
+});
+

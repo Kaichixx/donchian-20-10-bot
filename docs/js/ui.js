@@ -442,6 +442,7 @@ export function renderBriefingParts(briefing) {
  */
 export function renderBotOrchestrationHtml({
   heartbeats = [],
+  manifest = null,
   pausedBots = {},
   hasPat = false,
   controlUnlocked = false,
@@ -490,11 +491,15 @@ export function renderBotOrchestrationHtml({
   ];
 
   const hbByKey = new Map((Array.isArray(heartbeats) ? heartbeats : []).map((h) => [h.key, h]));
+  const manifestById = new Map(
+    (Array.isArray(manifest?.bots) ? manifest.bots : []).map((m) => [m.id, m])
+  );
 
   return bots
     .map((b) => {
       const paused = Boolean(pausedBots?.[b.id]);
       const hb = hbByKey.get(b.heartbeatKey);
+      const mBot = manifestById.get(b.id);
       let statusBadge = `<span class="badge badge-neutral">WAIT</span>`;
       let timeText = "No runs fetched";
       if (hb && hb.status !== "unknown") {
@@ -507,6 +512,17 @@ export function renderBotOrchestrationHtml({
         }
         if (hb.updatedAt) {
           timeText = formatTimestampTR(hb.updatedAt);
+        }
+      } else if (mBot) {
+        const mStatus = String(mBot.status || "").toLowerCase();
+        if (mStatus === "ok") {
+          statusBadge = `<span class="badge badge-open">OK · SYNC</span>`;
+        } else if (mStatus === "dry_run") {
+          statusBadge = `<span class="badge badge-demo">DRY RUN</span>`;
+        }
+        const mTs = mBot.last_run_at || mBot.updated_at;
+        if (mTs) {
+          timeText = formatTimestampTR(mTs);
         }
       }
 

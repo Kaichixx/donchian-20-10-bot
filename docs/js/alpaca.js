@@ -449,17 +449,37 @@ export class AlpacaBrowserClient {
 }
 
 /**
- * Build deterministic equity history series for Demo Mode across 1D / 1W / 1M / 3M.
+ * Build deterministic equity history series for Demo Mode across 1D / 1W / 1M / 3M and all 3 accounts.
  */
-function buildDemoHistory(period = "1M") {
-  const configs = {
-    "1D": { count: 24, stepSec: 900, base: 100009.48, drift: 18.5, amp: 145 },
-    "1W": { count: 32, stepSec: 3600 * 4, base: 99320.0, drift: 36.2, amp: 280 },
-    "1M": { count: 30, stepSec: 86400, base: 97840.0, drift: 88.0, amp: 460 },
-    "3M": { count: 45, stepSec: 86400 * 2, base: 94600.0, drift: 130.5, amp: 740 },
+function buildDemoHistory(period = "1M", accountSlot = "main") {
+  const slot = String(accountSlot || "main").trim().toLowerCase();
+  const slotConfigs = {
+    main: {
+      endEq: 112846.4,
+      "1D": { count: 24, stepSec: 900, base: 111120.0, drift: 62.5, amp: 240 },
+      "1W": { count: 32, stepSec: 3600 * 4, base: 108450.0, drift: 122.0, amp: 460 },
+      "1M": { count: 30, stepSec: 86400, base: 103900.0, drift: 265.0, amp: 780 },
+      "3M": { count: 45, stepSec: 86400 * 2, base: 98400.0, drift: 295.0, amp: 1250 },
+    },
+    kai: {
+      endEq: 1148920.5,
+      "1D": { count: 24, stepSec: 900, base: 1116400.0, drift: 1180.0, amp: 3200 },
+      "1W": { count: 32, stepSec: 3600 * 4, base: 1084200.0, drift: 1920.0, amp: 6400 },
+      "1M": { count: 30, stepSec: 86400, base: 1026500.0, drift: 3750.0, amp: 11200 },
+      "3M": { count: 45, stepSec: 86400 * 2, base: 968000.0, drift: 3820.0, amp: 16800 },
+    },
+    council: {
+      endEq: 106425.8,
+      "1D": { count: 24, stepSec: 900, base: 104890.0, drift: 58.0, amp: 190 },
+      "1W": { count: 32, stepSec: 3600 * 4, base: 102940.0, drift: 101.0, amp: 360 },
+      "1M": { count: 30, stepSec: 86400, base: 100420.0, drift: 185.0, amp: 590 },
+      "3M": { count: 45, stepSec: 86400 * 2, base: 99150.0, drift: 152.0, amp: 890 },
+    },
   };
-  const cfg = configs[period] || configs["1M"];
-  const endEpoch = 1797525600; // Deterministic anchor: 2026-12-17T16:40:00Z
+
+  const slotCfg = slotConfigs[slot] || slotConfigs.main;
+  const cfg = slotCfg[period] || slotCfg["1M"];
+  const endEpoch = 1797698400; // Deterministic anchor: 2026-12-19T16:40:00Z
   const timestamp = [];
   const equity = [];
 
@@ -467,7 +487,7 @@ function buildDemoHistory(period = "1M") {
     const ts = endEpoch - (cfg.count - 1 - i) * cfg.stepSec;
     const wave = Math.sin(i * 0.65) * cfg.amp + Math.cos(i * 0.31) * (cfg.amp * 0.45);
     const val = i === cfg.count - 1
-      ? 100482.6
+      ? slotCfg.endEq
       : Number((cfg.base + i * cfg.drift + wave).toFixed(2));
     timestamp.push(ts);
     equity.push(val);
@@ -481,217 +501,192 @@ function buildDemoHistory(period = "1M") {
   };
 }
 
-/**
- * Realistic, deterministic Demo Mode snapshot showcasing simultaneous multi-bot trading
- * (including shared SPY held by both Donchian 20/10 and Connors Mean-Reversion).
- */
-export function getDemoSnapshot(period = "1M") {
-  const account = {
-    id: "demo-paper-account",
-    account_number: "DEMO-PAPER",
-    status: "ACTIVE",
-    currency: "USD",
-    equity: "100482.60",
-    last_equity: "100009.48",
-    buying_power: "268410.20",
-    cash: "42158.40",
-    portfolio_value: "100482.60",
+function buildDemoPosition(symbol, qty, avgEntry, currentPrice) {
+  const q = Number(qty);
+  const avg = Number(avgEntry);
+  const cur = Number(currentPrice);
+  const isShort = q < 0;
+  const absQ = Math.abs(q);
+  const mv = q * cur;
+  const uPl = isShort ? absQ * (avg - cur) : absQ * (cur - avg);
+  const uPlpc = avg > 0 ? (isShort ? (avg - cur) / avg : (cur - avg) / avg) : 0;
+  return {
+    symbol,
+    qty: String(qty),
+    avg_entry_price: avg.toFixed(2),
+    current_price: cur.toFixed(2),
+    market_value: mv.toFixed(2),
+    unrealized_pl: uPl.toFixed(2),
+    unrealized_plpc: uPlpc.toFixed(6),
   };
+}
+
+/**
+ * Realistic, deterministic multi-account Demo Mode snapshot showcasing simultaneous
+ * multi-bot trading across MAIN ($100K), KAI ($1M Full-Force), and COUNCIL (7-Agent AI).
+ */
+export function getDemoSnapshot(period = "1M", accountSlot = "main") {
+  const slot = String(accountSlot || "main").trim().toLowerCase();
+  const normalizedSlot = slot === "kai" || slot === "council" ? slot : "main";
 
   const clock = {
-    timestamp: "2026-12-17T16:40:00Z",
+    timestamp: "2026-12-19T16:40:00Z",
     is_open: true,
-    next_open: "2026-12-18T14:30:00Z",
-    next_close: "2026-12-17T21:00:00Z",
+    next_open: "2026-12-21T14:30:00Z",
+    next_close: "2026-12-19T21:00:00Z",
+  };
+
+  if (normalizedSlot === "kai") {
+    const account = {
+      id: "demo-kai-account",
+      account_number: "DEMO-KAI-1M",
+      status: "ACTIVE",
+      currency: "USD",
+      equity: "1148920.50",
+      last_equity: "1116400.00",
+      buying_power: "3184200.00",
+      cash: "284600.00",
+      portfolio_value: "1148920.50",
+    };
+    const positions = [
+      buildDemoPosition("NVDA", 1250, 138.4, 144.8),
+      buildDemoPosition("BTC/USD", 2.4, 93100.0, 96420.0),
+      buildDemoPosition("TSLA", -280, 369.5, 358.4),
+      buildDemoPosition("SPY", 260, 690.5, 696.15),
+      buildDemoPosition("ETH/USD", 38, 3475.0, 3625.0),
+      buildDemoPosition("AVGO", 620, 182.2, 189.5),
+      buildDemoPosition("SOL/USD", 420, 208.9, 218.4),
+    ];
+    const orders = [
+      // Open protective stops & take-profits
+      { id: "kai-ord-001", client_order_id: "turbo_stop_NVDA_20261219143800_k1a1", symbol: "NVDA", side: "sell", type: "stop", qty: "1250", filled_qty: "0", stop_price: "133.50", status: "new", submitted_at: "2026-12-19T14:38:00Z", updated_at: "2026-12-19T14:38:00Z" },
+      { id: "kai-ord-002", client_order_id: "turbo_tp_NVDA_20261219143805_k1a2", symbol: "NVDA", side: "sell", type: "limit", qty: "1250", filled_qty: "0", limit_price: "156.20", status: "new", submitted_at: "2026-12-19T14:38:05Z", updated_at: "2026-12-19T14:38:05Z" },
+      { id: "kai-ord-003", client_order_id: "crypto_stop_BTCUSD_20261219081000_k1b1", symbol: "BTC/USD", side: "sell", type: "stop", qty: "2.4", filled_qty: "0", stop_price: "91400.00", status: "new", submitted_at: "2026-12-19T08:10:00Z", updated_at: "2026-12-19T08:10:00Z" },
+      { id: "kai-ord-004", client_order_id: "crypto_tp_BTCUSD_20261219081005_k1b2", symbol: "BTC/USD", side: "sell", type: "limit", qty: "2.4", filled_qty: "0", limit_price: "102500.00", status: "new", submitted_at: "2026-12-19T08:10:05Z", updated_at: "2026-12-19T08:10:05Z" },
+      { id: "kai-ord-005", client_order_id: "turbo_stop_TSLA_20261218193000_k1c1", symbol: "TSLA", side: "buy", type: "stop", qty: "280", filled_qty: "0", stop_price: "382.50", status: "new", submitted_at: "2026-12-18T19:30:00Z", updated_at: "2026-12-18T19:30:00Z" },
+      { id: "kai-ord-006", client_order_id: "turbo_tp_TSLA_20261218193005_k1c2", symbol: "TSLA", side: "buy", type: "limit", qty: "280", filled_qty: "0", limit_price: "338.00", status: "new", submitted_at: "2026-12-18T19:30:05Z", updated_at: "2026-12-18T19:30:05Z" },
+      { id: "kai-ord-007", client_order_id: "donchian_stop_SPY_20261218144000_k1d1", symbol: "SPY", side: "sell", type: "stop", qty: "160", filled_qty: "0", stop_price: "669.40", status: "accepted", submitted_at: "2026-12-18T14:40:00Z", updated_at: "2026-12-18T14:40:00Z" },
+      { id: "kai-ord-008", client_order_id: "meanrev_stop_SPY_20261218144200_k1d2", symbol: "SPY", side: "sell", type: "stop", qty: "100", filled_qty: "0", stop_price: "675.20", status: "new", submitted_at: "2026-12-18T14:42:00Z", updated_at: "2026-12-18T14:42:00Z" },
+      { id: "kai-ord-009", client_order_id: "crypto_stop_ETHUSD_20261219062500_k1e1", symbol: "ETH/USD", side: "sell", type: "stop", qty: "38", filled_qty: "0", stop_price: "3360.00", status: "new", submitted_at: "2026-12-19T06:25:00Z", updated_at: "2026-12-19T06:25:00Z" },
+      { id: "kai-ord-010", client_order_id: "donchian_stop_AVGO_20261217150200_k1f1", symbol: "AVGO", side: "sell", type: "stop", qty: "620", filled_qty: "0", stop_price: "174.80", status: "held", submitted_at: "2026-12-17T15:02:00Z", updated_at: "2026-12-17T15:02:00Z" },
+      { id: "kai-ord-011", client_order_id: "crypto_stop_SOLUSD_20261217180500_k1g1", symbol: "SOL/USD", side: "sell", type: "stop", qty: "420", filled_qty: "0", stop_price: "199.50", status: "new", submitted_at: "2026-12-17T18:05:00Z", updated_at: "2026-12-17T18:05:00Z" },
+      // Filled entry orders matching current positions
+      { id: "kai-ord-101", client_order_id: "turbo_entry_NVDA_20261219143700_k2a1", symbol: "NVDA", side: "buy", type: "market", qty: "1250", filled_qty: "1250", filled_avg_price: "138.40", status: "filled", submitted_at: "2026-12-19T14:37:00Z", filled_at: "2026-12-19T14:37:02Z" },
+      { id: "kai-ord-102", client_order_id: "crypto_entry_BTCUSD_20261219080900_k2b1", symbol: "BTC/USD", side: "buy", type: "market", qty: "2.4", filled_qty: "2.4", filled_avg_price: "93100.00", status: "filled", submitted_at: "2026-12-19T08:09:00Z", filled_at: "2026-12-19T08:09:03Z" },
+      { id: "kai-ord-103", client_order_id: "turbo_short_TSLA_20261218192900_k2c1", symbol: "TSLA", side: "sell", type: "market", qty: "280", filled_qty: "280", filled_avg_price: "369.50", status: "filled", submitted_at: "2026-12-18T19:29:00Z", filled_at: "2026-12-18T19:29:02Z" },
+      { id: "kai-ord-104", client_order_id: "donchian_entry_SPY_20261218143900_k2d1", symbol: "SPY", side: "buy", type: "market", qty: "160", filled_qty: "160", filled_avg_price: "689.90", status: "filled", submitted_at: "2026-12-18T14:39:00Z", filled_at: "2026-12-18T14:39:02Z" },
+      { id: "kai-ord-105", client_order_id: "meanrev_entry_SPY_20261218144100_k2d2", symbol: "SPY", side: "buy", type: "market", qty: "100", filled_qty: "100", filled_avg_price: "691.46", status: "filled", submitted_at: "2026-12-18T14:41:00Z", filled_at: "2026-12-18T14:41:01Z" },
+      { id: "kai-ord-106", client_order_id: "crypto_entry_ETHUSD_20261219062400_k2e1", symbol: "ETH/USD", side: "buy", type: "market", qty: "38", filled_qty: "38", filled_avg_price: "3475.00", status: "filled", submitted_at: "2026-12-19T06:24:00Z", filled_at: "2026-12-19T06:24:02Z" },
+      { id: "kai-ord-107", client_order_id: "donchian_entry_AVGO_20261217150000_k2f1", symbol: "AVGO", side: "buy", type: "market", qty: "620", filled_qty: "620", filled_avg_price: "182.20", status: "filled", submitted_at: "2026-12-17T15:00:00Z", filled_at: "2026-12-17T15:00:02Z" },
+      { id: "kai-ord-108", client_order_id: "crypto_entry_SOLUSD_20261217180400_k2g1", symbol: "SOL/USD", side: "buy", type: "market", qty: "420", filled_qty: "420", filled_avg_price: "208.90", status: "filled", submitted_at: "2026-12-17T18:04:00Z", filled_at: "2026-12-17T18:04:02Z" },
+      // Closed round-trips for Trade Journal
+      { id: "kai-ord-201", client_order_id: "turbo_exit_COIN_20261217201500_k3a2", symbol: "COIN", side: "sell", type: "market", qty: "320", filled_qty: "320", filled_avg_price: "281.40", status: "filled", submitted_at: "2026-12-17T20:15:00Z", filled_at: "2026-12-17T20:15:02Z" },
+      { id: "kai-ord-202", client_order_id: "turbo_entry_COIN_20261216151000_k3a1", symbol: "COIN", side: "buy", type: "market", qty: "320", filled_qty: "320", filled_avg_price: "268.90", status: "filled", submitted_at: "2026-12-16T15:10:00Z", filled_at: "2026-12-16T15:10:02Z" },
+      { id: "kai-ord-203", client_order_id: "donchian_exit_AMD_20261216194500_k3b2", symbol: "AMD", side: "sell", type: "market", qty: "480", filled_qty: "480", filled_avg_price: "152.30", status: "filled", submitted_at: "2026-12-16T19:45:00Z", filled_at: "2026-12-16T19:45:01Z" },
+      { id: "kai-ord-204", client_order_id: "donchian_entry_AMD_20261214145000_k3b1", symbol: "AMD", side: "buy", type: "market", qty: "480", filled_qty: "480", filled_avg_price: "145.60", status: "filled", submitted_at: "2026-12-14T14:50:00Z", filled_at: "2026-12-14T14:50:02Z" },
+      { id: "kai-ord-205", client_order_id: "crypto_exit_SOLUSD_20261216110000_k3c2", symbol: "SOL/USD", side: "sell", type: "market", qty: "300", filled_qty: "300", filled_avg_price: "207.80", status: "filled", submitted_at: "2026-12-16T11:00:00Z", filled_at: "2026-12-16T11:00:02Z" },
+      { id: "kai-ord-206", client_order_id: "crypto_entry_SOLUSD_20261214091500_k3c1", symbol: "SOL/USD", side: "buy", type: "market", qty: "300", filled_qty: "300", filled_avg_price: "196.20", status: "filled", submitted_at: "2026-12-14T09:15:00Z", filled_at: "2026-12-14T09:15:02Z" },
+    ];
+    return { mode: "demo", account, clock, positions, orders, history: buildDemoHistory(period, "kai") };
+  }
+
+  if (normalizedSlot === "council") {
+    const account = {
+      id: "demo-council-account",
+      account_number: "DEMO-COUNCIL-7STEP",
+      status: "ACTIVE",
+      currency: "USD",
+      equity: "106425.80",
+      last_equity: "104890.00",
+      buying_power: "212851.60",
+      cash: "46980.40",
+      portfolio_value: "106425.80",
+    };
+    const positions = [
+      buildDemoPosition("BTC/USD", 0.22, 94100.0, 96420.0),
+      buildDemoPosition("NVDA", 110, 140.5, 144.8),
+      buildDemoPosition("MSFT", 36, 431.8, 438.2),
+      buildDemoPosition("GLD", 25, 332.9, 335.09),
+    ];
+    const orders = [
+      // Protective stops & take-profits for COUNCIL positions
+      { id: "cn-ord-001", client_order_id: "council_stop_BTCUSD_20261219101600_c1a1", symbol: "BTC/USD", side: "sell", type: "stop", qty: "0.22", filled_qty: "0", stop_price: "91850.00", status: "new", submitted_at: "2026-12-19T10:16:00Z", updated_at: "2026-12-19T10:16:00Z" },
+      { id: "cn-ord-002", client_order_id: "council_tp_BTCUSD_20261219101605_c1a2", symbol: "BTC/USD", side: "sell", type: "limit", qty: "0.22", filled_qty: "0", limit_price: "101200.00", status: "new", submitted_at: "2026-12-19T10:16:05Z", updated_at: "2026-12-19T10:16:05Z" },
+      { id: "cn-ord-003", client_order_id: "council_stop_NVDA_20261218173200_c1b1", symbol: "NVDA", side: "sell", type: "stop", qty: "110", filled_qty: "0", stop_price: "136.40", status: "new", submitted_at: "2026-12-18T17:32:00Z", updated_at: "2026-12-18T17:32:00Z" },
+      { id: "cn-ord-004", client_order_id: "council_tp_NVDA_20261218173205_c1b2", symbol: "NVDA", side: "sell", type: "limit", qty: "110", filled_qty: "0", limit_price: "154.00", status: "new", submitted_at: "2026-12-18T17:32:05Z", updated_at: "2026-12-18T17:32:05Z" },
+      { id: "cn-ord-005", client_order_id: "council_stop_MSFT_20261218144500_c1c1", symbol: "MSFT", side: "sell", type: "stop", qty: "36", filled_qty: "0", stop_price: "420.50", status: "accepted", submitted_at: "2026-12-18T14:45:00Z", updated_at: "2026-12-18T14:45:00Z" },
+      { id: "cn-ord-006", client_order_id: "council_stop_GLD_20261217201800_c1d1", symbol: "GLD", side: "sell", type: "stop", qty: "25", filled_qty: "0", stop_price: "326.80", status: "held", submitted_at: "2026-12-17T20:18:00Z", updated_at: "2026-12-17T20:18:00Z" },
+      // Filled entries
+      { id: "cn-ord-101", client_order_id: "council_entry_BTCUSD_20261219101530_c2a1", symbol: "BTC/USD", side: "buy", type: "market", qty: "0.22", filled_qty: "0.22", filled_avg_price: "94100.00", status: "filled", submitted_at: "2026-12-19T10:15:30Z", filled_at: "2026-12-19T10:15:32Z" },
+      { id: "cn-ord-102", client_order_id: "council_entry_NVDA_20261218173100_c2b1", symbol: "NVDA", side: "buy", type: "market", qty: "110", filled_qty: "110", filled_avg_price: "140.50", status: "filled", submitted_at: "2026-12-18T17:31:00Z", filled_at: "2026-12-18T17:31:02Z" },
+      { id: "cn-ord-103", client_order_id: "council_entry_MSFT_20261218144400_c2c1", symbol: "MSFT", side: "buy", type: "market", qty: "36", filled_qty: "36", filled_avg_price: "431.80", status: "filled", submitted_at: "2026-12-18T14:44:00Z", filled_at: "2026-12-18T14:44:02Z" },
+      { id: "cn-ord-104", client_order_id: "council_entry_GLD_20261217201700_c2d1", symbol: "GLD", side: "buy", type: "market", qty: "25", filled_qty: "25", filled_avg_price: "332.90", status: "filled", submitted_at: "2026-12-17T20:17:00Z", filled_at: "2026-12-17T20:17:02Z" },
+      // Closed round-trips for Trade Journal
+      { id: "cn-ord-201", client_order_id: "council_exit_ETHUSD_20261218082000_c3a2", symbol: "ETH/USD", side: "sell", type: "market", qty: "4.5", filled_qty: "4.5", filled_avg_price: "3610.00", status: "filled", submitted_at: "2026-12-18T08:20:00Z", filled_at: "2026-12-18T08:20:02Z" },
+      { id: "cn-ord-202", client_order_id: "council_entry_ETHUSD_20261216161000_c3a1", symbol: "ETH/USD", side: "buy", type: "market", qty: "4.5", filled_qty: "4.5", filled_avg_price: "3480.00", status: "filled", submitted_at: "2026-12-16T16:10:00Z", filled_at: "2026-12-16T16:10:02Z" },
+      { id: "cn-ord-203", client_order_id: "council_exit_AMZN_20261217193000_c3b2", symbol: "AMZN", side: "sell", type: "market", qty: "40", filled_qty: "40", filled_avg_price: "249.40", status: "filled", submitted_at: "2026-12-17T19:30:00Z", filled_at: "2026-12-17T19:30:01Z" },
+      { id: "cn-ord-204", client_order_id: "council_entry_AMZN_20261215152000_c3b1", symbol: "AMZN", side: "buy", type: "market", qty: "40", filled_qty: "40", filled_avg_price: "243.10", status: "filled", submitted_at: "2026-12-15T15:20:00Z", filled_at: "2026-12-15T15:20:02Z" },
+      { id: "cn-ord-205", client_order_id: "council_exit_SPY_20261216201000_c3c2", symbol: "SPY", side: "sell", type: "market", qty: "18", filled_qty: "18", filled_avg_price: "691.20", status: "filled", submitted_at: "2026-12-16T20:10:00Z", filled_at: "2026-12-16T20:10:01Z" },
+      { id: "cn-ord-206", client_order_id: "council_entry_SPY_20261214174000_c3c1", symbol: "SPY", side: "buy", type: "market", qty: "18", filled_qty: "18", filled_avg_price: "694.80", status: "filled", submitted_at: "2026-12-14T17:40:00Z", filled_at: "2026-12-14T17:40:02Z" },
+    ];
+    return { mode: "demo", account, clock, positions, orders, history: buildDemoHistory(period, "council") };
+  }
+
+  // Default: MAIN ($100K Core Multi-Bot Paper Account)
+  const account = {
+    id: "demo-paper-account",
+    account_number: "DEMO-MAIN-100K",
+    status: "ACTIVE",
+    currency: "USD",
+    equity: "112846.40",
+    last_equity: "111120.00",
+    buying_power: "286420.00",
+    cash: "34910.60",
+    portfolio_value: "112846.40",
   };
 
   const positions = [
-    {
-      symbol: "SPY",
-      qty: "40",
-      avg_entry_price: "691.80",
-      current_price: "696.15",
-      market_value: "27846.00",
-      unrealized_pl: "174.00",
-      unrealized_plpc: "0.006288",
-    },
-    {
-      symbol: "AMZN",
-      qty: "48",
-      avg_entry_price: "245.10",
-      current_price: "250.29",
-      market_value: "12013.92",
-      unrealized_pl: "249.12",
-      unrealized_plpc: "0.021175",
-    },
-    {
-      symbol: "QQQ",
-      qty: "22",
-      avg_entry_price: "518.40",
-      current_price: "521.95",
-      market_value: "11482.90",
-      unrealized_pl: "78.10",
-      unrealized_plpc: "0.006848",
-    },
-    {
-      symbol: "GLD",
-      qty: "20",
-      avg_entry_price: "336.50",
-      current_price: "335.09",
-      market_value: "6701.80",
-      unrealized_pl: "-28.20",
-      unrealized_plpc: "-0.004190",
-    },
+    buildDemoPosition("SPY", 40, 691.8, 696.15),
+    buildDemoPosition("NVDA", 95, 139.2, 144.8),
+    buildDemoPosition("BTC/USD", 0.18, 93850.0, 96420.0),
+    buildDemoPosition("AMZN", 48, 245.1, 250.29),
+    buildDemoPosition("QQQ", 22, 518.4, 521.95),
+    buildDemoPosition("ETH/USD", 2.6, 3490.0, 3625.0),
+    buildDemoPosition("GLD", 20, 336.5, 335.09),
   ];
 
   const orders = [
-    {
-      id: "demo-ord-001",
-      client_order_id: "donchian_stop_SPY_20261217143800_a1b2",
-      symbol: "SPY",
-      side: "sell",
-      type: "stop",
-      qty: "25",
-      filled_qty: "0",
-      stop_price: "663.84",
-      filled_avg_price: null,
-      status: "new",
-      submitted_at: "2026-12-17T14:38:00Z",
-      updated_at: "2026-12-17T14:38:00Z",
-    },
-    {
-      id: "demo-ord-002",
-      client_order_id: "meanrev_stop_SPY_20261217144110_c3d4",
-      symbol: "SPY",
-      side: "sell",
-      type: "stop",
-      qty: "15",
-      filled_qty: "0",
-      stop_price: "674.20",
-      filled_avg_price: null,
-      status: "new",
-      submitted_at: "2026-12-17T14:41:10Z",
-      updated_at: "2026-12-17T14:41:10Z",
-    },
-    {
-      id: "demo-ord-003",
-      client_order_id: "donchian_stop_AMZN_20261216143740_e5f6",
-      symbol: "AMZN",
-      side: "sell",
-      type: "stop",
-      qty: "48",
-      filled_qty: "0",
-      stop_price: "229.46",
-      filled_avg_price: null,
-      status: "held",
-      submitted_at: "2026-12-16T14:37:40Z",
-      updated_at: "2026-12-16T14:37:40Z",
-    },
-    {
-      id: "demo-ord-004",
-      client_order_id: "meanrev_stop_QQQ_20261217144020_7a8b",
-      symbol: "QQQ",
-      side: "sell",
-      type: "stop",
-      qty: "22",
-      filled_qty: "0",
-      stop_price: "504.10",
-      filled_avg_price: null,
-      status: "accepted",
-      submitted_at: "2026-12-17T14:40:20Z",
-      updated_at: "2026-12-17T14:40:20Z",
-    },
-    {
-      id: "demo-ord-005",
-      client_order_id: "meanrev_entry_SPY_20261217144005_9c0d",
-      symbol: "SPY",
-      side: "buy",
-      type: "market",
-      qty: "15",
-      filled_qty: "15",
-      filled_avg_price: "693.10",
-      status: "filled",
-      submitted_at: "2026-12-17T14:40:05Z",
-      filled_at: "2026-12-17T14:40:06Z",
-    },
-    {
-      id: "demo-ord-006",
-      client_order_id: "meanrev_entry_QQQ_20261217144000_1e2f",
-      symbol: "QQQ",
-      side: "buy",
-      type: "market",
-      qty: "22",
-      filled_qty: "22",
-      filled_avg_price: "518.40",
-      status: "filled",
-      submitted_at: "2026-12-17T14:40:00Z",
-      filled_at: "2026-12-17T14:40:02Z",
-    },
-    {
-      id: "demo-ord-007",
-      client_order_id: "donchian_entry_SPY_20261216143710_3a4b",
-      symbol: "SPY",
-      side: "buy",
-      type: "market",
-      qty: "25",
-      filled_qty: "25",
-      filled_avg_price: "691.02",
-      status: "filled",
-      submitted_at: "2026-12-16T14:37:10Z",
-      filled_at: "2026-12-16T14:37:12Z",
-    },
-    {
-      id: "demo-ord-008",
-      client_order_id: "donchian_entry_AMZN_20261216143705_5c6d",
-      symbol: "AMZN",
-      side: "buy",
-      type: "market",
-      qty: "48",
-      filled_qty: "48",
-      filled_avg_price: "245.10",
-      status: "filled",
-      submitted_at: "2026-12-16T14:37:05Z",
-      filled_at: "2026-12-16T14:37:08Z",
-    },
-    {
-      id: "demo-ord-009",
-      client_order_id: "manual-web-order-9912",
-      symbol: "GLD",
-      side: "buy",
-      type: "market",
-      qty: "20",
-      filled_qty: "20",
-      filled_avg_price: "336.50",
-      status: "filled",
-      submitted_at: "2026-12-15T15:10:00Z",
-      filled_at: "2026-12-15T15:10:03Z",
-    },
-    {
-      id: "demo-ord-010",
-      client_order_id: "donchian_exit_XLP_20261215143720_8e9f",
-      symbol: "XLP",
-      side: "sell",
-      type: "market",
-      qty: "35",
-      filled_qty: "35",
-      filled_avg_price: "87.95",
-      status: "filled",
-      submitted_at: "2026-12-15T14:37:20Z",
-      filled_at: "2026-12-15T14:37:22Z",
-    },
-    {
-      id: "demo-ord-011",
-      client_order_id: "donchian_stop_XLP_20261212143750_0a1b",
-      symbol: "XLP",
-      side: "sell",
-      type: "stop",
-      qty: "35",
-      filled_qty: "0",
-      stop_price: "84.15",
-      status: "canceled",
-      submitted_at: "2026-12-12T14:37:50Z",
-      updated_at: "2026-12-15T14:37:19Z",
-    },
+    // Open protective stop & take-profit orders (preserving shared SPY attribution)
+    { id: "demo-ord-001", client_order_id: "donchian_stop_SPY_20261219143800_a1b2", symbol: "SPY", side: "sell", type: "stop", qty: "25", filled_qty: "0", stop_price: "663.84", filled_avg_price: null, status: "new", submitted_at: "2026-12-19T14:38:00Z", updated_at: "2026-12-19T14:38:00Z" },
+    { id: "demo-ord-002", client_order_id: "meanrev_stop_SPY_20261219144110_c3d4", symbol: "SPY", side: "sell", type: "stop", qty: "15", filled_qty: "0", stop_price: "674.20", filled_avg_price: null, status: "new", submitted_at: "2026-12-19T14:41:10Z", updated_at: "2026-12-19T14:41:10Z" },
+    { id: "demo-ord-003", client_order_id: "donchian_stop_AMZN_20261218143740_e5f6", symbol: "AMZN", side: "sell", type: "stop", qty: "48", filled_qty: "0", stop_price: "229.46", filled_avg_price: null, status: "held", submitted_at: "2026-12-18T14:37:40Z", updated_at: "2026-12-18T14:37:40Z" },
+    { id: "demo-ord-004", client_order_id: "meanrev_stop_QQQ_20261219144020_7a8b", symbol: "QQQ", side: "sell", type: "stop", qty: "22", filled_qty: "0", stop_price: "504.10", filled_avg_price: null, status: "accepted", submitted_at: "2026-12-19T14:40:20Z", updated_at: "2026-12-19T14:40:20Z" },
+    { id: "demo-ord-012", client_order_id: "turbo_stop_NVDA_20261219144510_t1a1", symbol: "NVDA", side: "sell", type: "stop", qty: "95", filled_qty: "0", stop_price: "134.80", filled_avg_price: null, status: "new", submitted_at: "2026-12-19T14:45:10Z", updated_at: "2026-12-19T14:45:10Z" },
+    { id: "demo-ord-013", client_order_id: "turbo_tp_NVDA_20261219144515_t1a2", symbol: "NVDA", side: "sell", type: "limit", qty: "95", filled_qty: "0", limit_price: "155.50", filled_avg_price: null, status: "new", submitted_at: "2026-12-19T14:45:15Z", updated_at: "2026-12-19T14:45:15Z" },
+    { id: "demo-ord-014", client_order_id: "crypto_stop_BTCUSD_20261219062400_c1b1", symbol: "BTC/USD", side: "sell", type: "stop", qty: "0.18", filled_qty: "0", stop_price: "91900.00", filled_avg_price: null, status: "new", submitted_at: "2026-12-19T06:24:00Z", updated_at: "2026-12-19T06:24:00Z" },
+    { id: "demo-ord-015", client_order_id: "crypto_tp_BTCUSD_20261219062405_c1b2", symbol: "BTC/USD", side: "sell", type: "limit", qty: "0.18", filled_qty: "0", limit_price: "101800.00", filled_avg_price: null, status: "new", submitted_at: "2026-12-19T06:24:05Z", updated_at: "2026-12-19T06:24:05Z" },
+    { id: "demo-ord-016", client_order_id: "crypto_stop_ETHUSD_20261218221000_c1c1", symbol: "ETH/USD", side: "sell", type: "stop", qty: "2.6", filled_qty: "0", stop_price: "3380.00", filled_avg_price: null, status: "new", submitted_at: "2026-12-18T22:10:00Z", updated_at: "2026-12-18T22:10:00Z" },
+    { id: "demo-ord-017", client_order_id: "manual_stop_GLD_20261217151200_m1d1", symbol: "GLD", side: "sell", type: "stop", qty: "20", filled_qty: "0", stop_price: "329.50", filled_avg_price: null, status: "new", submitted_at: "2026-12-17T15:12:00Z", updated_at: "2026-12-17T15:12:00Z" },
+    // Filled entry orders matching current positions
+    { id: "demo-ord-005", client_order_id: "meanrev_entry_SPY_20261219144005_9c0d", symbol: "SPY", side: "buy", type: "market", qty: "15", filled_qty: "15", filled_avg_price: "693.10", status: "filled", submitted_at: "2026-12-19T14:40:05Z", filled_at: "2026-12-19T14:40:06Z" },
+    { id: "demo-ord-006", client_order_id: "meanrev_entry_QQQ_20261219144000_1e2f", symbol: "QQQ", side: "buy", type: "market", qty: "22", filled_qty: "22", filled_avg_price: "518.40", status: "filled", submitted_at: "2026-12-19T14:40:00Z", filled_at: "2026-12-19T14:40:02Z" },
+    { id: "demo-ord-007", client_order_id: "donchian_entry_SPY_20261218143710_3a4b", symbol: "SPY", side: "buy", type: "market", qty: "25", filled_qty: "25", filled_avg_price: "691.02", status: "filled", submitted_at: "2026-12-18T14:37:10Z", filled_at: "2026-12-18T14:37:12Z" },
+    { id: "demo-ord-008", client_order_id: "donchian_entry_AMZN_20261218143705_5c6d", symbol: "AMZN", side: "buy", type: "market", qty: "48", filled_qty: "48", filled_avg_price: "245.10", status: "filled", submitted_at: "2026-12-18T14:37:05Z", filled_at: "2026-12-18T14:37:08Z" },
+    { id: "demo-ord-009", client_order_id: "manual-web-order-9912", symbol: "GLD", side: "buy", type: "market", qty: "20", filled_qty: "20", filled_avg_price: "336.50", status: "filled", submitted_at: "2026-12-17T15:10:00Z", filled_at: "2026-12-17T15:10:03Z" },
+    { id: "demo-ord-018", client_order_id: "turbo_entry_NVDA_20261219144500_t2a1", symbol: "NVDA", side: "buy", type: "market", qty: "95", filled_qty: "95", filled_avg_price: "139.20", status: "filled", submitted_at: "2026-12-19T14:45:00Z", filled_at: "2026-12-19T14:45:02Z" },
+    { id: "demo-ord-019", client_order_id: "crypto_entry_BTCUSD_20261219062300_c2b1", symbol: "BTC/USD", side: "buy", type: "market", qty: "0.18", filled_qty: "0.18", filled_avg_price: "93850.00", status: "filled", submitted_at: "2026-12-19T06:23:00Z", filled_at: "2026-12-19T06:23:02Z" },
+    { id: "demo-ord-020", client_order_id: "crypto_entry_ETHUSD_20261218220900_c2c1", symbol: "ETH/USD", side: "buy", type: "market", qty: "2.6", filled_qty: "2.6", filled_avg_price: "3490.00", status: "filled", submitted_at: "2026-12-18T22:09:00Z", filled_at: "2026-12-18T22:09:02Z" },
+    // Matched chronological round-trip closed trades for Trade Journal
+    { id: "demo-ord-201", client_order_id: "donchian_exit_MSFT_20261218193000_d1a2", symbol: "MSFT", side: "sell", type: "market", qty: "28", filled_qty: "28", filled_avg_price: "438.90", status: "filled", submitted_at: "2026-12-18T19:30:00Z", filled_at: "2026-12-18T19:30:02Z" },
+    { id: "demo-ord-202", client_order_id: "donchian_entry_MSFT_20261215144500_d1a1", symbol: "MSFT", side: "buy", type: "market", qty: "28", filled_qty: "28", filled_avg_price: "426.40", status: "filled", submitted_at: "2026-12-15T14:45:00Z", filled_at: "2026-12-15T14:45:02Z" },
+    { id: "demo-ord-203", client_order_id: "crypto_exit_SOLUSD_20261218094500_c3a2", symbol: "SOL/USD", side: "sell", type: "market", qty: "42", filled_qty: "42", filled_avg_price: "218.20", status: "filled", submitted_at: "2026-12-18T09:45:00Z", filled_at: "2026-12-18T09:45:02Z" },
+    { id: "demo-ord-204", client_order_id: "crypto_entry_SOLUSD_20261216111500_c3a1", symbol: "SOL/USD", side: "buy", type: "market", qty: "42", filled_qty: "42", filled_avg_price: "204.50", status: "filled", submitted_at: "2026-12-16T11:15:00Z", filled_at: "2026-12-16T11:15:02Z" },
+    { id: "demo-ord-205", client_order_id: "meanrev_exit_META_20261217185500_m3a2", symbol: "META", side: "sell", type: "market", qty: "16", filled_qty: "16", filled_avg_price: "596.40", status: "filled", submitted_at: "2026-12-17T18:55:00Z", filled_at: "2026-12-17T18:55:02Z" },
+    { id: "demo-ord-206", client_order_id: "meanrev_entry_META_20261216144200_m3a1", symbol: "META", side: "buy", type: "market", qty: "16", filled_qty: "16", filled_avg_price: "587.20", status: "filled", submitted_at: "2026-12-16T14:42:00Z", filled_at: "2026-12-16T14:42:02Z" },
+    { id: "demo-ord-207", client_order_id: "turbo_cover_TSLA_20261216171000_t3a2", symbol: "TSLA", side: "buy", type: "market", qty: "24", filled_qty: "24", filled_avg_price: "354.80", status: "filled", submitted_at: "2026-12-16T17:10:00Z", filled_at: "2026-12-16T17:10:02Z" },
+    { id: "demo-ord-208", client_order_id: "turbo_short_TSLA_20261215162000_t3a1", symbol: "TSLA", side: "sell", type: "market", qty: "24", filled_qty: "24", filled_avg_price: "366.30", status: "filled", submitted_at: "2026-12-15T16:20:00Z", filled_at: "2026-12-15T16:20:02Z" },
+    { id: "demo-ord-010", client_order_id: "donchian_exit_XLP_20261215143720_8e9f", symbol: "XLP", side: "sell", type: "market", qty: "35", filled_qty: "35", filled_avg_price: "87.95", status: "filled", submitted_at: "2026-12-15T14:37:20Z", filled_at: "2026-12-15T14:37:22Z" },
+    { id: "demo-ord-011", client_order_id: "donchian_stop_XLP_20261214143750_0a1b", symbol: "XLP", side: "sell", type: "stop", qty: "35", filled_qty: "0", stop_price: "84.15", status: "canceled", submitted_at: "2026-12-14T14:37:50Z", updated_at: "2026-12-15T14:37:19Z" },
   ];
 
   return {
@@ -700,7 +695,7 @@ export function getDemoSnapshot(period = "1M") {
     clock,
     positions,
     orders,
-    history: buildDemoHistory(period),
+    history: buildDemoHistory(period, "main"),
   };
 }
 
@@ -720,22 +715,23 @@ export function generateDemoBars(
     seed = (seed * 31 + clean.charCodeAt(i)) % 1000003;
   }
   const defaults = {
-    SPY: 598,
-    QQQ: 518,
-    AAPL: 229,
-    NVDA: 141,
-    MSFT: 432,
-    META: 594,
-    AMZN: 212,
-    TSLA: 358,
-    AVGO: 184,
-    COIN: 274,
-    "BTC/USD": 96400,
-    BTCUSD: 96400,
-    "ETH/USD": 3620,
-    ETHUSD: 3620,
-    "SOL/USD": 218,
-    SOLUSD: 218,
+    SPY: 696.15,
+    QQQ: 521.95,
+    AAPL: 229.0,
+    NVDA: 144.8,
+    MSFT: 438.2,
+    META: 596.4,
+    AMZN: 250.29,
+    GLD: 335.09,
+    TSLA: 358.4,
+    AVGO: 189.5,
+    COIN: 281.4,
+    "BTC/USD": 96420,
+    BTCUSD: 96420,
+    "ETH/USD": 3625,
+    ETHUSD: 3625,
+    "SOL/USD": 218.4,
+    SOLUSD: 218.4,
   };
   const anchor = Number.isFinite(Number(basePrice)) && Number(basePrice) > 0
     ? Number(basePrice)

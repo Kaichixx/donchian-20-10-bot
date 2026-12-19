@@ -11,7 +11,7 @@ import {
   formatSignedCurrency,
   formatSignedPercent,
   safeFloat,
-} from "./state.js?v=20261219b";
+} from "./state.js?v=20261219c";
 
 export const AI_PROVIDERS = Object.freeze({
   gemini: Object.freeze({
@@ -74,6 +74,12 @@ export const AI_QUICK_PROMPTS = Object.freeze([
     label: "Research OOS Proof",
     prompt:
       "Summarize the Research Library OOS comparison: which models are READY TO PROMOTE vs SHADOW ONLY right now?",
+  },
+  {
+    id: "council_verdict",
+    label: "7-Agent Council Verdict",
+    prompt:
+      "Summarize the latest 7-Agent AI Council debate, regime, agent pitches, and Chief Risk Judge verdict.",
   },
 ]);
 
@@ -631,22 +637,42 @@ export function buildHudContextSummary({
 
   const brief = publicData?.briefing;
   if (brief) {
-    const vix = brief?.vix?.close ? `${safeFloat(brief.vix.close).toFixed(2)} (${brief.regime || "—"})` : brief.regime || "—";
-    const headlines = (brief.news || [])
+    const vixRaw = brief?.vix?.value ?? brief?.vix?.close;
+    const vixRegime = brief?.vix?.regime || brief?.regime || "—";
+    const vix = vixRaw ? `${safeFloat(vixRaw).toFixed(2)} (${vixRegime})` : vixRegime;
+    const headlines = (brief.headlines || brief.news || [])
       .slice(0, 4)
       .map((n) => n?.title)
       .filter(Boolean)
       .join(" | ");
-    lines.push(`BRIEFING: VIX=${vix}, Date=${brief.date || "—"}, Headlines=${headlines || "n/a"}`);
+    const briefDate = brief.updated_at || brief.date || "—";
+    lines.push(`BRIEFING: VIX=${vix}, Date=${briefDate}, Headlines=${headlines || "n/a"}`);
   }
 
-  const ranked = publicData?.quant_telemetry?.ranked_candidates;
-  if (Array.isArray(ranked) && ranked.length > 0) {
+  const ranked = Array.isArray(publicData?.quant_telemetry?.ranked_entries)
+    ? publicData.quant_telemetry.ranked_entries
+    : Array.isArray(publicData?.quant_telemetry?.ranked_candidates)
+    ? publicData.quant_telemetry.ranked_candidates
+    : [];
+  if (ranked.length > 0) {
     const top6 = ranked.slice(0, 6).map(
       (c) =>
         `  - ${c.symbol} [${c.bot || "?"} ${c.side || c.signal || "BUY"}] p_kalman=${safeFloat(c.p_kalman, 0.5).toFixed(2)} EV=${safeFloat(c.score_bps_per_hr, 0).toFixed(1)}bps/hr`
     );
     lines.push("TOP RANKED ENTRIES:\n" + top6.join("\n"));
+  }
+
+  const council = publicData?.council;
+  if (council) {
+    const cSum = council.summary || {};
+    const cJudge = council.judge_verdict || {};
+    const cApproved = (Array.isArray(council.execution_results) ? council.execution_results : [])
+      .filter((r) => String(r?.verdict || "").toUpperCase() === "APPROVE")
+      .map((r) => `${String(r.side || "buy").toUpperCase()} ${r.symbol}`)
+      .join(", ");
+    lines.push(
+      `7-AGENT AI COUNCIL: Status=${String(council.status || "—").toUpperCase()}, Regime=${cSum.regime || council.research_brief?.regime || "—"}, Stance=${cSum.portfolio_stance || cJudge.portfolio_stance || "—"}, Pitches=${cSum.proposals_count ?? 0}, Approved=${cSum.approved_count ?? 0} [${cApproved || "none"}], Verdict=${String(cJudge.verdict_summary || "").slice(0, 220)}`
+    );
   }
 
   const ev = publicData?.evidence;
@@ -752,11 +778,35 @@ export function buildLocalQuantReply(prompt = "", snapshot = {}, { language = "a
   const unstopped = Number(heat?.unstoppedCount || 0);
   const pub = snapshot?.publicData || {};
   const brief = pub?.briefing || {};
-  const vix = safeFloat(brief?.vix?.close, 0);
-  const regime = String(brief?.regime || "NEUTRAL");
+  const vix = safeFloat(brief?.vix?.value ?? brief?.vix?.close, 0);
+  const regime = String(brief?.vix?.regime || brief?.regime || "NEUTRAL");
   const lab = pub?.evidence?.research_lab || {};
   const gmm = lab?.gmm_regime || {};
   const q = String(prompt || "").toLowerCase();
+
+  if (/(council|judge|konsey|yargıç|yargic|debate|7-agent|seven agent)/.test(q)) {
+    const council = pub?.council;
+    if (!council) {
+      return isTr
+        ? "7 ajanlı yapay zeka konseyi verisi henüz yüklenmedi."
+        : "The 7-Agent AI Council snapshot is not loaded yet.";
+    }
+    const cSum = council.summary || {};
+    const cJudge = council.judge_verdict || {};
+    const cApproved = (Array.isArray(council.execution_results) ? council.execution_results : [])
+      .filter((r) => String(r?.verdict || "").toUpperCase() === "APPROVE")
+      .map((r) => `${String(r.side || "buy").toUpperCase()} ${r.symbol}`);
+    const cRejectedCount = (Array.isArray(council.execution_results) ? council.execution_results : []).filter(
+      (r) => String(r?.verdict || "").toUpperCase() !== "APPROVE"
+    ).length;
+    const cRegime = cSum.regime || council.research_brief?.regime || "NEUTRAL";
+    const cStance = cSum.portfolio_stance || cJudge.portfolio_stance || "HOLD_CASH";
+    const verdict = String(cJudge.verdict_summary || "").trim();
+    if (isTr) {
+      return `7 Ajanlı Konsey son turda ${cRegime} rejimi ve ${cStance} duruşu ile ${cSum.proposals_count ?? 0} öneriyi değerlendirdi: ${cSum.approved_count ?? cApproved.length} onay (${cApproved.join(", ") || "yok"}), ${cRejectedCount} red. ${verdict}`;
+    }
+    return `In the latest cycle, the 7-Agent AI Council assessed a ${cRegime} regime (${cStance} stance) across ${cSum.proposals_count ?? 0} proposals: ${cSum.approved_count ?? cApproved.length} approved (${cApproved.join(", ") || "none"}) and ${cRejectedCount} rejected. ${verdict}`;
+  }
 
   if (/(risk|heat|stop|drawdown|concentrat|audit|zarar|tehlike|stoploss)/.test(q)) {
     const gmmNote = gmm?.current_regime
@@ -774,9 +824,12 @@ export function buildLocalQuantReply(prompt = "", snapshot = {}, { language = "a
   }
 
   if (/(signal|radar|entry|trade|crypto|donchian|meanrev|turbo|sinyal|kripto|firsat|fırsat|islem|işlem)/.test(q)) {
-    const ranked = Array.isArray(pub?.quant_telemetry?.ranked_candidates)
-      ? pub.quant_telemetry.ranked_candidates.slice(0, 3)
+    const rankedAll = Array.isArray(pub?.quant_telemetry?.ranked_entries)
+      ? pub.quant_telemetry.ranked_entries
+      : Array.isArray(pub?.quant_telemetry?.ranked_candidates)
+      ? pub.quant_telemetry.ranked_candidates
       : [];
+    const ranked = rankedAll.slice(0, 3);
     if (!ranked.length) {
       return isTr
         ? "Şu anda Capital Turnover sıralamasında aktif aday sinyal görünmüyor."

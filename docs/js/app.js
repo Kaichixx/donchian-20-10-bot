@@ -10,17 +10,17 @@ import {
   generateDemoBars,
   getDemoSnapshot,
   isCryptoSymbol,
-} from "./alpaca.js?v=20261219b";
-import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261219b";
+} from "./alpaca.js?v=20261219c";
+import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261219c";
 import {
   formatBarReadoutHtml,
   renderCandlestickChartSvg,
-} from "./live_chart.js?v=20261219b";
+} from "./live_chart.js?v=20261219c";
 import {
   GitHubActionsClient,
   summarizeBotHeartbeats,
   WORKFLOW_FILES,
-} from "./github_api.js?v=20261219b";
+} from "./github_api.js?v=20261219c";
 import {
   appendAuditEntry,
   attributePositions,
@@ -67,7 +67,7 @@ import {
   saveTheme,
   saveTradeNote,
   STORAGE_KEYS,
-} from "./state.js?v=20261219b";
+} from "./state.js?v=20261219c";
 import {
   renderAgentCouncilHtml,
   renderBotOrchestrationHtml,
@@ -76,7 +76,7 @@ import {
   renderMeanRevRowsHtml,
   renderOrdersHtml,
   renderPositionsHtml,
-} from "./ui.js?v=20261219b";
+} from "./ui.js?v=20261219c";
 import {
   renderActivityMatrixHtml,
   renderCryptoRadarRowsHtml,
@@ -86,7 +86,7 @@ import {
   renderKalmanChartSvg,
   renderTickerTapeHtml,
   renderTurnoverRankerHtml,
-} from "./quant_ui.js?v=20261219b";
+} from "./quant_ui.js?v=20261219c";
 import {
   renderCalibrationHtml,
   renderResearchLibraryHtml,
@@ -94,7 +94,7 @@ import {
   renderSleevePerformanceHtml,
   renderTradeJournalHtml,
   renderWalkForwardHeatmapHtml,
-} from "./evidence_ui.js?v=20261219b";
+} from "./evidence_ui.js?v=20261219c";
 import {
   AI_PROVIDERS,
   AI_QUICK_PROMPTS,
@@ -105,7 +105,7 @@ import {
   detectSpeechLang,
   prepareTextForSpeech,
   renderAiMessagesHtml,
-} from "./ai_assistant.js?v=20261219b";
+} from "./ai_assistant.js?v=20261219c";
 
 const controlGuard = createControlGuard();
 
@@ -151,6 +151,7 @@ const DEFAULT_GUARDRAILS = {
 const state = {
   mode: "demo", // 'live' | 'demo'
   activeAccount: "main", // 'main' | 'kai' | 'council'
+  demoDirtySlot: null,
   client: null,
   githubClient: new GitHubActionsClient(),
   refreshMs: 10000,
@@ -460,10 +461,16 @@ function renderPortfolioSection() {
 
   if (kpiEquity) kpiEquity.textContent = formatCurrency(equity);
   if (kpiAccountMeta) {
+    const demoSlotLabels = {
+      main: "DEMO · Core Multi-Bot ($100K)",
+      kai: "DEMO · KAI Full-Force ($1M)",
+      council: "DEMO · 7-Agent AI Isolated ($100K)",
+    };
+    const slotKey = normalizeAccountSlot(state.activeAccount);
     kpiAccountMeta.textContent =
       state.mode === "live"
         ? `Paper · ${acc?.account_number || "Connected"}`
-        : "Simulated Paper Account";
+        : demoSlotLabels[slotKey] || "DEMO · Core Multi-Bot ($100K)";
   }
   if (kpiDayPnl) {
     kpiDayPnl.textContent = formatSignedCurrency(dayPnl);
@@ -765,6 +772,7 @@ async function loadPublicSnapshots() {
   }
 
   renderQuantTelemetryPanels();
+  renderBotOrchestration();
   renderAgentCouncil();
   renderDonchianCard();
   renderMeanRevCard();
@@ -774,7 +782,7 @@ async function loadPublicSnapshots() {
   renderEvidenceSuite();
 }
 
-async function refreshPortfolioData() {
+async function refreshPortfolioData({ forceDemoReset = false } = {}) {
   if (state.inFlight) {
     return;
   }
@@ -797,14 +805,21 @@ async function refreshPortfolioData() {
       hideBanner();
       checkNewFills(orders);
     } else {
-      const demo = getDemoSnapshot(state.chartPeriod);
+      const activeSlot = normalizeAccountSlot(state.activeAccount);
+      const demo = getDemoSnapshot(state.chartPeriod, activeSlot);
       state.mode = "demo";
-      state.account = demo.account;
-      state.clock = demo.clock;
-      state.positions = demo.positions;
-      state.orders = demo.orders;
-      state.history = demo.history;
-      checkNewFills(demo.orders);
+      if (state.demoDirtySlot === activeSlot && !forceDemoReset) {
+        state.clock = demo.clock;
+        state.history = demo.history;
+      } else {
+        state.account = demo.account;
+        state.clock = demo.clock;
+        state.positions = demo.positions;
+        state.orders = demo.orders;
+        state.history = demo.history;
+        state.demoDirtySlot = null;
+        checkNewFills(demo.orders);
+      }
     }
 
     const syncEl = el("last-sync");
@@ -1150,6 +1165,7 @@ function renderBotOrchestration() {
   if (!container) return;
   container.innerHTML = renderBotOrchestrationHtml({
     heartbeats: state.heartbeats,
+    manifest: state.publicData.manifest,
     pausedBots: state.riskConfig.pausedBots || {},
     hasPat: Boolean(state.githubClient?.hasToken?.()),
     controlUnlocked: controlGuard.isUnlocked(),
@@ -1513,6 +1529,7 @@ function requestControlAction(action, { title, message, details, requirePhrase =
               );
               showBanner("[DEMO] Simulated Emergency Flatten All.", "success");
             }
+            state.demoDirtySlot = normalizeAccountSlot(state.activeAccount);
             recordAudit(confirmed.type, targetSym, "ok", "[DEMO] Simulated control action");
             renderPortfolioSection();
             return;
@@ -1722,9 +1739,25 @@ function loadRiskConfig() {
   }
 }
 
+function syncLiveChartToActivePositions() {
+  const held = Array.isArray(state.positions) ? state.positions : [];
+  if (!held.length) return;
+  const curKey = normalizeSymbolKey(state.liveChart.symbol);
+  const alreadyHeld = held.some((p) => normalizeSymbolKey(p?.symbol) === curKey);
+  if (!alreadyHeld) {
+    const first = String(held[0]?.symbol || "").trim().toUpperCase();
+    if (first) {
+      state.liveChart.symbol = isCryptoSymbol(first) ? formatCryptoPair(first) : first;
+      state.liveChart.hoverIdx = null;
+    }
+  }
+}
+
 async function switchAccountSlot(nextSlot, { openModalIfEmpty = true } = {}) {
+  const wasDemo = state.mode !== "live" || !state.client?.hasCredentials();
   const cleanSlot = normalizeAccountSlot(nextSlot);
   state.activeAccount = cleanSlot;
+  state.demoDirtySlot = null;
   saveActiveAccountSlot(globalThis.localStorage, cleanSlot);
   const creds = loadCredentials(globalThis.localStorage, cleanSlot);
   if (creds.keyId && creds.secretKey) {
@@ -1734,18 +1767,36 @@ async function switchAccountSlot(nextSlot, { openModalIfEmpty = true } = {}) {
     updateModeAndControlUi();
     state.inFlight = false;
     await refreshPortfolioData();
+    syncLiveChartToActivePositions();
+    renderChartSymbolChips();
+    loadLiveChartBars({ force: true });
   } else {
     state.client = null;
     state.mode = "demo";
     updateModeAndControlUi();
     state.inFlight = false;
-    await refreshPortfolioData();
-    showBanner(
-      `${cleanSlot.toUpperCase()} has no saved Paper keys in this browser yet — paste your ${cleanSlot.toUpperCase()} keys below to connect live.`,
-      "info"
-    );
-    if (openModalIfEmpty) {
-      openKeysModal(cleanSlot);
+    await refreshPortfolioData({ forceDemoReset: true });
+    syncLiveChartToActivePositions();
+    renderChartSymbolChips();
+    loadLiveChartBars({ force: true });
+    if (wasDemo) {
+      const demoLabels = {
+        main: "DEMO · MAIN ($100K Core Multi-Bot Portfolio)",
+        kai: "DEMO · KAI ($1M Full-Force Portfolio)",
+        council: "DEMO · COUNCIL (7-Agent AI Isolated Portfolio)",
+      };
+      showBanner(
+        `${demoLabels[cleanSlot] || `DEMO · ${cleanSlot.toUpperCase()}`} — click Connect Alpaca Keys anytime to link live Paper API.`,
+        "info"
+      );
+    } else {
+      showBanner(
+        `${cleanSlot.toUpperCase()} has no saved Paper keys in this browser yet — paste your ${cleanSlot.toUpperCase()} keys below to connect live.`,
+        "info"
+      );
+      if (openModalIfEmpty) {
+        openKeysModal(cleanSlot);
+      }
     }
   }
 }
@@ -1755,7 +1806,7 @@ function bindEvents() {
   el("btn-dismiss-banner")?.addEventListener("click", hideBanner);
 
   el("btn-refresh")?.addEventListener("click", () => {
-    refreshPortfolioData();
+    refreshPortfolioData({ forceDemoReset: true });
     loadPublicSnapshots();
   });
 
