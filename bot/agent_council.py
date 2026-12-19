@@ -27,6 +27,7 @@ import json
 import math
 import os
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -213,7 +214,7 @@ class FrontierLLMClient:
         provider: str = DEFAULT_PROVIDER,
         api_key: str = "",
         base_url: str = "",
-        timeout: int = 75,
+        timeout: int = 30,
         session: Any | None = None,
     ) -> None:
         norm = str(provider or DEFAULT_PROVIDER).strip().lower()
@@ -224,7 +225,16 @@ class FrontierLLMClient:
         self.api_key = str(api_key or "").strip()
         self.base_url = str(base_url or meta["base_url"]).rstrip("/")
         self.timeout = int(timeout)
-        self.session = session or requests.Session()
+        self.session = session
+        self._tls = threading.local()
+
+    @property
+    def last_model_used(self) -> str:
+        return str(getattr(self._tls, "last_model_used", "") or "")
+
+    @last_model_used.setter
+    def last_model_used(self, value: str) -> None:
+        self._tls.last_model_used = str(value or "")
 
     def _post_json(
         self,
@@ -234,7 +244,8 @@ class FrontierLLMClient:
         payload: dict[str, Any],
     ) -> dict[str, Any]:
         try:
-            resp = self.session.post(url, headers=headers, json=payload, timeout=self.timeout)
+            poster = self.session.post if self.session is not None else requests.post
+            resp = poster(url, headers=headers, json=payload, timeout=self.timeout)
         except Exception as exc:
             raise RuntimeError(
                 f"LLM network error ({self.provider}): {_redact(str(exc), self.api_key)}"
@@ -457,7 +468,11 @@ class FrontierLLMClient:
                         "HTTP 400" in msg and bool(re.search(r"api[\s_]?key|invalid.*key|permission", msg, flags=re.IGNORECASE))
                     )
                     retryable = bool(
-                        re.search(r"HTTP (404|429|503)|empty visible text|empty text", msg, flags=re.IGNORECASE)
+                        re.search(
+                            r"HTTP (404|429|503)|empty visible text|empty text|network error|timed out",
+                            msg,
+                            flags=re.IGNORECASE,
+                        )
                     )
                     if fatal_auth or not retryable:
                         raise
@@ -727,10 +742,13 @@ def run_council_debate(
     )
     research_user = f"MARKET DATA:\n{market_json}\n\nCURRENT COUNCIL PORTFOLIO:\n{port_json}"
     pace_free_tier = isinstance(llm_client, FrontierLLMClient) and llm_client.provider == "gemini"
+    t0 = time.monotonic()
+    print(f"[COUNCIL] Stage 1 · Research ({research_model}) starting...", flush=True)
     try:
         raw_brief = llm_client.generate_json(research_model, research_sys, research_user, max_output_tokens=2048)
+        used_r = getattr(llm_client, "last_model_used", None) or research_model
         research_brief = {
-            "model": getattr(llm_client, "last_model_used", None) or research_model,
+            "model": used_r,
             "status": "ok",
             "regime": str(raw_brief.get("regime", "NEUTRAL")).upper()[:24],
             "summary": str(raw_brief.get("summary", "")).strip()[:500],
@@ -740,7 +758,9 @@ def run_council_debate(
             "crypto_outlook": str(raw_brief.get("crypto_outlook", "")).strip()[:220],
             "equity_outlook": str(raw_brief.get("equity_outlook", "")).strip()[:220],
         }
+        print(f"[COUNCIL] Stage 1 · Research done in {time.monotonic() - t0:.1f}s ({used_r}, regime={research_brief['regime']})", flush=True)
     except Exception as exc:  # noqa: BLE001
+        print(f"[COUNCIL] Stage 1 · Research error in {time.monotonic() - t0:.1f}s: {str(exc)[:140]}", flush=True)
         research_brief = {
             "model": research_model,
             "status": "error",
@@ -760,6 +780,7 @@ def run_council_debate(
         idx, spec = spec_idx
         if pace_free_tier and idx > 0:
             time.sleep(1.2)
+        ta = time.monotonic()
         sys_prompt = (
             f"You are '{spec['name']}' on a 7-agent trading council. Focus: {spec['focus']} "
             f"Mandate: {spec['mandate']} "
@@ -777,21 +798,24 @@ def run_council_debate(
         )
         try:
             res = llm_client.generate_json(agent_model, sys_prompt, usr_prompt, max_output_tokens=2048)
+            used_a = getattr(llm_client, "last_model_used", None) or agent_model
             props = []
             for p in (res.get("proposals") or [])[:2]:
                 clean_p = _sanitize_proposal(p, spec["id"])
                 if clean_p:
                     props.append(clean_p)
+            print(f"[COUNCIL] Stage 2 · {spec['id']} done in {time.monotonic() - ta:.1f}s ({used_a}, pitches={len(props)})", flush=True)
             return {
                 "id": spec["id"],
                 "name": spec["name"],
-                "model": getattr(llm_client, "last_model_used", None) or agent_model,
+                "model": used_a,
                 "status": "ok",
                 "stance": str(res.get("stance", "NEUTRAL")).upper()[:16],
                 "note": str(res.get("note", "")).strip()[:220],
                 "proposals": props,
             }
         except Exception as exc:  # noqa: BLE001
+            print(f"[COUNCIL] Stage 2 · {spec['id']} error in {time.monotonic() - ta:.1f}s: {str(exc)[:140]}", flush=True)
             return {
                 "id": spec["id"],
                 "name": spec["name"],
@@ -838,11 +862,15 @@ def run_council_debate(
             "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
             "decisions": [],
         }
+        print("[COUNCIL] Stage 3 · Judge skipped (0 proposals -> HOLD_CASH)", flush=True)
     else:
         if pace_free_tier:
             time.sleep(1.2)
+        tj = time.monotonic()
+        print(f"[COUNCIL] Stage 3 · Judge ({judge_model}) evaluating {len(all_proposals)} proposal(s)...", flush=True)
         try:
             raw_j = llm_client.generate_json(judge_model, judge_sys, judge_usr, max_output_tokens=3072)
+            used_j = getattr(llm_client, "last_model_used", None) or judge_model
             decisions: list[dict[str, Any]] = []
             for d in (raw_j.get("decisions") or [])[:10]:
                 if not isinstance(d, dict):
@@ -869,12 +897,13 @@ def run_council_debate(
                     }
                 )
             judge_verdict = {
-                "model": getattr(llm_client, "last_model_used", None) or judge_model,
+                "model": used_j,
                 "status": "ok",
                 "portfolio_stance": str(raw_j.get("portfolio_stance", "SELECTIVE")).upper()[:20],
                 "verdict_summary": str(raw_j.get("verdict_summary", "")).strip()[:400],
                 "decisions": decisions,
             }
+            print(f"[COUNCIL] Stage 3 · Judge done in {time.monotonic() - tj:.1f}s ({used_j}, stance={judge_verdict['portfolio_stance']})", flush=True)
         except Exception as exc:  # noqa: BLE001
             judge_verdict = {
                 "model": judge_model,
