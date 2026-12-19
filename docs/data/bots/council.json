@@ -3,19 +3,17 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-19T09:44:12Z",
-  "status": "awaiting_keys",
+  "updated_at": "2026-12-19T09:56:33Z",
+  "status": "dry_run",
+  "dry_run": true,
+  "asset_scope": "both",
   "provider": "gemini",
   "models": {
     "research": "gemini-4-neon",
     "agents": "gemini-4-neon",
     "judge": "gemini-4-carbon"
   },
-  "missing_secrets": [
-    "ALPACA_API_KEY_COUNCIL",
-    "ALPACA_SECRET_KEY_COUNCIL",
-    "GEMINI_API_KEY"
-  ],
+  "missing_secrets": [],
   "roster": [
     {
       "id": "market_researcher",
@@ -74,11 +72,77 @@
     "proposals_count": 0,
     "approved_count": 0,
     "executed_count": 0,
-    "regime": "WAITING",
-    "portfolio_stance": "AWAITING_KEYS"
+    "regime": "UNKNOWN",
+    "portfolio_stance": "HOLD_CASH",
+    "market_open": false,
+    "allowed_symbols_count": 6
   },
-  "research_brief": null,
-  "agent_reports": [],
-  "judge_verdict": null,
+  "research_brief": {
+    "model": "gemini-4-neon",
+    "status": "error",
+    "regime": "UNKNOWN",
+    "summary": "Research agent error: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate",
+    "key_themes": [],
+    "top_opportunities": [],
+    "key_risks": [
+      "Research stage failed; Judge must apply extra caution."
+    ],
+    "crypto_outlook": "",
+    "equity_outlook": ""
+  },
+  "agent_reports": [
+    {
+      "id": "trend_hunter",
+      "name": "Trend & Breakout Hunter",
+      "model": "gemini-4-neon",
+      "status": "error",
+      "stance": "ERROR",
+      "note": "Agent failed: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information o",
+      "proposals": []
+    },
+    {
+      "id": "mean_reversion",
+      "name": "Mean-Reversion Sniper",
+      "model": "gemini-4-neon",
+      "status": "error",
+      "stance": "ERROR",
+      "note": "Agent failed: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information o",
+      "proposals": []
+    },
+    {
+      "id": "crypto_momentum",
+      "name": "24/7 Crypto Momentum",
+      "model": "gemini-4-neon",
+      "status": "error",
+      "stance": "ERROR",
+      "note": "Agent failed: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information o",
+      "proposals": []
+    },
+    {
+      "id": "macro_catalyst",
+      "name": "Macro & Catalyst Strategist",
+      "model": "gemini-4-neon",
+      "status": "error",
+      "stance": "ERROR",
+      "note": "Agent failed: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information o",
+      "proposals": []
+    },
+    {
+      "id": "contrarian_skeptic",
+      "name": "Contrarian / Red-Team Skeptic",
+      "model": "gemini-4-neon",
+      "status": "error",
+      "stance": "ERROR",
+      "note": "Agent failed: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information o",
+      "proposals": []
+    }
+  ],
+  "judge_verdict": {
+    "model": "gemini-4-carbon",
+    "status": "ok",
+    "portfolio_stance": "HOLD_CASH",
+    "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
+    "decisions": []
+  },
   "execution_results": []
 }
