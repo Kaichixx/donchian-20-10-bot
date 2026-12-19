@@ -52,8 +52,8 @@ jobs:
 
       - name: '[COUNCIL] Run 7-Agent Frontier AI Trading Council'
         env:
-          ALPACA_API_KEY_COUNCIL: ${{ secrets.ALPACA_API_KEY_COUNCIL }}
-          ALPACA_SECRET_KEY_COUNCIL: ${{ secrets.ALPACA_SECRET_KEY_COUNCIL }}
+          ALPACA_API_KEY_COUNCIL: ${{ secrets.ALPACA_API_KEY_7STEP || secrets.ALPACA_API_KEY_COUNCIL }}
+          ALPACA_SECRET_KEY_COUNCIL: ${{ secrets.ALPACA_SECRET_KEY_7STEP || secrets.ALPACA_SECRET_KEY_COUNCIL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

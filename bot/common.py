@@ -718,6 +718,8 @@ def _get_active_secrets() -> list[str]:
         "ALPACA_SECRET_KEY",
         "ALPACA_API_KEY_KAI",
         "ALPACA_SECRET_KEY_KAI",
+        "ALPACA_API_KEY_7STEP",
+        "ALPACA_SECRET_KEY_7STEP",
         "ALPACA_API_KEY_COUNCIL",
         "ALPACA_SECRET_KEY_COUNCIL",
         "GEMINI_API_KEY",
