@@ -48,15 +48,15 @@ class _FakeAlpaca:
     def get_positions(self) -> list[dict[str, Any]]:
         return list(self.positions)
 
-    def get_open_orders(self) -> list[dict[str, Any]]:
+    def get_orders(self, status: str = "all", limit: int = 500, direction: str = "desc") -> list[dict[str, Any]]:
         return []
 
     def get_clock(self) -> dict[str, Any]:
         return {"is_open": self.market_open}
 
-    def submit_order(self, **kwargs: Any) -> dict[str, Any]:
-        self.orders.append(kwargs)
-        return {"id": f"ord-{len(self.orders)}", **kwargs}
+    def submit_order(self, payload: dict[str, Any]) -> dict[str, Any]:
+        self.orders.append(payload)
+        return {"id": f"ord-{len(self.orders)}", **payload}
 
 
 def test_extract_json_object_handles_plain_fenced_and_wrapped() -> None:

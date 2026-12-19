@@ -1009,25 +1009,29 @@ def execute_council_decisions(
         cid = common.make_client_order_id(BOT_PREFIX, side, canonical_sym)
         try:
             alpaca.submit_order(
-                symbol=canonical_sym,
-                side=alpaca_side,
-                qty=common._format_qty(qty),
-                order_type="market",
-                time_in_force=tif,
-                client_order_id=cid,
+                {
+                    "symbol": canonical_sym,
+                    "side": alpaca_side,
+                    "qty": common._format_qty(qty),
+                    "type": "market",
+                    "time_in_force": tif,
+                    "client_order_id": cid,
+                }
             )
             if not is_crypto:
                 stop_price = round(price + stop_dist, 2) if side == "short" else round(max(0.01, price - stop_dist), 2)
                 stop_cid = common.make_client_order_id(BOT_PREFIX, "sl", canonical_sym)
                 try:
                     alpaca.submit_order(
-                        symbol=canonical_sym,
-                        side="buy" if side == "short" else "sell",
-                        qty=common._format_qty(qty),
-                        order_type="stop",
-                        time_in_force="gtc",
-                        stop_price=stop_price,
-                        client_order_id=stop_cid,
+                        {
+                            "symbol": canonical_sym,
+                            "side": "buy" if side == "short" else "sell",
+                            "qty": common._format_qty(qty),
+                            "type": "stop",
+                            "time_in_force": "gtc",
+                            "stop_price": str(stop_price),
+                            "client_order_id": stop_cid,
+                        }
                     )
                 except Exception as stop_exc:  # noqa: BLE001
                     rec["note"] = f"Entry sent; stop placement warning: {str(stop_exc)[:120]}"
@@ -1142,7 +1146,7 @@ def run_council_cycle(
 
     account = alpaca.get_account()
     positions = alpaca.get_positions()
-    open_orders = alpaca.get_open_orders()
+    open_orders = alpaca.get_orders(status="open")
     try:
         clock = alpaca.get_clock()
         market_open = bool(clock.get("is_open", False))
