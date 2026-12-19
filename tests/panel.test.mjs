@@ -1029,12 +1029,12 @@ test("GitHubActionsClient syncs variables (PATCH->404->POST), triggers workflows
   assert.ok(orchHtml.includes('data-action="run-workflow"'));
 });
 
-test("Execution Terminal DOM IDs and v10 service worker contract match", () => {
+test("Execution Terminal DOM IDs and v11 service worker contract match", () => {
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
   const swSrc = readFileSync(resolve(ROOT, "docs/sw.js"), "utf8");
   const appSrc = readFileSync(resolve(ROOT, "docs/js/app.js"), "utf8");
-  assert.ok(swSrc.includes("t-core-hud-v10"));
-  assert.ok(indexHtml.includes("?v=20261219c"));
+  assert.ok(swSrc.includes("t-core-hud-v11"));
+  assert.ok(indexHtml.includes("?v=20261219d"));
   assert.equal(/<(script|link)[^>]+https?:\/\//i.test(indexHtml), false);
 
   for (const id of [
@@ -1743,7 +1743,7 @@ test("AI telemetry summary, speech helpers, ticket parser, and thread renderer w
 test("Command sidebar nav targets and option proxies resolve to real HUD elements", async () => {
   const { SIDEBAR_NAV, SIDEBAR_ACTIONS, renderSidebarHtml } = await import("../docs/js/sidebar.js");
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
-  assert.ok(indexHtml.includes('src="./js/sidebar.js?v=20261219c"'));
+  assert.ok(indexHtml.includes('src="./js/sidebar.js?v=20261219d"'));
   assert.ok(SIDEBAR_NAV.length >= 10);
   for (const n of SIDEBAR_NAV) {
     if (n.target.startsWith("#")) {
@@ -1845,13 +1845,13 @@ test("Investor Demo snapshots span MAIN, KAI ($1M + short), and COUNCIL with clo
 
   assert.ok(Number(mainSnap.account.equity) > 100000 && Number(mainSnap.account.equity) < 200000);
   assert.ok(Number(kaiSnap.account.equity) > 1000000);
-  assert.ok(Number(councilSnap.account.equity) > 100000 && Number(councilSnap.account.equity) < 200000);
+  assert.ok(Number(councilSnap.account.equity) > 1000000);
 
   for (const period of ["1D", "1W", "1M", "3M"]) {
     for (const [slot, expectedEq] of [
       ["main", 112846.4],
       ["kai", 1148920.5],
-      ["council", 106425.8],
+      ["council", 1064258.0],
     ]) {
       const s = getDemoSnapshot(period, slot);
       assert.equal(s.history.equity[s.history.equity.length - 1], expectedEq, `${slot} ${period} endEq`);

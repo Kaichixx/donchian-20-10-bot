@@ -10,17 +10,17 @@ import {
   generateDemoBars,
   getDemoSnapshot,
   isCryptoSymbol,
-} from "./alpaca.js?v=20261219c";
-import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261219c";
+} from "./alpaca.js?v=20261219d";
+import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261219d";
 import {
   formatBarReadoutHtml,
   renderCandlestickChartSvg,
-} from "./live_chart.js?v=20261219c";
+} from "./live_chart.js?v=20261219d";
 import {
   GitHubActionsClient,
   summarizeBotHeartbeats,
   WORKFLOW_FILES,
-} from "./github_api.js?v=20261219c";
+} from "./github_api.js?v=20261219d";
 import {
   appendAuditEntry,
   attributePositions,
@@ -67,7 +67,7 @@ import {
   saveTheme,
   saveTradeNote,
   STORAGE_KEYS,
-} from "./state.js?v=20261219c";
+} from "./state.js?v=20261219d";
 import {
   renderAgentCouncilHtml,
   renderBotOrchestrationHtml,
@@ -76,7 +76,7 @@ import {
   renderMeanRevRowsHtml,
   renderOrdersHtml,
   renderPositionsHtml,
-} from "./ui.js?v=20261219c";
+} from "./ui.js?v=20261219d";
 import {
   renderActivityMatrixHtml,
   renderCryptoRadarRowsHtml,
@@ -86,7 +86,7 @@ import {
   renderKalmanChartSvg,
   renderTickerTapeHtml,
   renderTurnoverRankerHtml,
-} from "./quant_ui.js?v=20261219c";
+} from "./quant_ui.js?v=20261219d";
 import {
   renderCalibrationHtml,
   renderResearchLibraryHtml,
@@ -94,7 +94,7 @@ import {
   renderSleevePerformanceHtml,
   renderTradeJournalHtml,
   renderWalkForwardHeatmapHtml,
-} from "./evidence_ui.js?v=20261219c";
+} from "./evidence_ui.js?v=20261219d";
 import {
   AI_PROVIDERS,
   AI_QUICK_PROMPTS,
@@ -105,7 +105,7 @@ import {
   detectSpeechLang,
   prepareTextForSpeech,
   renderAiMessagesHtml,
-} from "./ai_assistant.js?v=20261219c";
+} from "./ai_assistant.js?v=20261219d";
 
 const controlGuard = createControlGuard();
 
@@ -464,7 +464,7 @@ function renderPortfolioSection() {
     const demoSlotLabels = {
       main: "DEMO · Core Multi-Bot ($100K)",
       kai: "DEMO · KAI Full-Force ($1M)",
-      council: "DEMO · 7-Agent AI Isolated ($100K)",
+      council: "DEMO · 7-Agent AI Isolated ($1M)",
     };
     const slotKey = normalizeAccountSlot(state.activeAccount);
     kpiAccountMeta.textContent =
@@ -1783,7 +1783,7 @@ async function switchAccountSlot(nextSlot, { openModalIfEmpty = true } = {}) {
       const demoLabels = {
         main: "DEMO · MAIN ($100K Core Multi-Bot Portfolio)",
         kai: "DEMO · KAI ($1M Full-Force Portfolio)",
-        council: "DEMO · COUNCIL (7-Agent AI Isolated Portfolio)",
+        council: "DEMO · COUNCIL ($1M · 7-Agent AI Isolated)",
       };
       showBanner(
         `${demoLabels[cleanSlot] || `DEMO · ${cleanSlot.toUpperCase()}`} — click Connect Alpaca Keys anytime to link live Paper API.`,

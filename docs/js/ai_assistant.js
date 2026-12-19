@@ -11,7 +11,7 @@ import {
   formatSignedCurrency,
   formatSignedPercent,
   safeFloat,
-} from "./state.js?v=20261219c";
+} from "./state.js?v=20261219d";
 
 export const AI_PROVIDERS = Object.freeze({
   gemini: Object.freeze({
