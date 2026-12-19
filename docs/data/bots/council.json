@@ -3,15 +3,15 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-19T09:56:33Z",
+  "updated_at": "2026-12-19T10:14:34Z",
   "status": "dry_run",
   "dry_run": true,
   "asset_scope": "both",
   "provider": "gemini",
   "models": {
-    "research": "gemini-4-neon",
-    "agents": "gemini-4-neon",
-    "judge": "gemini-4-carbon"
+    "research": "gemini-4-hydrogen",
+    "agents": "gemini-4-hydrogen",
+    "judge": "gemini-3.8-flash"
   },
   "missing_secrets": [],
   "roster": [
@@ -19,7 +19,7 @@
       "id": "market_researcher",
       "name": "Market Research Agent",
       "role": "research",
-      "model": "gemini-4-neon"
+      "model": "gemini-4-hydrogen"
     },
     {
       "id": "trend_hunter",
@@ -27,7 +27,7 @@
       "focus": "Donchian breakouts, multi-horizon momentum, strong RVOL, price above 200 SMA / 50 EMA.",
       "mandate": "Propose 0 to 2 high-conviction trend continuation or breakout trades only from allowed_symbols where momentum and trend alignment are strong.",
       "role": "proposer",
-      "model": "gemini-4-neon"
+      "model": "gemini-4-hydrogen"
     },
     {
       "id": "mean_reversion",
@@ -35,7 +35,7 @@
       "focus": "Oversold/overbought snapbacks (RSI(2) extremes, IBS < 0.25 or > 0.80) inside structural trends.",
       "mandate": "Propose 0 to 2 crisp mean-reversion entries only from allowed_symbols with clear rubber-band stretch and asymmetric reward-to-risk.",
       "role": "proposer",
-      "model": "gemini-4-neon"
+      "model": "gemini-4-hydrogen"
     },
     {
       "id": "crypto_momentum",
@@ -43,7 +43,7 @@
       "focus": "Digital asset rotation (BTC/USD, ETH/USD, SOL/USD, LINK/USD, AVAX/USD, DOGE/USD) and proxies (COIN, MSTR).",
       "mandate": "Propose 0 to 2 crypto spot LONG trades (never short crypto) or liquid crypto-beta equity setups only from allowed_symbols.",
       "role": "proposer",
-      "model": "gemini-4-neon"
+      "model": "gemini-4-hydrogen"
     },
     {
       "id": "macro_catalyst",
@@ -51,7 +51,7 @@
       "focus": "VIX regime, index breadth, SPY/QQQ/SMH/GLD hedging, and major headline catalysts.",
       "mandate": "Propose 0 to 2 macro-aligned directional or defensive trades (e.g., GLD, SPY, QQQ, leaders) only from allowed_symbols consistent with the Research Brief.",
       "role": "proposer",
-      "model": "gemini-4-neon"
+      "model": "gemini-4-hydrogen"
     },
     {
       "id": "contrarian_skeptic",
@@ -59,90 +59,217 @@
       "focus": "Crowded positioning, extended rallies, failed breakouts, downside risk hedging.",
       "mandate": "Critically challenge consensus optimism. Propose 0 to 2 selective fade/short setups (equities ONLY, never short crypto) or defensive hedges from allowed_symbols.",
       "role": "proposer",
-      "model": "gemini-4-neon"
+      "model": "gemini-4-hydrogen"
     },
     {
       "id": "chief_judge",
       "name": "Chief Risk Judge",
       "role": "judge",
-      "model": "gemini-4-carbon"
+      "model": "gemini-3.8-flash"
     }
   ],
   "summary": {
-    "proposals_count": 0,
-    "approved_count": 0,
-    "executed_count": 0,
-    "regime": "UNKNOWN",
-    "portfolio_stance": "HOLD_CASH",
+    "proposals_count": 6,
+    "approved_count": 1,
+    "executed_count": 1,
+    "regime": "NEUTRAL",
+    "portfolio_stance": "SELECTIVE",
     "market_open": false,
     "allowed_symbols_count": 6
   },
   "research_brief": {
-    "model": "gemini-4-neon",
-    "status": "error",
-    "regime": "UNKNOWN",
-    "summary": "Research agent error: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate",
-    "key_themes": [],
-    "top_opportunities": [],
-    "key_risks": [
-      "Research stage failed; Judge must apply extra caution."
+    "model": "gemini-3.8-flash",
+    "status": "ok",
+    "regime": "NEUTRAL",
+    "summary": "Equities are experiencing a strong short-term relief rally with extreme overbought readings (RSI2 > 90 across mega-caps) despite fragile broader market breadth (35.3% > SMA200) and elevated VIX (20.38). In crypto, assets remain above long-term moving averages with short-term mean-reversion setups emerging in oversold majors (BTC, SOL, ETH).",
+    "key_themes": [
+      "Macro policy divergence and rate-hike overhang persisting into extended horizons",
+      "Extreme short-term overbought conditions in equity mega-caps and index ETFs",
+      "Crypto technical stabilization above 200 SMA with oversold 2-period RSI readings"
     ],
-    "crypto_outlook": "",
-    "equity_outlook": ""
+    "top_opportunities": [
+      "BTC/USD",
+      "SOL/USD",
+      "ETH/USD"
+    ],
+    "key_risks": [
+      "VIX elevated in stress regime (20.38), pointing to potential sharp pullback from equity overbought extremes",
+      "Weak underlying market breadth with only 35.3% of names above their 200-day moving average",
+      "Subdued trading volumes across crypto pairs during the weekend/session closure"
+    ],
+    "crypto_outlook": "Constructive mean-reversion profile. BTC/USD, ETH/USD, and SOL/USD trade above both 50 EMA and 200 SMA, while exhibiting low 2-period RSI (<30) and compressed IBS, offering favorable risk/reward for long dips.",
+    "equity_outlook": "Cautious and vulnerable to near-term exhaustion. While momentum has surged (TSLA, PLTR, AMD), RSI2 readings above 90 and closed market status warn against chasing extended moves amid weak breadth."
   },
   "agent_reports": [
     {
       "id": "trend_hunter",
       "name": "Trend & Breakout Hunter",
-      "model": "gemini-4-neon",
-      "status": "error",
-      "stance": "ERROR",
-      "note": "Agent failed: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information o",
+      "model": "gemini-3.8-flash",
+      "status": "ok",
+      "stance": "NEUTRAL",
+      "note": "Crypto assets hold above their 200 SMA and 50 EMA, but lack the high relative volume and clear breakout expansion required for trend-following momentum entries.",
       "proposals": []
     },
     {
       "id": "mean_reversion",
       "name": "Mean-Reversion Sniper",
-      "model": "gemini-4-neon",
-      "status": "error",
-      "stance": "ERROR",
-      "note": "Agent failed: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information o",
-      "proposals": []
+      "model": "gemini-3.8-flash",
+      "status": "ok",
+      "stance": "BULLISH",
+      "note": "Crypto majors trade firmly above 50 EMA and 200 SMA while flashing extreme oversold snapback signals with RSI(2) < 30 and rock-bottom IBS.",
+      "proposals": [
+        {
+          "agent_id": "mean_reversion",
+          "symbol": "BTC/USD",
+          "side": "buy",
+          "conviction": "HIGH",
+          "confidence_pct": 72.0,
+          "stop_atr_mult": 1.5,
+          "tp_atr_mult": 2.5,
+          "thesis": "Clean rubber-band snapback setup with RSI(2) at 28.5 and IBS at 0.0 while holding structural uptrend above both 50 EMA and 200 SMA.",
+          "risk_note": "Macro VIX remains elevated at 20.38, posing risk of broader market volatility spills."
+        },
+        {
+          "agent_id": "mean_reversion",
+          "symbol": "ETH/USD",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 66.0,
+          "stop_atr_mult": 1.5,
+          "tp_atr_mult": 2.5,
+          "thesis": "Deep oversold mean-reversion profile (RSI(2) 29.7, IBS 0.20) aligned with major trend support above key moving averages.",
+          "risk_note": "Subdued weekend volume may lead to choppy sideways consolidation before snapback executes."
+        }
+      ]
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-4-neon",
-      "status": "error",
-      "stance": "ERROR",
-      "note": "Agent failed: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information o",
-      "proposals": []
+      "model": "gemini-3.8-flash",
+      "status": "ok",
+      "stance": "BULLISH",
+      "note": "Crypto majors maintain structural bullish alignment above 50 EMA and 200 SMA while pulling back into short-term oversold conditions ideal for dip-buying.",
+      "proposals": [
+        {
+          "agent_id": "crypto_momentum",
+          "symbol": "BTC/USD",
+          "side": "buy",
+          "conviction": "HIGH",
+          "confidence_pct": 74.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.5,
+          "thesis": "BTC/USD is holding above key 50 EMA and 200 SMA moving averages, presenting an attractive mean-reversion long setup with RSI2 at 28.5 and compressed IBS at 0.0.",
+          "risk_note": "Macro VIX remains in the stress regime (20.38) and below-average crypto session volume could dampen upside continuation."
+        },
+        {
+          "agent_id": "crypto_momentum",
+          "symbol": "ETH/USD",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 68.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.0,
+          "thesis": "ETH/USD exhibits strong trend alignment above both 50 EMA and 200 SMA combined with an oversold RSI2 reading of 29.7 and low IBS (0.20), providing asymmetric upside.",
+          "risk_note": "Persistent equity market fragility and potential pullback from overbought tech could spill over into crypto beta."
+        }
+      ]
     },
     {
       "id": "macro_catalyst",
       "name": "Macro & Catalyst Strategist",
-      "model": "gemini-4-neon",
-      "status": "error",
-      "stance": "ERROR",
-      "note": "Agent failed: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information o",
-      "proposals": []
+      "model": "gemini-3.8-flash",
+      "status": "ok",
+      "stance": "NEUTRAL",
+      "note": "Elevated VIX stress regime and overextended equity breadth urge macro caution, while crypto majors display high-probability dip-buying setups holding above key moving averages.",
+      "proposals": [
+        {
+          "agent_id": "macro_catalyst",
+          "symbol": "BTC/USD",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 65.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.0,
+          "thesis": "BTC holds structurally above both the 200 SMA and 50 EMA, offering an attractive mean-reversion long entry with a compressed 2-period RSI of 28.5 and 0.0 IBS.",
+          "risk_note": "Macro VIX at 20.38 indicates broad market vulnerability that could spill into crypto volatility on sudden risk-off moves."
+        },
+        {
+          "agent_id": "macro_catalyst",
+          "symbol": "ETH/USD",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 62.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.0,
+          "thesis": "ETH demonstrates strong relative strength (+8.75% 1d) while retaining an oversold 2-period RSI under 30 and solid positioning above long-term trend filters.",
+          "risk_note": "Weekend liquidity thinning and potential rate-hike overhang could cap follow-through momentum."
+        }
+      ]
     },
     {
       "id": "contrarian_skeptic",
       "name": "Contrarian / Red-Team Skeptic",
-      "model": "gemini-4-neon",
-      "status": "error",
-      "stance": "ERROR",
-      "note": "Agent failed: LLM API error (gemini HTTP 429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information o",
+      "model": "gemini-3.8-flash",
+      "status": "ok",
+      "stance": "DEFENSIVE",
+      "note": "Equities are severely overbought amid weak breadth and stress-level VIX, but with equity markets closed and shorting crypto strictly prohibited, standing aside is prudent.",
       "proposals": []
     }
   ],
   "judge_verdict": {
-    "model": "gemini-4-carbon",
+    "model": "gemini-3.8-flash",
     "status": "ok",
-    "portfolio_stance": "HOLD_CASH",
-    "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
-    "decisions": []
+    "portfolio_stance": "SELECTIVE",
+    "verdict_summary": "Approving a high-conviction mean-reversion long in BTC/USD, supported by structural trend alignment above major moving averages and extreme oversold readings (RSI2 < 30, IBS 0.0). ETH/USD is rejected to avoid redundant directional beta exposure given elevated macro VIX (20.38) and subdued liquidity.",
+    "decisions": [
+      {
+        "symbol": "BTC/USD",
+        "side": "buy",
+        "verdict": "APPROVE",
+        "confidence_pct": 74.0,
+        "stop_atr_mult": 2.0,
+        "tp_atr_mult": 3.0,
+        "rationale": "Strong multi-agent consensus across mean-reversion, crypto momentum, and macro agents. BTC holds structural support above both 50 EMA and 200 SMA, presenting a clean snapback setup with RSI(2) at 28.5 and zero IBS.",
+        "proposed_by": [
+          "mean_reversion",
+          "crypto_momentum",
+          "macro_catalyst"
+        ]
+      },
+      {
+        "symbol": "ETH/USD",
+        "side": "buy",
+        "verdict": "REJECT",
+        "confidence_pct": 65.0,
+        "stop_atr_mult": 2.0,
+        "tp_atr_mult": 3.0,
+        "rationale": "Rejected to prevent portfolio concentration and correlated crypto beta risk. While technically sound, BTC offers higher institutional liquidity and cleaner risk parameters in an elevated VIX (20.38) environment.",
+        "proposed_by": [
+          "mean_reversion",
+          "crypto_momentum",
+          "macro_catalyst"
+        ]
+      }
+    ]
   },
-  "execution_results": []
+  "execution_results": [
+    {
+      "symbol": "BTC/USD",
+      "side": "buy",
+      "verdict": "APPROVE",
+      "execution_status": "DRY_RUN",
+      "note": "Validated ATR-sized order (~19.5% allocation); dry-run skipped submit.",
+      "planned_notional_pct": 19.5,
+      "stop_atr_mult": 2.0,
+      "tp_atr_mult": 3.0
+    },
+    {
+      "symbol": "ETH/USD",
+      "side": "buy",
+      "verdict": "REJECT",
+      "execution_status": "REJECTED_BY_JUDGE",
+      "note": "Rejected to prevent portfolio concentration and correlated crypto beta risk. While technically sound, BTC offers higher institutional liquidity and cleaner risk parameters in an elevated VIX (20.38) e",
+      "planned_notional_pct": 0.0
+    }
+  ]
 }
