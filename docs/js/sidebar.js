@@ -41,6 +41,7 @@ export const SIDEBAR_NAV = Object.freeze([
   { id: "risk", label: "Force & Risk", icon: "risk", target: "#heading-risk-pressure" },
   { id: "ticket", label: "Order Ticket", icon: "ticket", target: "#order-ticket-card" },
   { id: "bots", label: "Bots & Heartbeats", icon: "bots", target: "#bot-orchestration-card" },
+  { id: "council", label: "7-Agent Council", icon: "bots", target: "#agent-council-card" },
   { id: "chart", label: "Live Chart", icon: "chart", target: "#live-chart-card" },
   { id: "positions", label: "Positions & Orders", icon: "positions", target: "#heading-positions" },
   { id: "evidence", label: "Risk & Evidence", icon: "evidence", target: "#evidence-suite-card" },

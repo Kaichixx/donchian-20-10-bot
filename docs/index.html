@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261218d" />
+  <link rel="stylesheet" href="./styles.css?v=20261219a" />
 </head>
 <body class="has-sidebar">
   <div class="app-shell">
@@ -61,6 +61,7 @@
           <div id="account-switcher" class="pill-bar" role="group" aria-label="Switch Alpaca Paper account">
             <button type="button" class="pill-btn active" data-account="main">MAIN</button>
             <button type="button" class="pill-btn" data-account="kai">KAI</button>
+            <button type="button" class="pill-btn" data-account="council">COUNCIL</button>
           </div>
           <button id="btn-connect-keys" type="button" class="btn btn-primary">Connect Alpaca Keys</button>
           <button id="btn-github-sync" type="button" class="btn" title="Connect GitHub Personal Access Token for 1-click remote sync &amp; bot triggers">⚙ GitHub Sync</button>
@@ -450,6 +451,46 @@
       <div class="card-body">
         <div id="bot-orchestration-grid" class="orch-grid">
           <div class="empty-state">Fetching latest GitHub Actions heartbeats...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7-Agent Frontier AI Trading Council (Isolated COUNCIL Account) -->
+    <section id="agent-council-card" class="card" style="margin-bottom:14px;" aria-labelledby="heading-agent-council">
+      <div class="card-header" style="flex-wrap:wrap;gap:8px;">
+        <div class="card-title-group">
+          <h2 id="heading-agent-council" class="card-title">7-Agent Frontier AI Council · COUNCIL Account</h2>
+          <span id="council-status-badge" class="badge badge-neutral">COUNCIL · WAIT</span>
+          <span id="council-updated" class="card-meta mono">—</span>
+        </div>
+        <div class="controls-bar" style="flex-wrap:wrap;gap:6px;">
+          <button id="btn-run-council-dry" type="button" class="btn btn-xs">🧪 Dry-Run Debate</button>
+          <button id="btn-run-council-live" type="button" class="btn btn-xs btn-primary">⚡ Run Council Now</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="council-config-bar">
+          <div class="form-field">
+            <label for="select-council-provider">LLM Provider</label>
+            <select id="select-council-provider" class="select-control">
+              <option value="gemini" selected>Google Gemini 4 (Neon + Carbon)</option>
+              <option value="openai">OpenAI (GPT-6.3 Astra)</option>
+              <option value="anthropic">Anthropic (Claude Opus 5.5)</option>
+              <option value="openrouter">OpenRouter (Multi-Model Mix)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="input-council-agent-model">Research &amp; 5 Proposers Model</label>
+            <input id="input-council-agent-model" type="text" class="input-control mono" value="gemini-4-neon" placeholder="gemini-4-neon" />
+          </div>
+          <div class="form-field">
+            <label for="input-council-judge-model">Chief Risk Judge Model</label>
+            <input id="input-council-judge-model" type="text" class="input-control mono" value="gemini-4-carbon" placeholder="gemini-4-carbon" />
+          </div>
+          <button id="btn-push-council-models" type="button" class="btn btn-xs btn-primary" style="align-self:flex-end;">⬆ Save Models to GitHub</button>
+        </div>
+        <div id="agent-council-container">
+          <div class="empty-state">Loading 7-Agent AI Council snapshot...</div>
         </div>
       </div>
     </section>
@@ -877,6 +918,7 @@
           <select id="modal-account-slot" class="select-control" style="width:100%;">
             <option value="main">MAIN Paper Account</option>
             <option value="kai">KAI Paper Account</option>
+            <option value="council">COUNCIL Paper Account (7-Agent AI)</option>
           </select>
         </div>
         <div class="form-field">
@@ -1096,7 +1138,7 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261218d"></script>
-  <script type="module" src="./js/sidebar.js?v=20261218d"></script>
+  <script type="module" src="./js/app.js?v=20261219a"></script>
+  <script type="module" src="./js/sidebar.js?v=20261219a"></script>
 </body>
 </html>

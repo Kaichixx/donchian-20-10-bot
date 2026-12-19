@@ -1,0 +1,87 @@
+name: 7-Agent Frontier AI Council (COUNCIL Account)
+
+on:
+  schedule:
+    # 3x per day on weekdays (market open, midday, pre-close) + 1x weekend crypto check
+    - cron: '40 14 * * 1-5'
+    - cron: '30 17 * * 1-5'
+    - cron: '15 20 * * 1-5'
+    - cron: '0 16 * * 0,6'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run full 7-agent debate without placing orders'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+      asset_scope:
+        description: 'Which asset classes the council may propose'
+        required: false
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - stocks
+          - crypto
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: agent-council-trade
+  cancel-in-progress: false
+
+jobs:
+  council:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: '[COUNCIL] Run 7-Agent Frontier AI Trading Council'
+        env:
+          ALPACA_API_KEY_COUNCIL: ${{ secrets.ALPACA_API_KEY_COUNCIL }}
+          ALPACA_SECRET_KEY_COUNCIL: ${{ secrets.ALPACA_SECRET_KEY_COUNCIL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          COUNCIL_PROVIDER: ${{ vars.COUNCIL_PROVIDER || 'gemini' }}
+          COUNCIL_RESEARCH_MODEL: ${{ vars.COUNCIL_RESEARCH_MODEL || 'gemini-4-neon' }}
+          COUNCIL_AGENT_MODEL: ${{ vars.COUNCIL_AGENT_MODEL || 'gemini-4-neon' }}
+          COUNCIL_JUDGE_MODEL: ${{ vars.COUNCIL_JUDGE_MODEL || 'gemini-4-carbon' }}
+          BOT_PAUSED_COUNCIL: ${{ vars.BOT_PAUSED_COUNCIL || 'false' }}
+          COUNCIL_RISK_PER_TRADE_PCT: ${{ vars.COUNCIL_RISK_PER_TRADE_PCT || '1.0' }}
+          COUNCIL_MAX_SLOT_PCT: ${{ vars.COUNCIL_MAX_SLOT_PCT || '0.20' }}
+          MAX_OPEN_POSITIONS: ${{ vars.COUNCIL_MAX_POSITIONS || '8' }}
+          MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
+          MAX_PORTFOLIO_HEAT_PCT: ${{ vars.MAX_PORTFOLIO_HEAT_PCT || '0' }}
+          DRAWDOWN_SCALE_MAX_PCT: ${{ vars.DRAWDOWN_SCALE_MAX_PCT || '0' }}
+          TICKER_BLACKLIST: ${{ vars.TICKER_BLACKLIST || '' }}
+          COUNCIL_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          COUNCIL_ASSET_SCOPE: ${{ github.event.inputs.asset_scope || 'both' }}
+        run: python -m bot.agent_council
+
+      - name: Commit updated council snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/bots/council.json docs/data/manifest.json
+          if ! git diff --staged --quiet; then
+            git commit -m 'chore(data): update 7-agent AI council snapshot [skip ci]'
+            git pull --rebase origin main || true
+            git push origin main
+          fi

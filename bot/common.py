@@ -37,6 +37,7 @@ BOT_PREFIXES = {
     "mean_reversion": "meanrev_",
     "crypto_turnover": "crypto_",
     "turbo_margin": "turbo_",
+    "council": "council_",
 }
 
 MANIFEST_BOT_ORDER = [
@@ -44,6 +45,7 @@ MANIFEST_BOT_ORDER = [
     "crypto_turnover",
     "donchian",
     "mean_reversion",
+    "council",
     "briefing",
 ]
 
@@ -157,6 +159,8 @@ def parse_bot_from_client_order_id(client_order_id: str | None) -> str:
         return "crypto_turnover"
     if cid.startswith("turbo_"):
         return "turbo_margin"
+    if cid.startswith("council_"):
+        return "council"
     return "manual"
 
 
@@ -712,6 +716,14 @@ def _get_active_secrets() -> list[str]:
     env_names = (
         "ALPACA_API_KEY",
         "ALPACA_SECRET_KEY",
+        "ALPACA_API_KEY_KAI",
+        "ALPACA_SECRET_KEY_KAI",
+        "ALPACA_API_KEY_COUNCIL",
+        "ALPACA_SECRET_KEY_COUNCIL",
+        "GEMINI_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "OPENROUTER_API_KEY",
         "TELEGRAM_BOT_TOKEN",
         "DISCORD_WEBHOOK_URL",
         "GITHUB_TOKEN",
@@ -830,6 +842,7 @@ _BOT_PAUSE_ENV_ALIAS = {
     "mean_reversion": "BOT_PAUSED_MEANREV",
     "crypto_turnover": "BOT_PAUSED_CRYPTO",
     "turbo_margin": "BOT_PAUSED_TURBO",
+    "council": "BOT_PAUSED_COUNCIL",
 }
 
 

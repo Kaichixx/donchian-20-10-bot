@@ -3396,3 +3396,184 @@ html[data-theme="light"] .sidebar-menu-btn {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   7-AGENT FRONTIER AI COUNCIL (COUNCIL Isolated Account)
+   ========================================================================== */
+
+.badge-council {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fecdd3;
+  border: 1px solid rgba(251, 113, 133, 0.45);
+}
+
+.council-config-bar {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: rgba(28, 6, 11, 0.62);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+}
+
+.council-config-bar .select-control,
+.council-config-bar .input-control {
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  flex: 0 0 auto;
+}
+
+.council-config-bar .btn {
+  height: 36px;
+  white-space: nowrap;
+}
+
+.council-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.council-stage {
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 10px;
+  background: rgba(16, 4, 8, 0.72);
+  border: 1px solid rgba(220, 38, 38, 0.26);
+}
+
+.council-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.council-stage-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fecdd3;
+}
+
+.council-agents-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.council-agent-card {
+  border-radius: 10px;
+  padding: 10px;
+  background: rgba(28, 7, 12, 0.78);
+  border: 1px solid rgba(220, 38, 38, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.council-agent-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.council-agent-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #fff1f2;
+}
+
+.council-agent-meta {
+  font-size: 0.72rem;
+  color: #fda4af;
+}
+
+.council-agent-note {
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+
+.council-pitch {
+  margin-top: 6px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  border-left: 3px solid #ff1e42;
+}
+
+.council-pitch-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.78rem;
+  margin-bottom: 2px;
+}
+
+.council-verdict-approve {
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.council-verdict-reject {
+  background: rgba(244, 63, 94, 0.06);
+}
+
+html[data-theme="contrast"] .council-config-bar,
+html[data-theme="contrast"] .council-stage,
+html[data-theme="contrast"] .council-agent-card {
+  background: #121c30;
+  border-color: #2d3f62;
+}
+
+html[data-theme="contrast"] .badge-council {
+  background: rgba(56, 189, 248, 0.18);
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+html[data-theme="contrast"] .council-stage-title,
+html[data-theme="contrast"] .council-agent-meta {
+  color: #7dd3fc;
+}
+
+html[data-theme="light"] .council-config-bar,
+html[data-theme="light"] .council-stage,
+html[data-theme="light"] .council-agent-card {
+  background: #ffffff;
+  border-color: #fecaca;
+}
+
+html[data-theme="light"] .badge-council {
+  background: #ffe4e6;
+  color: #9f1239;
+  border-color: #fda4af;
+}
+
+html[data-theme="light"] .council-stage-title,
+html[data-theme="light"] .council-agent-name {
+  color: #7f1d1d;
+}
+
+html[data-theme="light"] .council-agent-note {
+  color: #334155;
+}
+
+html[data-theme="light"] .council-pitch {
+  background: #fef2f2;
+}
+
+@media (max-width: 720px) {
+  .council-config-bar {
+    grid-template-columns: 1fr;
+  }
+}

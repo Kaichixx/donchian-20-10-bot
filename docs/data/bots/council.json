@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0",
+  "bot_id": "council",
+  "name": "7-Agent AI Council",
+  "type": "agent_council",
+  "updated_at": "2026-12-19T09:43:29Z",
+  "status": "awaiting_keys",
+  "provider": "gemini",
+  "models": {
+    "research": "gemini-4-neon",
+    "agents": "gemini-4-neon",
+    "judge": "gemini-4-carbon"
+  },
+  "missing_secrets": [
+    "ALPACA_API_KEY_COUNCIL",
+    "ALPACA_SECRET_KEY_COUNCIL",
+    "GEMINI_API_KEY"
+  ],
+  "roster": [
+    {
+      "id": "market_researcher",
+      "name": "Market Research Agent",
+      "role": "research",
+      "model": "gemini-4-neon"
+    },
+    {
+      "id": "trend_hunter",
+      "name": "Trend & Breakout Hunter",
+      "focus": "Donchian breakouts, multi-horizon momentum, strong RVOL, price above 200 SMA / 50 EMA.",
+      "mandate": "Propose 0 to 2 high-conviction trend continuation or breakout trades only from allowed_symbols where momentum and trend alignment are strong.",
+      "role": "proposer",
+      "model": "gemini-4-neon"
+    },
+    {
+      "id": "mean_reversion",
+      "name": "Mean-Reversion Sniper",
+      "focus": "Oversold/overbought snapbacks (RSI(2) extremes, IBS < 0.25 or > 0.80) inside structural trends.",
+      "mandate": "Propose 0 to 2 crisp mean-reversion entries only from allowed_symbols with clear rubber-band stretch and asymmetric reward-to-risk.",
+      "role": "proposer",
+      "model": "gemini-4-neon"
+    },
+    {
+      "id": "crypto_momentum",
+      "name": "24/7 Crypto Momentum",
+      "focus": "Digital asset rotation (BTC/USD, ETH/USD, SOL/USD, LINK/USD, AVAX/USD, DOGE/USD) and proxies (COIN, MSTR).",
+      "mandate": "Propose 0 to 2 crypto spot LONG trades (never short crypto) or liquid crypto-beta equity setups only from allowed_symbols.",
+      "role": "proposer",
+      "model": "gemini-4-neon"
+    },
+    {
+      "id": "macro_catalyst",
+      "name": "Macro & Catalyst Strategist",
+      "focus": "VIX regime, index breadth, SPY/QQQ/SMH/GLD hedging, and major headline catalysts.",
+      "mandate": "Propose 0 to 2 macro-aligned directional or defensive trades (e.g., GLD, SPY, QQQ, leaders) only from allowed_symbols consistent with the Research Brief.",
+      "role": "proposer",
+      "model": "gemini-4-neon"
+    },
+    {
+      "id": "contrarian_skeptic",
+      "name": "Contrarian / Red-Team Skeptic",
+      "focus": "Crowded positioning, extended rallies, failed breakouts, downside risk hedging.",
+      "mandate": "Critically challenge consensus optimism. Propose 0 to 2 selective fade/short setups (equities ONLY, never short crypto) or defensive hedges from allowed_symbols.",
+      "role": "proposer",
+      "model": "gemini-4-neon"
+    },
+    {
+      "id": "chief_judge",
+      "name": "Chief Risk Judge",
+      "role": "judge",
+      "model": "gemini-4-carbon"
+    }
+  ],
+  "summary": {
+    "proposals_count": 0,
+    "approved_count": 0,
+    "executed_count": 0,
+    "regime": "WAITING",
+    "portfolio_stance": "AWAITING_KEYS"
+  },
+  "research_brief": null,
+  "agent_reports": [],
+  "judge_verdict": null,
+  "execution_results": []
+}

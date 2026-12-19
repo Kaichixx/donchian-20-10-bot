@@ -30,6 +30,9 @@ export function renderBotBadge(botId) {
   if (botId === "turbo_margin") {
     return `<span class="badge badge-turbo">TURBO L/S</span>`;
   }
+  if (botId === "council") {
+    return `<span class="badge badge-council">COUNCIL</span>`;
+  }
   return `<span class="badge badge-manual">MANUAL</span>`;
 }
 
@@ -47,6 +50,9 @@ function renderPositionAttribution(pos) {
     }
     if (pos.botShares.turbo_margin > 0) {
       parts.push(`TB ${formatQty(pos.botShares.turbo_margin)}`);
+    }
+    if (pos.botShares.council > 0) {
+      parts.push(`CN ${formatQty(pos.botShares.council)}`);
     }
     if (pos.botShares.manual > 0) {
       parts.push(`MAN ${formatQty(pos.botShares.manual)}`);
@@ -473,6 +479,14 @@ export function renderBotOrchestrationHtml({
       schedule: "Daily RTH",
       heartbeatKey: "daily_trade",
     },
+    {
+      id: "council",
+      label: "7-AGENT COUNCIL",
+      envKey: "BOT_PAUSED_COUNCIL",
+      workflow: "agent_council.yml",
+      schedule: "3x/day + Wknd",
+      heartbeatKey: "agent_council",
+    },
   ];
 
   const hbByKey = new Map((Array.isArray(heartbeats) ? heartbeats : []).map((h) => [h.key, h]));
@@ -520,5 +534,171 @@ export function renderBotOrchestrationHtml({
       `;
     })
     .join("");
+}
+
+export function renderAgentCouncilHtml(councilData = null, { hasPat = false, controlUnlocked = false } = {}) {
+  if (!councilData) {
+    return `<div class="empty-state">7-Agent AI Council snapshot not loaded yet. Refresh or click <strong>🧪 Dry-Run Debate</strong> once secrets are configured.</div>`;
+  }
+
+  const status = String(councilData.status || "awaiting_keys").toLowerCase();
+  const provider = String(councilData.provider || "gemini").toUpperCase();
+  const models = councilData.models || {};
+  const summary = councilData.summary || {};
+  const missing = Array.isArray(councilData.missing_secrets) ? councilData.missing_secrets : [];
+
+  const metaStrip = `
+    <div class="council-meta-strip">
+      <span class="summary-pill">Provider: <strong class="mono">${escapeHtml(provider)}</strong></span>
+      <span class="summary-pill">Research/Agents: <strong class="mono">${escapeHtml(String(models.agents || "gemini-4-neon"))}</strong></span>
+      <span class="summary-pill">Judge: <strong class="mono">${escapeHtml(String(models.judge || "gemini-4-carbon"))}</strong></span>
+      <span class="summary-pill">Regime: <strong class="mono">${escapeHtml(String(summary.regime || "—"))}</strong></span>
+      <span class="summary-pill">Stance: <strong class="mono">${escapeHtml(String(summary.portfolio_stance || "—"))}</strong></span>
+      <span class="summary-pill">Pitches: <strong class="mono">${escapeHtml(String(summary.proposals_count ?? 0))}</strong></span>
+      <span class="summary-pill">Approved: <strong class="mono pos">${escapeHtml(String(summary.approved_count ?? 0))}</strong></span>
+    </div>
+  `;
+
+  if (status === "awaiting_keys" || missing.length > 0) {
+    const roster = Array.isArray(councilData.roster) ? councilData.roster : [];
+    const missingItems = missing
+      .map((name) => `<span class="badge badge-demo mono">${escapeHtml(String(name))}</span>`)
+      .join(" ");
+    const rosterCards = roster
+      .map(
+        (r) => `
+        <div class="council-agent-card">
+          <div class="council-agent-top">
+            <span class="council-agent-name">${escapeHtml(String(r.name || r.id || "Agent"))}</span>
+            <span class="badge badge-council">${escapeHtml(String(r.role || "agent").toUpperCase())}</span>
+          </div>
+          <div class="council-agent-meta mono">${escapeHtml(String(r.model || models.agents || ""))}</div>
+          ${r.focus ? `<div class="council-agent-note">${escapeHtml(String(r.focus))}</div>` : ""}
+        </div>`
+      )
+      .join("");
+    return `
+      ${metaStrip}
+      <div class="council-stage">
+        <div class="council-stage-title">Setup Checklist · Isolated 3rd Alpaca Account (COUNCIL)</div>
+        <p class="muted" style="margin:4px 0 10px;font-size:0.84rem;">
+          Add these GitHub Repository Secrets in <code>Kaichixx/donchian-20-10-bot</code> (Settings → Secrets and variables → Actions) to activate the 7-Agent AI Council without touching MAIN or KAI:
+        </p>
+        <div class="controls-bar" style="gap:6px;flex-wrap:wrap;margin-bottom:8px;">${missingItems}</div>
+        <p class="muted" style="margin:0;font-size:0.78rem;">
+          ${hasPat && controlUnlocked ? "Once added, click <strong>🧪 Dry-Run Debate</strong> above to test all 7 agents before placing trades." : "Tip: Connect GitHub Sync and unlock Control Mode to dispatch Dry-Run / Live cycles from this card."}
+        </p>
+      </div>
+      ${rosterCards ? `<div class="council-agents-grid">${rosterCards}</div>` : ""}
+    `;
+  }
+
+  const brief = councilData.research_brief;
+  const briefHtml = brief
+    ? `
+      <div class="council-stage">
+        <div class="council-stage-head">
+          <span class="council-stage-title">Stage 1 · Market Research Agent</span>
+          <span class="badge ${brief.status === "ok" ? "badge-open" : "badge-exit"}">${escapeHtml(String(brief.regime || brief.status || "—"))}</span>
+        </div>
+        <p style="margin:6px 0;font-size:0.86rem;">${escapeHtml(String(brief.summary || "No research summary."))}</p>
+        <div class="council-meta-strip" style="margin-top:6px;">
+          ${(brief.top_opportunities || []).map((sym) => `<span class="badge badge-council mono">OPP ${escapeHtml(String(sym))}</span>`).join("")}
+          ${(brief.key_risks || []).slice(0, 3).map((rk) => `<span class="summary-pill">⚠ ${escapeHtml(String(rk))}</span>`).join("")}
+        </div>
+      </div>
+    `
+    : "";
+
+  const reports = Array.isArray(councilData.agent_reports) ? councilData.agent_reports : [];
+  const agentsHtml = reports.length
+    ? `
+      <div class="council-stage">
+        <div class="council-stage-title">Stage 2 · 5 Specialized Trade-Suggestion Agents</div>
+        <div class="council-agents-grid">
+          ${reports
+            .map((r) => {
+              const props = Array.isArray(r.proposals) ? r.proposals : [];
+              const propHtml = props.length
+                ? props
+                    .map(
+                      (p) => `
+                      <div class="council-pitch">
+                        <div class="council-pitch-head">
+                          <strong class="mono">${escapeHtml(String(p.side || "buy").toUpperCase())} ${escapeHtml(String(p.symbol || ""))}</strong>
+                          <span class="mono muted">${escapeHtml(String(p.confidence_pct ?? 0))}% · SL ${escapeHtml(String(p.stop_atr_mult ?? 2))}x</span>
+                        </div>
+                        <div class="council-agent-note">${escapeHtml(String(p.thesis || ""))}</div>
+                      </div>`
+                    )
+                    .join("")
+                : `<div class="muted" style="font-size:0.78rem;margin-top:6px;">No trade pitched this cycle.</div>`;
+              const stanceCls = r.status === "error" ? "badge-exit" : r.stance === "BULLISH" ? "badge-open" : r.stance === "BEARISH" ? "badge-exit" : "badge-neutral";
+              return `
+                <div class="council-agent-card">
+                  <div class="council-agent-top">
+                    <span class="council-agent-name">${escapeHtml(String(r.name || r.id || "Agent"))}</span>
+                    <span class="badge ${stanceCls}">${escapeHtml(String(r.stance || "NEUTRAL"))}</span>
+                  </div>
+                  <div class="council-agent-meta mono">${escapeHtml(String(r.model || ""))}</div>
+                  ${r.note ? `<div class="council-agent-note">${escapeHtml(String(r.note))}</div>` : ""}
+                  ${propHtml}
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+    `
+    : "";
+
+  const judge = councilData.judge_verdict || {};
+  const execResults = Array.isArray(councilData.execution_results) ? councilData.execution_results : [];
+  const rowsHtml = execResults.length
+    ? execResults
+        .map((res) => {
+          const isApprove = String(res.verdict || "").toUpperCase() === "APPROVE";
+          const rowCls = isApprove ? "council-verdict-approve" : "council-verdict-reject";
+          const allocTxt = safeFloat(res.planned_notional_pct, 0) > 0 ? `${safeFloat(res.planned_notional_pct, 0).toFixed(1)}%` : "—";
+          return `
+            <tr class="${rowCls}">
+              <td class="mono"><strong>${escapeHtml(String(res.symbol || ""))}</strong></td>
+              <td class="mono">${escapeHtml(String(res.side || "").toUpperCase())}</td>
+              <td><span class="badge ${isApprove ? "badge-open" : "badge-exit"}">${escapeHtml(String(res.verdict || "REJECT"))}</span></td>
+              <td class="mono">${escapeHtml(String(res.execution_status || "—"))}</td>
+              <td class="mono">${escapeHtml(allocTxt)}</td>
+              <td style="font-size:0.8rem;">${escapeHtml(String(res.note || ""))}</td>
+            </tr>
+          `;
+        })
+        .join("")
+    : `<tr><td colspan="6" class="empty-state">No judge decisions recorded in the latest cycle.</td></tr>`;
+
+  const judgeHtml = `
+    <div class="council-stage">
+      <div class="council-stage-head">
+        <span class="council-stage-title">Stage 3 · Chief Risk Judge Verdict &amp; Execution</span>
+        <span class="badge badge-council">${escapeHtml(String(judge.portfolio_stance || "HOLD_CASH"))}</span>
+      </div>
+      ${judge.verdict_summary ? `<p style="margin:6px 0 10px;font-size:0.85rem;">${escapeHtml(String(judge.verdict_summary))}</p>` : ""}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Side</th>
+              <th>Verdict</th>
+              <th>Execution</th>
+              <th>Alloc %</th>
+              <th>Judge / Guardrail Rationale</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  return `${metaStrip}${briefHtml}${agentsHtml}${judgeHtml}`;
 }
 

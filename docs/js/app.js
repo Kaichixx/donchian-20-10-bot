@@ -10,17 +10,17 @@ import {
   generateDemoBars,
   getDemoSnapshot,
   isCryptoSymbol,
-} from "./alpaca.js?v=20261218c";
-import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261218c";
+} from "./alpaca.js?v=20261219a";
+import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261219a";
 import {
   formatBarReadoutHtml,
   renderCandlestickChartSvg,
-} from "./live_chart.js?v=20261218c";
+} from "./live_chart.js?v=20261219a";
 import {
   GitHubActionsClient,
   summarizeBotHeartbeats,
   WORKFLOW_FILES,
-} from "./github_api.js?v=20261218c";
+} from "./github_api.js?v=20261219a";
 import {
   appendAuditEntry,
   attributePositions,
@@ -53,6 +53,7 @@ import {
   loadSoundAlerts,
   loadTheme,
   loadTradeNotes,
+  normalizeAccountSlot,
   normalizeSymbolKey,
   pairClosedTradesForJournal,
   safeFloat,
@@ -66,15 +67,16 @@ import {
   saveTheme,
   saveTradeNote,
   STORAGE_KEYS,
-} from "./state.js?v=20261218c";
+} from "./state.js?v=20261219a";
 import {
+  renderAgentCouncilHtml,
   renderBotOrchestrationHtml,
   renderBriefingParts,
   renderDonchianRowsHtml,
   renderMeanRevRowsHtml,
   renderOrdersHtml,
   renderPositionsHtml,
-} from "./ui.js?v=20261218c";
+} from "./ui.js?v=20261219a";
 import {
   renderActivityMatrixHtml,
   renderCryptoRadarRowsHtml,
@@ -84,7 +86,7 @@ import {
   renderKalmanChartSvg,
   renderTickerTapeHtml,
   renderTurnoverRankerHtml,
-} from "./quant_ui.js?v=20261218c";
+} from "./quant_ui.js?v=20261219a";
 import {
   renderCalibrationHtml,
   renderResearchLibraryHtml,
@@ -92,7 +94,7 @@ import {
   renderSleevePerformanceHtml,
   renderTradeJournalHtml,
   renderWalkForwardHeatmapHtml,
-} from "./evidence_ui.js?v=20261218c";
+} from "./evidence_ui.js?v=20261219a";
 import {
   AI_PROVIDERS,
   AI_QUICK_PROMPTS,
@@ -103,11 +105,18 @@ import {
   detectSpeechLang,
   prepareTextForSpeech,
   renderAiMessagesHtml,
-} from "./ai_assistant.js?v=20261218c";
+} from "./ai_assistant.js?v=20261219a";
 
 const controlGuard = createControlGuard();
 
 const RISK_STORAGE_KEY = "qd_risk_pressure_config";
+
+const COUNCIL_PROVIDER_DEFAULTS = Object.freeze({
+  gemini: Object.freeze({ agentModel: "gemini-4-neon", judgeModel: "gemini-4-carbon" }),
+  openai: Object.freeze({ agentModel: "gpt-6.3-astra", judgeModel: "gpt-6.3-astra" }),
+  anthropic: Object.freeze({ agentModel: "claude-opus-5-5", judgeModel: "claude-opus-5-5" }),
+  openrouter: Object.freeze({ agentModel: "google/gemini-4-neon", judgeModel: "anthropic/claude-opus-5-5" }),
+});
 
 const RISK_PRESETS = {
   safe: { label: "SAFE", leverage: 1.0, slotPct: 20, kalmanTrigger: 58, atrStop: 2.5 },
@@ -127,17 +136,21 @@ const DEFAULT_GUARDRAILS = {
   donchianAllocPct: 50,
   meanrevAllocPct: 30,
   cryptoAllocPct: 40,
+  councilProvider: "gemini",
+  councilAgentModel: "gemini-4-neon",
+  councilJudgeModel: "gemini-4-carbon",
   pausedBots: {
     turbo_margin: false,
     crypto_turnover: false,
     donchian: false,
     mean_reversion: false,
+    council: false,
   },
 };
 
 const state = {
   mode: "demo", // 'live' | 'demo'
-  activeAccount: "main", // 'main' | 'kai'
+  activeAccount: "main", // 'main' | 'kai' | 'council'
   client: null,
   githubClient: new GitHubActionsClient(),
   refreshMs: 10000,
@@ -245,7 +258,7 @@ function updateDualClock() {
 
 function updateModeAndControlUi() {
   const modeBadge = el("mode-badge");
-  const slotLabel = state.activeAccount === "kai" ? "KAI" : "MAIN";
+  const slotLabel = normalizeAccountSlot(state.activeAccount).toUpperCase();
   if (modeBadge) {
     if (state.mode === "live") {
       modeBadge.textContent = `LIVE · ${slotLabel}`;
@@ -257,13 +270,14 @@ function updateModeAndControlUi() {
   }
   const mainHas = Boolean(loadCredentials(globalThis.localStorage, "main").keyId);
   const kaiHas = Boolean(loadCredentials(globalThis.localStorage, "kai").keyId);
+  const councilHas = Boolean(loadCredentials(globalThis.localStorage, "council").keyId);
   el("account-switcher")
     ?.querySelectorAll("button[data-account]")
     .forEach((b) => {
-      const slot = b.getAttribute("data-account");
-      const isActive = slot === state.activeAccount;
+      const slot = normalizeAccountSlot(b.getAttribute("data-account"));
+      const isActive = slot === normalizeAccountSlot(state.activeAccount);
       b.classList.toggle("active", isActive);
-      const hasKey = slot === "kai" ? kaiHas : mainHas;
+      const hasKey = slot === "kai" ? kaiHas : slot === "council" ? councilHas : mainHas;
       b.textContent = `${slot.toUpperCase()} ${hasKey ? "●" : "○"}`;
     });
 
@@ -724,6 +738,7 @@ async function loadPublicSnapshots() {
       ["donchian", "./data/bots/donchian.json"],
       ["mean_reversion", "./data/bots/mean_reversion.json"],
       ["crypto_turnover", "./data/bots/crypto_turnover.json"],
+      ["council", "./data/bots/council.json"],
       ["briefing", "./data/bots/briefing.json"],
     ];
     await Promise.all(
@@ -750,6 +765,7 @@ async function loadPublicSnapshots() {
   }
 
   renderQuantTelemetryPanels();
+  renderAgentCouncil();
   renderDonchianCard();
   renderMeanRevCard();
   renderCryptoCard();
@@ -1002,6 +1018,11 @@ function buildRiskEnvMap() {
     BOT_PAUSED_CRYPTO: paused.crypto_turnover ? "true" : "false",
     BOT_PAUSED_DONCHIAN: paused.donchian ? "true" : "false",
     BOT_PAUSED_MEANREV: paused.mean_reversion ? "true" : "false",
+    BOT_PAUSED_COUNCIL: paused.council ? "true" : "false",
+    COUNCIL_PROVIDER: String(cfg.councilProvider || "gemini").toLowerCase(),
+    COUNCIL_RESEARCH_MODEL: String(cfg.councilAgentModel || "gemini-4-neon").trim(),
+    COUNCIL_AGENT_MODEL: String(cfg.councilAgentModel || "gemini-4-neon").trim(),
+    COUNCIL_JUDGE_MODEL: String(cfg.councilJudgeModel || "gemini-4-carbon").trim(),
   };
 }
 
@@ -1046,18 +1067,82 @@ function applyPulledVars(varMap = {}) {
   if (varMap.TICKER_BLACKLIST !== undefined) {
     cfg.blacklist = String(varMap.TICKER_BLACKLIST || "").trim().toUpperCase();
   }
+  if (varMap.COUNCIL_PROVIDER && COUNCIL_PROVIDER_DEFAULTS[String(varMap.COUNCIL_PROVIDER).toLowerCase()]) {
+    cfg.councilProvider = String(varMap.COUNCIL_PROVIDER).toLowerCase();
+  }
+  if (varMap.COUNCIL_AGENT_MODEL) {
+    cfg.councilAgentModel = String(varMap.COUNCIL_AGENT_MODEL).trim();
+  }
+  if (varMap.COUNCIL_JUDGE_MODEL) {
+    cfg.councilJudgeModel = String(varMap.COUNCIL_JUDGE_MODEL).trim();
+  }
   const parseBool = (v) => ["1", "true", "yes", "on"].includes(String(v || "").trim().toLowerCase());
   cfg.pausedBots = {
     turbo_margin: varMap.BOT_PAUSED_TURBO !== undefined ? parseBool(varMap.BOT_PAUSED_TURBO) : Boolean(cfg.pausedBots?.turbo_margin),
     crypto_turnover: varMap.BOT_PAUSED_CRYPTO !== undefined ? parseBool(varMap.BOT_PAUSED_CRYPTO) : Boolean(cfg.pausedBots?.crypto_turnover),
     donchian: varMap.BOT_PAUSED_DONCHIAN !== undefined ? parseBool(varMap.BOT_PAUSED_DONCHIAN) : Boolean(cfg.pausedBots?.donchian),
     mean_reversion: varMap.BOT_PAUSED_MEANREV !== undefined ? parseBool(varMap.BOT_PAUSED_MEANREV) : Boolean(cfg.pausedBots?.mean_reversion),
+    council: varMap.BOT_PAUSED_COUNCIL !== undefined ? parseBool(varMap.BOT_PAUSED_COUNCIL) : Boolean(cfg.pausedBots?.council),
   };
   cfg.preset = "custom";
   saveRiskConfig();
   renderRiskPressurePanel();
   renderBotOrchestration();
+  renderAgentCouncil();
   renderRiskDashboard();
+}
+
+function renderAgentCouncil() {
+  const data = state.publicData.council;
+  const badge = el("council-status-badge");
+  const updatedEl = el("council-updated");
+  const container = el("agent-council-container");
+  const provSel = el("select-council-provider");
+  const agentInp = el("input-council-agent-model");
+  const judgeInp = el("input-council-judge-model");
+
+  const cfg = state.riskConfig;
+  if (provSel && document.activeElement !== provSel) {
+    provSel.value = cfg.councilProvider || "gemini";
+  }
+  if (agentInp && document.activeElement !== agentInp) {
+    agentInp.value = cfg.councilAgentModel || "gemini-4-neon";
+  }
+  if (judgeInp && document.activeElement !== judgeInp) {
+    judgeInp.value = cfg.councilJudgeModel || "gemini-4-carbon";
+  }
+
+  const hasPat = Boolean(state.githubClient?.hasToken?.());
+  const unlocked = controlGuard.isUnlocked();
+  const dryBtn = el("btn-run-council-dry");
+  const liveBtn = el("btn-run-council-live");
+  const pushBtn = el("btn-push-council-models");
+  if (dryBtn) dryBtn.disabled = !hasPat || !unlocked;
+  if (liveBtn) liveBtn.disabled = !hasPat || !unlocked;
+  if (pushBtn) pushBtn.disabled = !hasPat;
+
+  if (badge) {
+    const st = String(data?.status || "awaiting_keys").toLowerCase();
+    if (st === "ok") {
+      badge.textContent = "COUNCIL · LIVE PAPER";
+      badge.className = "badge badge-open";
+    } else if (st === "dry_run") {
+      badge.textContent = "COUNCIL · DRY RUN";
+      badge.className = "badge badge-demo";
+    } else {
+      badge.textContent = "COUNCIL · SETUP NEEDED";
+      badge.className = "badge badge-neutral";
+    }
+  }
+  if (updatedEl) {
+    updatedEl.textContent = data?.updated_at ? formatTimestampTR(data.updated_at) : "—";
+  }
+  if (container) {
+    container.innerHTML = renderAgentCouncilHtml(data, {
+      hasPat,
+      controlUnlocked: unlocked,
+    });
+  }
 }
 
 function renderBotOrchestration() {
@@ -1069,6 +1154,7 @@ function renderBotOrchestration() {
     hasPat: Boolean(state.githubClient?.hasToken?.()),
     controlUnlocked: controlGuard.isUnlocked(),
   });
+  renderAgentCouncil();
 }
 
 async function refreshGitHubHeartbeats() {
@@ -1203,7 +1289,7 @@ function openKeysModal(slotArg) {
   const errEl = el("keys-error");
   if (!modal) return;
 
-  const slot = typeof slotArg === "string" ? (slotArg === "kai" ? "kai" : "main") : state.activeAccount;
+  const slot = typeof slotArg === "string" ? normalizeAccountSlot(slotArg) : normalizeAccountSlot(state.activeAccount);
   state.activeAccount = slot;
   if (slotSel) slotSel.value = slot;
 
@@ -1317,7 +1403,7 @@ function requestControlAction(action, { title, message, details, requirePhrase =
             return;
           }
           if (confirmed.type === "run_all_workflows") {
-            const slot = state.activeAccount === "kai" ? "kai" : "main";
+            const slot = normalizeAccountSlot(state.activeAccount) === "kai" ? "kai" : "main";
             await state.githubClient.triggerWorkflow(WORKFLOW_FILES.turbo_margin, {
               ref: "main",
               inputs: { account: slot },
@@ -1637,7 +1723,7 @@ function loadRiskConfig() {
 }
 
 async function switchAccountSlot(nextSlot, { openModalIfEmpty = true } = {}) {
-  const cleanSlot = nextSlot === "kai" ? "kai" : "main";
+  const cleanSlot = normalizeAccountSlot(nextSlot);
   state.activeAccount = cleanSlot;
   saveActiveAccountSlot(globalThis.localStorage, cleanSlot);
   const creds = loadCredentials(globalThis.localStorage, cleanSlot);
@@ -1688,13 +1774,13 @@ function bindEvents() {
   el("account-switcher")?.addEventListener("click", async (ev) => {
     const btn = ev.target.closest("button[data-account]");
     if (!btn) return;
-    const nextSlot = btn.getAttribute("data-account") === "kai" ? "kai" : "main";
+    const nextSlot = normalizeAccountSlot(btn.getAttribute("data-account"));
     await switchAccountSlot(nextSlot, { openModalIfEmpty: true });
   });
 
   // Modal account slot dropdown sync
   el("modal-account-slot")?.addEventListener("change", (ev) => {
-    const slot = ev.target.value === "kai" ? "kai" : "main";
+    const slot = normalizeAccountSlot(ev.target.value);
     state.activeAccount = slot;
     saveActiveAccountSlot(globalThis.localStorage, slot);
     const saved = loadCredentials(globalThis.localStorage, slot);
@@ -2310,8 +2396,9 @@ function bindEvents() {
       }
       const wf = runBtn.getAttribute("data-workflow") || "";
       const botId = runBtn.getAttribute("data-bot-id") || "";
-      const slot = state.activeAccount === "kai" ? "kai" : "main";
-      const inputs = { account: slot };
+      const isCouncil = wf === WORKFLOW_FILES.agent_council;
+      const slot = normalizeAccountSlot(state.activeAccount) === "kai" ? "kai" : "main";
+      const inputs = isCouncil ? { dry_run: "false", asset_scope: "both" } : { account: slot };
       if (wf === WORKFLOW_FILES.daily_trade) {
         inputs.bot = botId === "mean_reversion" ? "mean_reversion" : botId === "donchian" ? "donchian" : "all";
       }
@@ -2319,7 +2406,9 @@ function bindEvents() {
         { type: "run_workflow", workflow: wf, label: botId.toUpperCase(), inputs },
         {
           title: `Dispatch Workflow: ${wf}`,
-          message: `Trigger an immediate scan & execution cycle for ${botId.toUpperCase()} on ${slot.toUpperCase()}?`,
+          message: isCouncil
+            ? "Trigger an immediate 7-Agent AI Council cycle on the isolated COUNCIL account?"
+            : `Trigger an immediate scan & execution cycle for ${botId.toUpperCase()} on ${slot.toUpperCase()}?`,
           details: `Workflow: ${wf}\nBranch: main\nInputs: ${JSON.stringify(inputs)}`,
         }
       );
@@ -2336,7 +2425,7 @@ function bindEvents() {
       openGithubSyncModal("Save a GitHub PAT with Actions write access to dispatch all bots.");
       return;
     }
-    const slot = state.activeAccount === "kai" ? "kai" : "main";
+    const slot = normalizeAccountSlot(state.activeAccount) === "kai" ? "kai" : "main";
     requestControlAction(
       { type: "run_all_workflows", account: slot },
       {
@@ -2346,6 +2435,81 @@ function bindEvents() {
       }
     );
   });
+
+  // 7-Agent Frontier AI Council Controls
+  el("select-council-provider")?.addEventListener("change", (ev) => {
+    const prov = String(ev.target.value || "gemini").toLowerCase();
+    const defs = COUNCIL_PROVIDER_DEFAULTS[prov] || COUNCIL_PROVIDER_DEFAULTS.gemini;
+    state.riskConfig.councilProvider = prov;
+    state.riskConfig.councilAgentModel = defs.agentModel;
+    state.riskConfig.councilJudgeModel = defs.judgeModel;
+    if (el("input-council-agent-model")) el("input-council-agent-model").value = defs.agentModel;
+    if (el("input-council-judge-model")) el("input-council-judge-model").value = defs.judgeModel;
+    saveRiskConfig();
+    renderAgentCouncil();
+  });
+
+  el("input-council-agent-model")?.addEventListener("change", (ev) => {
+    const val = String(ev.target.value || "").trim() || "gemini-4-neon";
+    state.riskConfig.councilAgentModel = val;
+    saveRiskConfig();
+  });
+
+  el("input-council-judge-model")?.addEventListener("change", (ev) => {
+    const val = String(ev.target.value || "").trim() || "gemini-4-carbon";
+    state.riskConfig.councilJudgeModel = val;
+    saveRiskConfig();
+  });
+
+  el("btn-push-council-models")?.addEventListener("click", async () => {
+    if (!state.githubClient?.hasToken?.()) {
+      openGithubSyncModal("Save a GitHub PAT with Variables write access to push Council model settings.");
+      return;
+    }
+    const prov = String(el("select-council-provider")?.value || state.riskConfig.councilProvider || "gemini").toLowerCase();
+    const agentModel = String(el("input-council-agent-model")?.value || state.riskConfig.councilAgentModel || "gemini-4-neon").trim();
+    const judgeModel = String(el("input-council-judge-model")?.value || state.riskConfig.councilJudgeModel || "gemini-4-carbon").trim();
+    state.riskConfig.councilProvider = prov;
+    state.riskConfig.councilAgentModel = agentModel;
+    state.riskConfig.councilJudgeModel = judgeModel;
+    saveRiskConfig();
+    const btn = el("btn-push-council-models");
+    if (btn) btn.disabled = true;
+    try {
+      await state.githubClient.syncVariables({
+        COUNCIL_PROVIDER: prov,
+        COUNCIL_RESEARCH_MODEL: agentModel,
+        COUNCIL_AGENT_MODEL: agentModel,
+        COUNCIL_JUDGE_MODEL: judgeModel,
+      });
+      recordAudit("sync_council_models", "COUNCIL", "ok", `${prov} (${agentModel} / ${judgeModel})`);
+      showBanner(`Saved Council models to GitHub (${prov}: ${agentModel} / ${judgeModel}).`, "success");
+    } catch (err) {
+      showBanner(err?.message || "Failed to push Council model settings.", "error");
+    } finally {
+      if (btn) btn.disabled = !state.githubClient?.hasToken?.();
+    }
+  });
+
+  const dispatchCouncil = (dryRun) => {
+    if (!state.githubClient?.hasToken?.()) {
+      openGithubSyncModal("Save a GitHub PAT with Actions write access to dispatch the 7-Agent Council.");
+      return;
+    }
+    const inputs = { dry_run: dryRun ? "true" : "false", asset_scope: "both" };
+    requestControlAction(
+      { type: "run_workflow", workflow: WORKFLOW_FILES.agent_council, label: dryRun ? "COUNCIL DRY-RUN" : "COUNCIL LIVE", inputs },
+      {
+        title: dryRun ? "Dispatch 7-Agent Council (Dry-Run)" : "Dispatch 7-Agent Council (COUNCIL Account)",
+        message: dryRun
+          ? "Run full Research → 5 Agents → Judge debate without submitting any Alpaca orders?"
+          : "Run full 7-Agent Council and execute approved ATR-sized trades on the isolated COUNCIL Paper account?",
+        details: `Workflow: ${WORKFLOW_FILES.agent_council}\nAccount: COUNCIL (isolated)\nProvider: ${state.riskConfig.councilProvider || "gemini"}\nModels: ${state.riskConfig.councilAgentModel || "gemini-4-neon"} / ${state.riskConfig.councilJudgeModel || "gemini-4-carbon"}\nInputs: ${JSON.stringify(inputs)}`,
+      }
+    );
+  };
+  el("btn-run-council-dry")?.addEventListener("click", () => dispatchCouncil(true));
+  el("btn-run-council-live")?.addEventListener("click", () => dispatchCouncil(false));
 
   // Sound / Fill Alerts toggle
   el("btn-sound-alerts")?.addEventListener("click", () => {

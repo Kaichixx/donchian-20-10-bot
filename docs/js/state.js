@@ -8,6 +8,8 @@ export const STORAGE_KEYS = Object.freeze({
   secretKey: "qd_alpaca_paper_secret_key",
   kaiKeyId: "qd_alpaca_kai_key_id",
   kaiSecretKey: "qd_alpaca_kai_secret_key",
+  councilKeyId: "qd_alpaca_council_key_id",
+  councilSecretKey: "qd_alpaca_council_secret_key",
   activeAccount: "qd_active_account_slot",
   refreshMs: "qd_refresh_interval_ms",
   period: "qd_chart_period",
@@ -62,6 +64,13 @@ export const BOT_META = Object.freeze({
     name: "Turbo Margin L/S (Full Force)",
     prefix: "turbo_",
     allocationPct: 300,
+  }),
+  council: Object.freeze({
+    id: "council",
+    label: "COUNCIL",
+    name: "7-Agent AI Council",
+    prefix: "council_",
+    allocationPct: 100,
   }),
   manual: Object.freeze({
     id: "manual",
@@ -145,6 +154,9 @@ export function parseBotFromClientOrderId(clientOrderId) {
   if (cid.startsWith("turbo_")) {
     return "turbo_margin";
   }
+  if (cid.startsWith("council_")) {
+    return "council";
+  }
   return "manual";
 }
 
@@ -196,8 +208,8 @@ export function attributePositions(positions = [], orders = []) {
     const qty = safeFloat(order?.filled_qty, 0);
     if (!ledger.has(sym)) {
       ledger.set(sym, {
-        long: { donchian: 0, mean_reversion: 0, crypto_turnover: 0, turbo_margin: 0, manual: 0 },
-        signed: { donchian: 0, mean_reversion: 0, crypto_turnover: 0, turbo_margin: 0, manual: 0 },
+        long: { donchian: 0, mean_reversion: 0, crypto_turnover: 0, turbo_margin: 0, council: 0, manual: 0 },
+        signed: { donchian: 0, mean_reversion: 0, crypto_turnover: 0, turbo_margin: 0, council: 0, manual: 0 },
       });
     }
     const rec = ledger.get(sym);
@@ -271,6 +283,7 @@ export function attributePositions(positions = [], orders = []) {
           mean_reversion: Math.max(0, -rec.signed.mean_reversion),
           crypto_turnover: Math.max(0, -rec.signed.crypto_turnover),
           turbo_margin: Math.max(0, -rec.signed.turbo_margin),
+          council: Math.max(0, -rec.signed.council),
           manual: Math.max(0, -rec.signed.manual),
         }
       : rec.long;
@@ -288,8 +301,12 @@ export function attributePositions(positions = [], orders = []) {
     const turboQty = floorQty(
       Math.min(rawLedger.turbo_margin || 0, remainingAfterCrypto)
     );
+    const remainingAfterTurbo = Math.max(0, remainingAfterCrypto - turboQty);
+    const councilQty = floorQty(
+      Math.min(rawLedger.council || 0, remainingAfterTurbo)
+    );
     const remainingForManual = floorQty(
-      Math.max(0, absQty - donchianQty - meanRevQty - cryptoQty - turboQty)
+      Math.max(0, absQty - donchianQty - meanRevQty - cryptoQty - turboQty - councilQty)
     );
 
     const botShares = {};
@@ -310,6 +327,10 @@ export function attributePositions(positions = [], orders = []) {
     if (turboQty > 0) {
       botShares.turbo_margin = turboQty;
       bots.push("turbo_margin");
+    }
+    if (councilQty > 0) {
+      botShares.council = councilQty;
+      bots.push("council");
     }
     if (remainingForManual > 0 || bots.length === 0) {
       const manualQty = bots.length === 0 ? floorQty(absQty) : remainingForManual;
@@ -391,16 +412,27 @@ export function filterOrdersByBot(orders = [], filter = "all") {
 /**
  * Load Alpaca Paper API credentials from a Web Storage-compatible object.
  */
+export function normalizeAccountSlot(slot = "main") {
+  const s = String(slot || "main").trim().toLowerCase();
+  if (s === "kai") return "kai";
+  if (s === "council") return "council";
+  return "main";
+}
+
 function _credKeysForSlot(slot = "main") {
-  return String(slot || "main").toLowerCase() === "kai"
-    ? { keyId: STORAGE_KEYS.kaiKeyId, secretKey: STORAGE_KEYS.kaiSecretKey }
-    : { keyId: STORAGE_KEYS.keyId, secretKey: STORAGE_KEYS.secretKey };
+  const clean = normalizeAccountSlot(slot);
+  if (clean === "kai") {
+    return { keyId: STORAGE_KEYS.kaiKeyId, secretKey: STORAGE_KEYS.kaiSecretKey };
+  }
+  if (clean === "council") {
+    return { keyId: STORAGE_KEYS.councilKeyId, secretKey: STORAGE_KEYS.councilSecretKey };
+  }
+  return { keyId: STORAGE_KEYS.keyId, secretKey: STORAGE_KEYS.secretKey };
 }
 
 export function loadActiveAccountSlot(storage) {
   try {
-    const v = String(storage?.getItem?.(STORAGE_KEYS.activeAccount) || "main").toLowerCase();
-    return v === "kai" ? "kai" : "main";
+    return normalizeAccountSlot(storage?.getItem?.(STORAGE_KEYS.activeAccount) || "main");
   } catch {
     return "main";
   }
@@ -408,7 +440,7 @@ export function loadActiveAccountSlot(storage) {
 
 export function saveActiveAccountSlot(storage, slot) {
   try {
-    storage?.setItem?.(STORAGE_KEYS.activeAccount, slot === "kai" ? "kai" : "main");
+    storage?.setItem?.(STORAGE_KEYS.activeAccount, normalizeAccountSlot(slot));
   } catch {
     // Ignore storage errors
   }

@@ -772,7 +772,7 @@ import {
   saveGithubPat,
   saveTradeNote,
 } from "../docs/js/state.js";
-import { renderBotOrchestrationHtml } from "../docs/js/ui.js";
+import { renderAgentCouncilHtml, renderBotOrchestrationHtml } from "../docs/js/ui.js";
 import {
   renderCalibrationHtml,
   renderResearchLibraryHtml,
@@ -1029,12 +1029,12 @@ test("GitHubActionsClient syncs variables (PATCH->404->POST), triggers workflows
   assert.ok(orchHtml.includes('data-action="run-workflow"'));
 });
 
-test("Execution Terminal DOM IDs and v7 service worker contract match", () => {
+test("Execution Terminal DOM IDs and v8 service worker contract match", () => {
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
   const swSrc = readFileSync(resolve(ROOT, "docs/sw.js"), "utf8");
   const appSrc = readFileSync(resolve(ROOT, "docs/js/app.js"), "utf8");
-  assert.ok(swSrc.includes("t-core-hud-v7"));
-  assert.ok(indexHtml.includes("?v=20261218d"));
+  assert.ok(swSrc.includes("t-core-hud-v8"));
+  assert.ok(indexHtml.includes("?v=20261219a"));
   assert.equal(/<(script|link)[^>]+https?:\/\//i.test(indexHtml), false);
 
   for (const id of [
@@ -1043,6 +1043,14 @@ test("Execution Terminal DOM IDs and v7 service worker contract match", () => {
     "form-order-ticket",
     "live-chart-card",
     "live-chart-container",
+    "agent-council-card",
+    "agent-council-container",
+    "select-council-provider",
+    "input-council-agent-model",
+    "input-council-judge-model",
+    "btn-push-council-models",
+    "btn-run-council-dry",
+    "btn-run-council-live",
     "bot-orchestration-card",
     "bot-orchestration-grid",
     "sleeve-flatten-bar",
@@ -1735,7 +1743,7 @@ test("AI telemetry summary, speech helpers, ticket parser, and thread renderer w
 test("Command sidebar nav targets and option proxies resolve to real HUD elements", async () => {
   const { SIDEBAR_NAV, SIDEBAR_ACTIONS, renderSidebarHtml } = await import("../docs/js/sidebar.js");
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
-  assert.ok(indexHtml.includes('src="./js/sidebar.js?v=20261218d"'));
+  assert.ok(indexHtml.includes('src="./js/sidebar.js?v=20261219a"'));
   assert.ok(SIDEBAR_NAV.length >= 10);
   for (const n of SIDEBAR_NAV) {
     if (n.target.startsWith("#")) {
@@ -1752,4 +1760,76 @@ test("Command sidebar nav targets and option proxies resolve to real HUD element
   assert.ok(html.includes('id="btn-sidebar-collapse"'));
   assert.ok(html.includes("releases/tag/android-latest"));
   assert.equal(/<script/i.test(html), false);
+});
+
+test("COUNCIL 3rd account slot, order attribution, heartbeat, and renderAgentCouncilHtml work safely", async () => {
+  const {
+    normalizeAccountSlot,
+    loadActiveAccountSlot,
+    saveActiveAccountSlot,
+    saveCredentials,
+    loadCredentials,
+    clearCredentials,
+    parseBotFromClientOrderId,
+  } = await import("../docs/js/state.js");
+  const { summarizeBotHeartbeats } = await import("../docs/js/github_api.js");
+
+  const mkStore = () => {
+    const m = new Map();
+    return {
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: (k) => m.delete(k),
+    };
+  };
+  const store = mkStore();
+  assert.equal(normalizeAccountSlot("council"), "council");
+  assert.equal(normalizeAccountSlot("KAI"), "kai");
+  assert.equal(normalizeAccountSlot("unknown"), "main");
+
+  saveActiveAccountSlot(store, "council");
+  assert.equal(loadActiveAccountSlot(store), "council");
+  saveCredentials(store, "PK_COUNCIL_123", "SEC_COUNCIL_456", "council");
+  assert.equal(loadCredentials(store, "council").keyId, "PK_COUNCIL_123");
+  assert.equal(loadCredentials(store, "main").keyId, "");
+  assert.equal(loadCredentials(store, "kai").keyId, "");
+  clearCredentials(store, "council");
+  assert.equal(loadCredentials(store, "council").keyId, "");
+
+  assert.equal(parseBotFromClientOrderId("council_buy_BTCUSD_20261219160000_ab12"), "council");
+
+  const hbs = summarizeBotHeartbeats([
+    { path: ".github/workflows/agent_council.yml", status: "completed", conclusion: "success", run_number: 7, updated_at: "2026-12-19T16:05:00Z" },
+  ]);
+  const cHb = hbs.find((h) => h.key === "agent_council");
+  assert.ok(cHb);
+  assert.equal(cHb.ok, true);
+  assert.equal(cHb.runNumber, 7);
+
+  const awaitingHtml = renderAgentCouncilHtml({
+    status: "awaiting_keys",
+    provider: "gemini",
+    models: { agents: "gemini-4-neon", judge: "gemini-4-carbon" },
+    missing_secrets: ["ALPACA_API_KEY_COUNCIL", "GEMINI_API_KEY"],
+    roster: [{ id: "chief_judge", name: "Chief Risk Judge", role: "judge", model: "gemini-4-carbon" }],
+    summary: { proposals_count: 0, approved_count: 0, regime: "WAITING", portfolio_stance: "AWAITING_KEYS" },
+  });
+  assert.ok(awaitingHtml.includes("ALPACA_API_KEY_COUNCIL"));
+  assert.ok(awaitingHtml.includes("gemini-4-carbon"));
+
+  const xssHtml = renderAgentCouncilHtml({
+    status: "ok",
+    provider: "gemini",
+    models: { agents: "gemini-4-neon", judge: "gemini-4-carbon" },
+    missing_secrets: [],
+    summary: { proposals_count: 1, approved_count: 1, regime: "RISK_ON", portfolio_stance: "SELECTIVE" },
+    research_brief: { status: "ok", regime: "RISK_ON", summary: "<script>alert(1)</script>", top_opportunities: ["BTC/USD"], key_risks: [] },
+    agent_reports: [{ id: "trend_hunter", name: "Trend", model: "gemini-4-neon", stance: "BULLISH", note: "<img src=x onerror=alert(1)>", proposals: [{ symbol: "BTC/USD", side: "buy", confidence_pct: 75, stop_atr_mult: 2.0, thesis: "Breakout" }] }],
+    judge_verdict: { portfolio_stance: "SELECTIVE", verdict_summary: "Approved <b>BTC</b>" },
+    execution_results: [{ symbol: "BTC/USD", side: "buy", verdict: "APPROVE", execution_status: "SUBMITTED", planned_notional_pct: 12.5, note: "Clean edge" }],
+  });
+  assert.equal(xssHtml.includes("<script>"), false);
+  assert.equal(xssHtml.includes("<img src=x"), false);
+  assert.ok(xssHtml.includes("&lt;script&gt;"));
+  assert.ok(xssHtml.includes("council-verdict-approve"));
 });

@@ -11,6 +11,7 @@ export const WORKFLOW_FILES = Object.freeze({
   daily_trade: "daily_trade.yml",
   crypto_turnover: "crypto_turnover.yml",
   turbo_margin: "turbo_margin.yml",
+  agent_council: "agent_council.yml",
 });
 
 export class GitHubApiError extends Error {
@@ -237,6 +238,7 @@ export function summarizeBotHeartbeats(runs = []) {
     { key: "daily_trade", label: "Equities Desk", file: WORKFLOW_FILES.daily_trade },
     { key: "crypto_turnover", label: "Crypto 24/7", file: WORKFLOW_FILES.crypto_turnover },
     { key: "turbo_margin", label: "Turbo L/S", file: WORKFLOW_FILES.turbo_margin },
+    { key: "agent_council", label: "7-Agent Council", file: WORKFLOW_FILES.agent_council },
   ];
   const safeRuns = Array.isArray(runs) ? runs : [];
 
