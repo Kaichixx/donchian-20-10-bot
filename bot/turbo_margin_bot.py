@@ -133,6 +133,9 @@ def analyze_turbo_symbol(
     bar_timestamps: list[str] = []
     last_ensemble: dict[str, Any] = {}
 
+    vol_series = pd.to_numeric(df["Volume"], errors="coerce").fillna(0.0) if "Volume" in df.columns else pd.Series([0.0] * len(df))
+    shock = quant_engine.compute_event_shock(close, vol_series, symbol=symbol)
+
     for idx in range(start_idx, len(df)):
         c_val = float(close.iloc[idx])
         e_val = float(ema34.iloc[idx])
@@ -152,6 +155,8 @@ def analyze_turbo_symbol(
             ibs=i_val,
             atr_pct=atr_pct,
             vix_level=vix_level,
+            event_shock=shock["event_shock"] if idx == len(df) - 1 else 0.0,
+            unpredictability_score=shock["unpredictability_score"],
             mode="crypto",  # symmetric momentum/trend weighting
         )
         raw_probs.append(ens["p_up"])
@@ -181,7 +186,6 @@ def analyze_turbo_symbol(
     tp_pct_dec = TP_ATR_MULT * atr_pct_dec
     sl_pct_dec = sl_mult * atr_pct_dec
 
-    vol_series = pd.to_numeric(df["Volume"], errors="coerce").fillna(0.0) if "Volume" in df.columns else pd.Series([0.0] * len(df))
     adv_dollars = float((close * vol_series).tail(24).mean())
     sigma_bar = float(close.pct_change().dropna().tail(24).std() or atr_pct_dec * 0.5)
 
@@ -197,6 +201,7 @@ def analyze_turbo_symbol(
         sigma_daily=sigma_bar,
         sigma_trade=atr_pct_dec,
         sample_n=max(len(df), 32),
+        unpredictability_score=shock["unpredictability_score"],
     )
     short_turnover = quant_engine.compute_turnover_score(
         p_up=p_down,
@@ -210,6 +215,7 @@ def analyze_turbo_symbol(
         sigma_daily=sigma_bar,
         sigma_trade=atr_pct_dec,
         sample_n=max(len(df), 32),
+        unpredictability_score=shock["unpredictability_score"],
     )
 
     # Pick stronger direction (LONG or SHORT)
@@ -262,6 +268,9 @@ def analyze_turbo_symbol(
         "expected_edge_pct": best_turnover["expected_edge_pct"],
         "score_bps_per_hr": best_turnover["score_bps_per_hr"],
         "positive_edge": best_turnover["positive_edge"],
+        "event_shock": shock["event_shock"],
+        "unpredictability_score": shock["unpredictability_score"],
+        "shock_size_scale": shock["shock_size_scale"],
         "signal": signal,
         "ensemble": last_ensemble,
         "kalman_series": kalman_series,
@@ -416,6 +425,7 @@ def run_bot(
                         fractional=False,
                         drawdown_scale=guard["drawdown_scale"],
                         regime_scale=reg_scale,
+                        shock_scale=float(row.get("shock_size_scale", 1.0)),
                         kelly_cap_pct=max(kelly_cap, 0.15),
                     )
                     qty = int(sized["shares"])

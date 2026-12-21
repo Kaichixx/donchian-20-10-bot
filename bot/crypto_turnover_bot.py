@@ -135,6 +135,9 @@ def analyze_crypto_pair(
     bar_timestamps: list[str] = []
     last_ensemble: dict[str, Any] = {}
 
+    vol_series = pd.to_numeric(df["Volume"], errors="coerce").fillna(0.0) if "Volume" in df.columns else pd.Series([0.0] * len(df))
+    shock = quant_engine.compute_event_shock(close, vol_series, symbol=alpaca_symbol)
+
     for idx in range(start_idx, len(df)):
         c_val = float(close.iloc[idx])
         e_val = float(ema50.iloc[idx])
@@ -154,6 +157,8 @@ def analyze_crypto_pair(
             ibs=i_val,
             atr_pct=atr_pct,
             vix_level=vix_level,
+            event_shock=shock["event_shock"] if idx == len(df) - 1 else 0.0,
+            unpredictability_score=shock["unpredictability_score"],
             mode="crypto",
         )
         raw_probs.append(ens["p_up"])
@@ -187,7 +192,6 @@ def analyze_crypto_pair(
     stop_price = max(last_close * (1.0 - sl_pct_dec), 0.0001)
     tp_price = last_close * (1.0 + tp_pct_dec)
 
-    vol_series = pd.to_numeric(df["Volume"], errors="coerce").fillna(0.0) if "Volume" in df.columns else pd.Series([0.0] * len(df))
     adv_dollars = float((close * vol_series).tail(24).mean())
     sigma_bar = float(close.pct_change().dropna().tail(24).std() or atr_pct_dec * 0.5)
     turnover = quant_engine.compute_turnover_score(
@@ -202,6 +206,7 @@ def analyze_crypto_pair(
         sigma_daily=sigma_bar,
         sigma_trade=atr_pct_dec,
         sample_n=max(len(df), 32),
+        unpredictability_score=shock["unpredictability_score"],
     )
 
     bull_regime = last_close > last_ema50
@@ -246,6 +251,9 @@ def analyze_crypto_pair(
         "expected_edge_pct": turnover["expected_edge_pct"],
         "score_bps_per_hr": turnover["score_bps_per_hr"],
         "positive_edge": turnover["positive_edge"],
+        "event_shock": shock["event_shock"],
+        "unpredictability_score": shock["unpredictability_score"],
+        "shock_size_scale": shock["shock_size_scale"],
         "signal": signal,
         "ensemble": last_ensemble,
         "kalman_series": kalman_series,
@@ -354,24 +362,35 @@ def run_bot(
         available_budget = max(0.0, min(cash * 0.98, sleeve_target - bot_deployed))
         max_slot_dollars = equity * sleeve_pct * MAX_SINGLE_POS_PCT
 
-        # 1. Exits first (free capital for higher-ranked setups)
+        # 1. Exits first (free capital for higher-ranked setups; chunk <= MAX_ORDER_NOTIONAL_DOLLARS)
         for row in analyses:
             sym = row["symbol"]
             owned_qty = owned_by_sym.get(sym, 0.0)
             if owned_qty > 0 and row["signal"] in {"EXIT", "SKIP_NEG_EDGE"}:
-                cid = common.make_client_order_id(BOT_PREFIX, "exit", sym, now=now_dt)
+                ref_px = max(float(row["close"]), 1e-8)
+                max_chunk_qty = MAX_ORDER_NOTIONAL_DOLLARS / ref_px
+                remaining_qty = owned_qty
+                chunk_idx = 0
                 try:
-                    client.submit_order(
-                        {
-                            "symbol": sym,
-                            "qty": f"{owned_qty:.6f}",
-                            "side": "sell",
-                            "type": "market",
-                            "time_in_force": "gtc",
-                            "client_order_id": cid,
-                        }
-                    )
-                    freed = owned_qty * row["close"]
+                    while remaining_qty > 1e-6:
+                        chunk_qty = common._floor_qty(min(remaining_qty, max_chunk_qty))
+                        if chunk_qty <= 0.0:
+                            break
+                        action_tag = "exit" if chunk_idx == 0 and remaining_qty <= max_chunk_qty else f"exit{chunk_idx}"
+                        cid = common.make_client_order_id(BOT_PREFIX, action_tag, sym, now=now_dt)
+                        client.submit_order(
+                            {
+                                "symbol": sym,
+                                "qty": f"{chunk_qty:.6f}",
+                                "side": "sell",
+                                "type": "market",
+                                "time_in_force": "gtc",
+                                "client_order_id": cid,
+                            }
+                        )
+                        remaining_qty = max(0.0, remaining_qty - chunk_qty)
+                        chunk_idx += 1
+                    freed = owned_qty * ref_px
                     available_budget += freed
                     actions_taken.append(f"SELL {sym} ({row['signal']})")
                     trace_entries.append(
@@ -381,7 +400,10 @@ def run_bot(
                             action="EXIT",
                             score_bps_per_hr=row["score_bps_per_hr"],
                             p_kalman=row["p_kalman"],
-                            reason=f"{row['signal']} triggered; freed sleeve slot for top-ranked entry",
+                            reason=(
+                                f"{row['signal']} triggered; freed sleeve slot "
+                                f"({chunk_idx} order{'s' if chunk_idx != 1 else ''})"
+                            ),
                             timestamp=now_iso,
                         )
                     )
@@ -481,6 +503,7 @@ def run_bot(
                     fractional=True,
                     drawdown_scale=guard["drawdown_scale"],
                     regime_scale=reg_scale,
+                    shock_scale=float(row.get("shock_size_scale", 1.0)),
                     kelly_cap_pct=max(kelly_cap, 0.10),
                 )
                 notional = min(float(sized["notional"]), slot_cap)
