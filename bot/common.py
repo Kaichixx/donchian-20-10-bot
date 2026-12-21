@@ -426,6 +426,63 @@ def compute_bot_owned_shares(
     return owned
 
 
+def compute_bot_short_shares(
+    orders: list[dict[str, Any]],
+    positions: list[dict[str, Any]],
+    bot_prefix: str,
+) -> dict[str, float]:
+    """
+    Reconstruct per-symbol short share counts owned by `bot_prefix` from filled Alpaca orders,
+    clamped safely to the live Alpaca short position quantity (`qty < 0`) so a bot never
+    over-covers or touches another bot's shares on a shared ticker.
+    """
+    live_short_by_sym: dict[str, float] = {}
+    for pos in positions:
+        sym = str(pos.get("symbol", "")).upper()
+        qty = _safe_float(pos.get("qty"), 0.0)
+        if sym and qty < 0.0:
+            live_short_by_sym[sym] = abs(qty)
+
+    if not live_short_by_sym:
+        return {}
+
+    filled_orders = [
+        o for o in orders
+        if str(o.get("status") or "").strip().lower() != "rejected"
+        and _safe_float(o.get("filled_qty"), 0.0) > 0.0
+    ]
+    filled_orders.sort(key=_order_sort_key)
+
+    norm_prefix = bot_prefix.strip().lower()
+    if not norm_prefix.endswith("_"):
+        norm_prefix += "_"
+
+    short_ledger: dict[str, float] = {}
+    for order in filled_orders:
+        sym = str(order.get("symbol", "")).upper()
+        if not sym or sym not in live_short_by_sym:
+            continue
+        cid = str(order.get("client_order_id") or "").strip().lower()
+        if not cid.startswith(norm_prefix):
+            continue
+        side = str(order.get("side", "")).lower()
+        qty = _safe_float(order.get("filled_qty"), 0.0)
+        cur = short_ledger.get(sym, 0.0)
+        if side == "sell":
+            short_ledger[sym] = cur + qty
+        elif side == "buy":
+            short_ledger[sym] = max(0.0, cur - qty)
+
+    owned: dict[str, float] = {}
+    for sym, live_short in live_short_by_sym.items():
+        bot_short = short_ledger.get(sym, 0.0)
+        clamped = _floor_qty(min(bot_short, live_short))
+        if clamped > 0.0:
+            owned[sym] = clamped
+
+    return owned
+
+
 def cancel_bot_open_orders(
     client: AlpacaClient,
     symbol: str,
@@ -472,13 +529,15 @@ def submit_bot_exit(
     bot_prefix: str,
     open_orders: list[dict[str, Any]] | None = None,
     settle_sec: float = 1.0,
+    side: str = "sell",
 ) -> dict[str, Any] | None:
     """
     Safely exit ONLY this bot's shares on `symbol`:
     1. Floors `qty` to 6 decimals and skips dust (`<= 0`).
     2. Cancels only open orders tagged with `bot_prefix` for `symbol`, with a brief
        settle pause if any open orders were canceled.
-    3. Submits a market sell order for exact floored `qty` tagged with `<bot_prefix>_exit_...`.
+    3. Submits a market sell order (or buy-to-cover when `side='buy'`) for exact floored
+       `qty` tagged with `<bot_prefix>_exit_...` (or `<bot_prefix>_cover_...`).
     Never calls whole-symbol `DELETE /v2/positions/{symbol}`.
     """
     qty_str = _format_qty(qty)
@@ -489,13 +548,15 @@ def submit_bot_exit(
     if canceled_ids and settle_sec > 0:
         time.sleep(settle_sec)
 
+    order_side = "buy" if str(side).strip().lower() == "buy" else "sell"
+    action_tag = "cover" if order_side == "buy" else "exit"
     payload = {
         "symbol": symbol.upper(),
         "qty": qty_str,
-        "side": "sell",
+        "side": order_side,
         "type": "market",
         "time_in_force": "day",
-        "client_order_id": make_client_order_id(bot_prefix, "exit", symbol),
+        "client_order_id": make_client_order_id(bot_prefix, action_tag, symbol),
     }
     return client.submit_order(payload)
 
