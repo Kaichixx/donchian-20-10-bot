@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-20T19:52:14Z",
+  "updated_at": "2026-12-21T22:14:57Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -72,78 +72,79 @@
     "proposals_count": 0,
     "approved_count": 0,
     "executed_count": 0,
-    "regime": "NEUTRAL",
+    "regime": "RISK_OFF",
     "portfolio_stance": "HOLD_CASH",
     "market_open": false,
     "allowed_symbols_count": 6
   },
   "research_brief": {
-    "model": "gemini-3.8-flash",
+    "model": "gemini-4-hydrogen",
     "status": "ok",
-    "regime": "NEUTRAL",
-    "summary": "Equity markets closed with sharp relief rallies driven by mega-cap tech, though poor macro breadth (35.3% > SMA200) and elevated VIX (20.38) indicate persistent underlying structural stress. Crypto markets remain open with positive medium-term alignment above moving averages, but extreme short-term overbought readings (RSI2 > 80 across majors) suggest momentum may stall near-term.",
+    "regime": "RISK_OFF",
+    "summary": "Macro backdrop remains fragile with VIX in STRESS territory at 20.38 (-14.26%) and weak market breadth (35.3% above SMA200). While US equities staged a 5-day relief rally, SPY and QQQ remain below their 200-day SMAs and Fed hawkishness (Hammack signaling potential 2027 rate hikes) caps upside. Crypto is under broad 20-day pressure, weighing heavily on the council's long-biased portfolio (-5.04% day PnL).",
     "key_themes": [
-      "VIX in STRESS territory despite short-term 14% compression",
-      "Extreme short-term overbought momentum across equities and crypto (RSI2 > 85-95)",
-      "Divergent breadth with index benchmarks (SPY, QQQ) below key 200 SMAs while mega-caps rally",
-      "Hawkish macro crosswinds with Fed rhetoric signaling potential 2027 rate hikes"
+      "Elevated volatility (VIX 20.38, STRESS regime) despite a sharp single-day drop",
+      "Weak underlying breadth with only 35.3% of tracked instruments above their SMA200",
+      "Hawkish Fed rhetoric regarding potential rate hikes in 2027",
+      "Short-term overbought equity bounce (RSI2 > 90 across mega-cap tech) vs. medium-term crypto drawdown"
     ],
     "top_opportunities": [
       "ETH/USD",
+      "LINK/USD",
       "SOL/USD"
     ],
     "key_risks": [
-      "Mean reversion pullbacks following extreme multi-day momentum extensions",
-      "Thin volume in crypto majors outside of ETH volume surge (rVol 5.65x)",
-      "Macro tightening overhang dampening follow-through across high-beta assets"
+      "Heavy portfolio concentration in underwater long crypto positions (AVAX, BTC, ETH, LINK)",
+      "Hawkish monetary policy expectations pressuring high-beta and risk assets",
+      "Equities trading at extreme short-term overbought levels (RSI2 > 94 on SPY/QQQ) below major resistance"
     ],
-    "crypto_outlook": "Moderately bullish trend structure with all tradable assets above their 50 EMA and 200 SMA; however, short-term overextension (RSI2 in the 70-88 band) warrants tight execution and waiting for shallow pullbacks rather tha",
-    "equity_outlook": "Equities are currently closed after an aggressive relief squeeze; underlying participation remains narrow and macro breadth weak, elevating the risk of a sharp fade once early-session overbought momentum cools."
+    "crypto_outlook": "Bearish-to-neutral; all major pairs are below their 50-day EMAs and down 11% to 25% over the past 20 days. ETH/USD, SOL/USD, and LINK/USD are holding above their 200-day SMAs, offering relative resilience, while BTC/USD ",
+    "equity_outlook": "Cautious; US markets are closed. Despite strong 5-day momentum in tech and semis (AMD, PLTR, NVDA), SPY and QQQ remain below their 200-day SMAs with stretched 2-period RSIs (>94), suggesting limited near-term upside with"
   },
   "agent_reports": [
     {
       "id": "trend_hunter",
       "name": "Trend & Breakout Hunter",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Crypto trend alignment above key moving averages is present, but extreme short-term overbought readings and low volume across non-ETH pairs warrant patience rather than chasing breakouts.",
+      "stance": "DEFENSIVE",
+      "note": "No clean trend or breakout edge exists in allowed crypto pairs, as all trade below their 50-day EMAs with negative 20-day momentum amid a RISK_OFF VIX stress regime.",
       "proposals": []
     },
     {
       "id": "mean_reversion",
       "name": "Mean-Reversion Sniper",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Crypto markets are severely overbought on short-term metrics (RSI2 > 70-88, elevated IBS) while in structural uptrends, offering zero oversold long snapback setups and high risk for new counter-trend shorts.",
+      "note": "No clean mean-reversion setups exist among allowed crypto pairs as none show extreme RSI(2) oversold/overbought readings in this RISK_OFF, high-VIX environment.",
       "proposals": []
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Crypto assets remain above core moving averages but exhibit extreme short-term overbought readings (RSI2 > 70-88) amid existing high portfolio exposure.",
+      "note": "Macro volatility (VIX in STRESS) and weak underlying crypto trends counsel discipline and no new aggressive long allocations.",
       "proposals": []
     },
     {
       "id": "macro_catalyst",
       "name": "Macro & Catalyst Strategist",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Elevated VIX stress regime and weak macro equity breadth combined with extreme short-term overbought readings across tradable crypto assets argue against deploying fresh capital.",
+      "note": "With VIX in STRESS territory (20.38), weak breadth (35.3% above SMA200), hawkish Fed rhetoric, and US equity/gold hedges closed, no clean macro edge exists in crypto while the portfolio is already heavily concentrated in",
       "proposals": []
     },
     {
       "id": "contrarian_skeptic",
       "name": "Contrarian / Red-Team Skeptic",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "With equities closed, VIX elevated at 20.38, and crypto assets showing extreme overbought readings (RSI2 > 70-88) on thin volume, adding fresh exposure into crowded long positioning offers negative asymmetric risk.",
+      "note": "The council is heavily overexposed to underwater long crypto positions in a RISK_OFF regime with VIX in STRESS territory, while equities are flashing extreme short-term overbought signals (RSI2 > 94) below their 200-day ",
       "proposals": []
     }
   ],
