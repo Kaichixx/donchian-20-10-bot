@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-21T22:12:32Z",
+  "updated_at": "2026-12-21T22:33:57Z",
   "period": "2y",
   "data_source": "yfinance-live",
   "sleeves": {
@@ -1215,7 +1215,7 @@
         },
         {
           "t": "2026-09-03",
-          "nav": 103.54
+          "nav": 103.55
         },
         {
           "t": "2026-09-09",
@@ -3977,12 +3977,12 @@
         },
         {
           "t": "2026-12-21",
-          "nav": 46.21
+          "nav": 46.24
         }
       ],
       "metrics": {
-        "total_return_pct": -53.79,
-        "cagr_pct": -23.39,
+        "total_return_pct": -53.76,
+        "cagr_pct": -23.38,
         "ann_vol_pct": 38.07,
         "max_drawdown_pct": 65.52,
         "sharpe": -0.508,
@@ -4021,10 +4021,10 @@
       ],
       "n_trials": 20,
       "pbo": {
-        "pbo_pct": 85.7,
+        "pbo_pct": 88.6,
         "n_splits": 70,
         "n_trials": 20,
-        "median_oos_rank": 0.286,
+        "median_oos_rank": 0.238,
         "overfit_risk": "HIGH"
       },
       "cells": [
@@ -4033,11 +4033,11 @@
           "col": "X5",
           "entry_len": 10,
           "exit_len": 5,
-          "sharpe": 0.579,
-          "deflated_sharpe": 0.62,
-          "total_return_pct": 12.0,
+          "sharpe": 0.638,
+          "deflated_sharpe": 0.707,
+          "total_return_pct": 13.45,
           "max_drawdown_pct": 13.95,
-          "n_trades": 113
+          "n_trades": 112
         },
         {
           "row": "E10",
@@ -4077,11 +4077,11 @@
           "col": "X5",
           "entry_len": 15,
           "exit_len": 5,
-          "sharpe": 0.212,
-          "deflated_sharpe": 0.123,
-          "total_return_pct": 3.48,
+          "sharpe": 0.298,
+          "deflated_sharpe": 0.207,
+          "total_return_pct": 5.41,
           "max_drawdown_pct": 14.02,
-          "n_trades": 110
+          "n_trades": 108
         },
         {
           "row": "E15",
@@ -4121,11 +4121,11 @@
           "col": "X5",
           "entry_len": 20,
           "exit_len": 5,
-          "sharpe": 0.355,
-          "deflated_sharpe": 0.279,
-          "total_return_pct": 6.66,
+          "sharpe": 0.417,
+          "deflated_sharpe": 0.367,
+          "total_return_pct": 8.09,
           "max_drawdown_pct": 15.05,
-          "n_trades": 102
+          "n_trades": 101
         },
         {
           "row": "E20",
@@ -4165,9 +4165,9 @@
           "col": "X5",
           "entry_len": 30,
           "exit_len": 5,
-          "sharpe": 0.454,
-          "deflated_sharpe": 0.423,
-          "total_return_pct": 8.48,
+          "sharpe": 0.493,
+          "deflated_sharpe": 0.486,
+          "total_return_pct": 9.37,
           "max_drawdown_pct": 14.24,
           "n_trades": 90
         },
@@ -4176,42 +4176,42 @@
           "col": "X10",
           "entry_len": 30,
           "exit_len": 10,
-          "sharpe": 0.539,
-          "deflated_sharpe": 0.559,
-          "total_return_pct": 11.46,
+          "sharpe": 0.485,
+          "deflated_sharpe": 0.472,
+          "total_return_pct": 10.13,
           "max_drawdown_pct": 15.87,
-          "n_trades": 66
+          "n_trades": 67
         },
         {
           "row": "E30",
           "col": "X15",
           "entry_len": 30,
           "exit_len": 15,
-          "sharpe": 0.711,
-          "deflated_sharpe": 0.799,
-          "total_return_pct": 17.52,
+          "sharpe": 0.66,
+          "deflated_sharpe": 0.736,
+          "total_return_pct": 16.1,
           "max_drawdown_pct": 14.33,
-          "n_trades": 53
+          "n_trades": 54
         },
         {
           "row": "E30",
           "col": "X20",
           "entry_len": 30,
           "exit_len": 20,
-          "sharpe": 0.787,
-          "deflated_sharpe": 0.873,
-          "total_return_pct": 20.32,
+          "sharpe": 0.737,
+          "deflated_sharpe": 0.826,
+          "total_return_pct": 18.87,
           "max_drawdown_pct": 15.52,
-          "n_trades": 48
+          "n_trades": 49
         },
         {
           "row": "E40",
           "col": "X5",
           "entry_len": 40,
           "exit_len": 5,
-          "sharpe": 0.557,
-          "deflated_sharpe": 0.587,
-          "total_return_pct": 10.6,
+          "sharpe": 0.596,
+          "deflated_sharpe": 0.647,
+          "total_return_pct": 11.49,
           "max_drawdown_pct": 13.53,
           "n_trades": 81
         },
@@ -4220,33 +4220,33 @@
           "col": "X10",
           "entry_len": 40,
           "exit_len": 10,
-          "sharpe": 0.606,
-          "deflated_sharpe": 0.661,
-          "total_return_pct": 13.03,
+          "sharpe": 0.549,
+          "deflated_sharpe": 0.575,
+          "total_return_pct": 11.64,
           "max_drawdown_pct": 16.09,
-          "n_trades": 59
+          "n_trades": 60
         },
         {
           "row": "E40",
           "col": "X15",
           "entry_len": 40,
           "exit_len": 15,
-          "sharpe": 0.699,
-          "deflated_sharpe": 0.784,
-          "total_return_pct": 17.18,
+          "sharpe": 0.647,
+          "deflated_sharpe": 0.719,
+          "total_return_pct": 15.76,
           "max_drawdown_pct": 16.5,
-          "n_trades": 49
+          "n_trades": 50
         },
         {
           "row": "E40",
           "col": "X20",
           "entry_len": 40,
           "exit_len": 20,
-          "sharpe": 0.735,
-          "deflated_sharpe": 0.824,
-          "total_return_pct": 18.72,
+          "sharpe": 0.685,
+          "deflated_sharpe": 0.768,
+          "total_return_pct": 17.29,
           "max_drawdown_pct": 18.52,
-          "n_trades": 45
+          "n_trades": 46
         }
       ]
     },
@@ -4470,7 +4470,7 @@
         "test_start": "2026-01-23",
         "test_end": "2026-06-02",
         "selected": "E30/X10",
-        "train_sharpe": 1.379,
+        "train_sharpe": 1.214,
         "test_sharpe": 2.473,
         "test_return_pct": 20.3,
         "test_max_dd_pct": 5.59,
@@ -4481,7 +4481,7 @@
         "test_start": "2026-06-03",
         "test_end": "2026-10-09",
         "selected": "E30/X5",
-        "train_sharpe": 1.87,
+        "train_sharpe": 1.969,
         "test_sharpe": -0.625,
         "test_return_pct": -3.82,
         "test_max_dd_pct": 10.17,
@@ -4541,7 +4541,7 @@
     "kalman_mle": {
       "q": 0.03,
       "r": 0.15,
-      "log_likelihood": -145.8655
+      "log_likelihood": -145.8637
     },
     "reliability_raw": [
       {
@@ -4771,7 +4771,7 @@
           -0.081,
           0.416,
           0.339,
-          0.35,
+          0.351,
           0.352
         ],
         [
@@ -4783,7 +4783,7 @@
           -0.105,
           0.389,
           0.319,
-          0.331,
+          0.332,
           0.359
         ],
         [
@@ -4806,9 +4806,9 @@
           0.198,
           -0.089,
           0.165,
-          0.154,
-          0.183,
-          0.109
+          0.155,
+          0.184,
+          0.11
         ],
         [
           0.361,
@@ -4819,7 +4819,7 @@
           -0.032,
           0.158,
           0.228,
-          0.238,
+          0.239,
           0.246
         ],
         [
@@ -4850,7 +4850,7 @@
           0.339,
           0.319,
           0.26,
-          0.154,
+          0.155,
           0.228,
           -0.025,
           0.309,
@@ -4859,11 +4859,11 @@
           0.693
         ],
         [
-          0.35,
-          0.331,
+          0.351,
+          0.332,
           0.257,
-          0.183,
-          0.238,
+          0.184,
+          0.239,
           -0.021,
           0.346,
           0.721,
@@ -4874,7 +4874,7 @@
           0.352,
           0.359,
           0.291,
-          0.109,
+          0.11,
           0.246,
           -0.047,
           0.321,
@@ -4975,7 +4975,7 @@
         "target_sleeve": "Walk-Forward & Label Calibration",
         "formula_summary": "Path-dependent TP/SL/Timeout barriers with chronological train/test purging + embargo, and Combinatorially Symmetric Cross-Validation (70 splits) measuring PBO = P(OOS rank <= median).",
         "verdict": "ACTIVE DIAGNOSTIC",
-        "proof_summary": "Donchian Grid PBO=85.7% (HIGH) across 70 CSCV splits"
+        "proof_summary": "Donchian Grid PBO=88.6% (HIGH) across 70 CSCV splits"
       },
       {
         "id": "aqr_tsmom",
@@ -5018,13 +5018,13 @@
       {
         "domain": "Portfolio Allocation",
         "baseline_name": "1/N Equal Weight",
-        "baseline_sharpe": 0.149,
+        "baseline_sharpe": 0.151,
         "baseline_dd_pct": 29.27,
-        "baseline_ret_pct": 1.26,
+        "baseline_ret_pct": 1.33,
         "research_name": "HRP (L\u00f3pez de Prado)",
-        "research_sharpe": 1.18,
+        "research_sharpe": 1.181,
         "research_dd_pct": 17.13,
-        "research_ret_pct": 27.94,
+        "research_ret_pct": 27.96,
         "verdict": "READY TO PROMOTE"
       },
       {
@@ -5706,7 +5706,7 @@
         },
         {
           "t": "2026-12-21",
-          "nav": 127.94
+          "nav": 127.96
         }
       ],
       "ew_nav_curve": [
@@ -6348,17 +6348,17 @@
         },
         {
           "t": "2026-12-21",
-          "nav": 101.26
+          "nav": 101.33
         }
       ],
       "hrp_metrics": {
-        "total_return_pct": 27.94,
-        "cagr_pct": 16.39,
+        "total_return_pct": 27.96,
+        "cagr_pct": 16.4,
         "ann_vol_pct": 13.65,
         "max_drawdown_pct": 17.13,
-        "sharpe": 1.18,
+        "sharpe": 1.181,
         "sortino": 1.085,
-        "calmar": 0.957,
+        "calmar": 0.958,
         "sharpe_t_stat": 1.5,
         "deflated_sharpe": 1.0,
         "win_rate_pct": 0.0,
@@ -6371,15 +6371,15 @@
         "n_trades": 0
       },
       "ew_metrics": {
-        "total_return_pct": 1.26,
-        "cagr_pct": 0.78,
+        "total_return_pct": 1.33,
+        "cagr_pct": 0.82,
         "ann_vol_pct": 23.06,
         "max_drawdown_pct": 29.27,
-        "sharpe": 0.149,
-        "sortino": 0.144,
-        "calmar": 0.027,
+        "sharpe": 0.151,
+        "sortino": 0.146,
+        "calmar": 0.028,
         "sharpe_t_stat": 0.19,
-        "deflated_sharpe": 0.724,
+        "deflated_sharpe": 0.727,
         "win_rate_pct": 0.0,
         "avg_win_r": 0.0,
         "avg_loss_r": 0.0,
@@ -6390,16 +6390,16 @@
         "n_trades": 0
       },
       "latest_weights": {
-        "SPY": 0.155706,
-        "QQQ": 0.067582,
-        "NVDA": 0.01693,
-        "AAPL": 0.252551,
-        "MSFT": 0.101288,
-        "XLE": 0.201159,
-        "GLD": 0.141869,
-        "BTC-USD": 0.020743,
-        "ETH-USD": 0.015919,
-        "SOL-USD": 0.026254
+        "SPY": 0.155744,
+        "QQQ": 0.067598,
+        "NVDA": 0.016934,
+        "AAPL": 0.252517,
+        "MSFT": 0.101212,
+        "XLE": 0.201133,
+        "GLD": 0.141903,
+        "BTC-USD": 0.020733,
+        "ETH-USD": 0.01595,
+        "SOL-USD": 0.026277
       },
       "ordered_symbols": [
         "XLE",
@@ -6416,7 +6416,7 @@
       "hrp_vol_ann_pct": 15.42,
       "ew_vol_ann_pct": 25.69,
       "delta": {
-        "sharpe_diff": 1.031,
+        "sharpe_diff": 1.03,
         "max_dd_diff": -12.14,
         "ann_vol_diff": -9.41,
         "verdict": "READY TO PROMOTE"
@@ -8845,10 +8845,10 @@
     },
     "overfitting_pbo": {
       "donchian": {
-        "pbo_pct": 85.7,
+        "pbo_pct": 88.6,
         "n_splits": 70,
         "n_trials": 20,
-        "median_oos_rank": 0.286,
+        "median_oos_rank": 0.238,
         "overfit_risk": "HIGH"
       },
       "mean_reversion": {
