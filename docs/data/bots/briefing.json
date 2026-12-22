@@ -3,105 +3,105 @@
   "bot_id": "briefing",
   "name": "VIX & Market Briefing",
   "type": "briefing",
-  "updated_at": "2026-12-18T19:13:30Z",
+  "updated_at": "2026-12-22T20:31:16Z",
   "vix": {
-    "value": 20.38,
-    "change_pct": -14.26,
-    "regime": "STRESS",
-    "description": "Heightened volatility; wider swings favor disciplined stops and oversold dips."
+    "value": 17.0,
+    "change_pct": -2.24,
+    "regime": "ELEVATED",
+    "description": "Moderate volatility; normal market fluctuations with selective pullbacks."
   },
   "indices": [
     {
       "symbol": "SPY",
-      "close": 719.14,
-      "change_pct": 3.3,
+      "close": 731.48,
+      "change_pct": 0.56,
       "above_sma200": false
     },
     {
       "symbol": "QQQ",
-      "close": 667.39,
-      "change_pct": 4.45,
+      "close": 677.99,
+      "change_pct": 0.19,
       "above_sma200": false
     },
     {
       "symbol": "IWM",
-      "close": 264.92,
-      "change_pct": 2.47,
+      "close": 267.59,
+      "change_pct": 0.29,
       "above_sma200": false
     },
     {
       "symbol": "GLD",
-      "close": 339.19,
-      "change_pct": 1.22,
+      "close": 331.29,
+      "change_pct": -0.81,
       "above_sma200": false
     },
     {
       "symbol": "TLT",
-      "close": 80.58,
-      "change_pct": -1.3,
+      "close": 79.98,
+      "change_pct": -0.45,
       "above_sma200": false
     }
   ],
   "breadth": {
-    "above_sma200": 6,
+    "above_sma200": 8,
     "total": 17,
-    "pct": 35.3
+    "pct": 47.1
   },
   "headlines": [
     {
-      "title": "QQQ Beat SPY In Five Years Despite 35% Fall",
-      "publisher": "Trefis",
-      "link": "https://www.trefis.com/stock/qqq/articles/635532/1-million-in-qqq-five-years-ago-what-is-it-worth-now-2/2026-12-18",
-      "published_at": "2026-12-18T18:31:51Z",
+      "title": "Move Over, QQQ: Why Nasdaq-100 Investors Are Pouring More Money Into QQQM in 2026",
+      "publisher": "Benzinga",
+      "link": "https://finance.yahoo.com/markets/stocks/articles/move-over-qqq-why-nasdaq-190006139.html",
+      "published_at": "2026-12-22T19:00:06Z",
       "symbol": "SPY"
     },
     {
-      "title": "The Fed\u2019s Hammack Sees \u201ca Few More\u201d Rate Hikes in 2027",
+      "title": "How Often Has Bitcoin Outperformed the S&P 500 Over 5 Years?",
       "publisher": "24/7 Wall St.",
-      "link": "https://247wallst.com/investing/2026/12/18/the-feds-hammack-sees-a-few-more-rate-hikes-in-2027/",
-      "published_at": "2026-12-18T17:43:09Z",
+      "link": "https://247wallst.com/investing/cryptocurrency/2026/12/22/how-often-has-bitcoin-outperformed-the-sp-500-over-5-years/",
+      "published_at": "2026-12-22T17:07:14Z",
       "symbol": "SPY"
     },
     {
-      "title": "Defined Outcome ETF (TAPR) Hits New 52-Week High",
-      "publisher": "Zacks",
-      "link": "https://finance.yahoo.com/markets/options/articles/defined-outcome-etf-tapr-hits-163400554.html",
-      "published_at": "2026-12-18T16:34:00Z",
+      "title": "Retirees Who Put $1,000 in Walmart 20 Years Ago Have Watched It Multiply. Here\u2019s How Much",
+      "publisher": "24/7 Wall St.",
+      "link": "https://247wallst.com/investing/2026/12/22/retirees-who-put-1000-in-walmart-20-years-ago-have-watched-it-multiply-heres-how-much/",
+      "published_at": "2026-12-22T15:17:49Z",
       "symbol": "SPY"
     },
     {
-      "title": "Stock Market Today: Dow Jumps 600 Points As Cisco Hits All-Time High; Tesla Makes Bullish Move (Live Coverage)",
-      "publisher": "Investor's Business Daily",
-      "link": "https://www.investors.com/market-trend/stock-market-today/dow-jones-sp500-nasdaq-inflation-survey-micron-stock-mu-earnings/?src=A00220&yptr=yahoo",
-      "published_at": "2026-12-18T18:21:19Z",
-      "symbol": "QQQ"
-    },
-    {
-      "title": "Exchange-Traded Funds Advance as US Equities Rise After Midday",
+      "title": "Exchange-Traded Funds Lower as US Equities Drop After Midday",
       "publisher": "MT Newswires",
-      "link": "https://finance.yahoo.com/markets/stocks/articles/exchange-traded-funds-advance-us-180811122.html",
-      "published_at": "2026-12-18T18:08:11Z",
+      "link": "https://finance.yahoo.com/markets/stocks/articles/exchange-traded-funds-lower-us-181021631.html",
+      "published_at": "2026-12-22T18:10:21Z",
       "symbol": "QQQ"
     },
     {
-      "title": "How you might qualify for Apple's iPhone settlement",
-      "publisher": "USA TODAY",
-      "link": "https://finance.yahoo.com/video/might-qualify-apples-iphone-settlement-185608924.html",
-      "published_at": "2026-12-18T18:56:08Z",
+      "title": "I/O Fund\u2019s Beth Kindig Flagged a Roughly 200-Fold Jump in Anthropic\u2019s Agent Work. Today It\u2019s Dropping 7% as Its Nasdaq-100 Slide Continues",
+      "publisher": "24/7 Wall St.",
+      "link": "https://247wallst.com/investing/2026/12/22/i-o-funds-beth-kindig-flagged-a-roughly-200-fold-jump-in-anthropics-agent-work-today-its-dropping-7-as-its-nasdaq-100-slide-continues/",
+      "published_at": "2026-12-22T15:57:00Z",
+      "symbol": "QQQ"
+    },
+    {
+      "title": "How Wall Street legend Carl Icahn lost most of his $25B fortune \u2014 and the disastrous bets behind his downfall",
+      "publisher": "NY Post",
+      "link": "https://nypost.com/2026/12/22/business/how-wall-street-legend-carl-icahn-lost-more-than-96-of-his-25b-fortune-and-the-disastrous-bets-behind-his-downfall/",
+      "published_at": "2026-12-22T20:21:17Z",
       "symbol": "AAPL"
     },
     {
-      "title": "MoffettNathanson Flags Growing Risks for Apple Stock in 2027",
-      "publisher": "GuruFocus.com",
-      "link": "https://finance.yahoo.com/markets/stocks/articles/moffettnathanson-flags-growing-risks-apple-180752372.html",
-      "published_at": "2026-12-18T18:07:52Z",
+      "title": "Your 2026 RMD Is Due Dec. 31 and Missing It Costs 25%. These 2 ETFs Are Where the Money Goes After It Lands",
+      "publisher": "24/7 Wall St.",
+      "link": "https://247wallst.com/investing/etf/2026/12/22/your-2026-rmd-is-due-dec-31-and-missing-it-costs-25-these-2-etfs-are-where-the-money-goes-after-it-lands/",
+      "published_at": "2026-12-22T19:33:38Z",
       "symbol": "AAPL"
     },
     {
-      "title": "Wall Street stocks rally rolls on",
-      "publisher": "AFP",
-      "link": "https://finance.yahoo.com/markets/world-indices/articles/asian-stock-markets-head-weekend-024227207.html",
-      "published_at": "2026-12-18T17:08:32Z",
+      "title": "Apple Stock At $337.76: Own More Than You Think?",
+      "publisher": "Trefis",
+      "link": "https://www.trefis.com/stock/aapl/articles/637242/apple-stock-at-337-76-own-more-than-you-think/2026-12-21",
+      "published_at": "2026-12-22T19:10:04Z",
       "symbol": "AAPL"
     }
   ]
