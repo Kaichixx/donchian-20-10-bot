@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-22T02:07:05Z",
+  "updated_at": "2026-12-22T20:33:36Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,38 +69,38 @@
     }
   ],
   "summary": {
-    "proposals_count": 1,
-    "approved_count": 0,
-    "executed_count": 0,
+    "proposals_count": 6,
+    "approved_count": 2,
+    "executed_count": 2,
     "regime": "NEUTRAL",
-    "portfolio_stance": "DEFENSIVE",
-    "market_open": false,
-    "allowed_symbols_count": 6
+    "portfolio_stance": "SELECTIVE",
+    "market_open": true,
+    "allowed_symbols_count": 20
   },
   "research_brief": {
     "model": "gemini-4-hydrogen",
     "status": "ok",
     "regime": "NEUTRAL",
-    "summary": "Markets show a bifurcated tape with US equities staging a sharp short-term rally while crypto lags in a broader 20-day drawdown. VIX dropped 14.26% to 20.38 but remains in a STRESS regime, and overall breadth is weak at 35.3% above SMA200.",
+    "summary": "Market breadth is mixed at 47.1% above the 200-day SMA with VIX at 17.0 (elevated). Major equity indices (SPY, QQQ) and semiconductors (SMH, NVDA, AMD) are pulling back, while select mega-cap tech and crypto assets are showing strong relative strength.",
     "key_themes": [
-      "VIX cooling (-14.26%) to 20.38 but still elevated in STRESS regime",
-      "Weak market breadth (35.3% above SMA200) despite strong 1-day and 5-day equity bounce",
-      "Hawkish Fed rhetoric (Hammack sees a few more rate hikes in 2027) capping macro risk appetite",
-      "Crypto lagging equities with 20-day losses of 10% to 25% and intraday pullbacks"
+      "Semiconductor pullback: SMH (-5.01%), AMD (-6.75%), and NVDA (-4.42%) are selling off sharply despite strong 5-day gains",
+      "High-volume crypto rebound: BTC/USD (+3.99%), SOL/USD (+3.85%), and DOGE/USD (+5.17%) are rallying on 2.4x-5.0x relative",
+      "Selective equity leadership: META, AMZN, PLTR, and TSLA remain above both SMA200 and EMA50 while SPY and QQQ lag below k"
     ],
     "top_opportunities": [
-      "SOL/USD",
-      "LINK/USD",
-      "ETH/USD"
+      "META",
+      "AMZN",
+      "PLTR",
+      "BTC/USD",
+      "SOL/USD"
     ],
     "key_risks": [
-      "Extended short-term overbought conditions in equities (RSI2 > 90) risking a mean-reversion pullback",
-      "Hawkish Fed rate hike expectations for 2027 pressuring risk assets",
-      "Continued crypto weakness with BTC/USD and AVAX/USD below both SMA200 and EMA50",
-      "Portfolio concentration in underwater long crypto positions (-4.95% day PnL)"
+      "Weakening equity breadth (47.1% above SMA200) with SPY and QQQ below SMA200 and EMA50.",
+      "Overbought short-term readings (RSI2 > 94) across rebounding crypto assets.",
+      "Elevated volatility in semiconductors and high-beta tech."
     ],
-    "crypto_outlook": "Cautious/Bearish-to-Neutral: All major pairs are down 10.5% to 24.6% over 20 days and trading below their EMA50. ETH/USD, LINK/USD, SOL/USD, and DOGE/USD hold above their SMA200, offering selective oversold bounce potent",
-    "equity_outlook": "Tactically overbought: Equities posted strong 1-day and 5-day gains led by TSLA, PLTR, and AMD, pushing RSI2 above 90 across major indices and tech leaders. However, SPY, QQQ, and NVDA remain below their SMA200, warranti"
+    "crypto_outlook": "Constructive short-term rebound on heavy relative volume (2.4x-5.0x) with BTC, ETH, SOL, LINK, and DOGE holding above SMA200/EMA50, though 20-day trends remain negative and RSI2 is overbought. AVAX/USD continues to lag b",
+    "equity_outlook": "Selective and defensive; broad indices and semiconductors face selling pressure, favoring relative strength leaders like META, AMZN, and PLTR above key moving averages."
   },
   "agent_reports": [
     {
@@ -108,28 +108,51 @@
       "name": "Trend & Breakout Hunter",
       "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "No trend or breakout setups exist in allowed crypto symbols, as all pairs are in 20-day drawdowns below their 50 EMA with weak or missing RVOL.",
-      "proposals": []
+      "stance": "NEUTRAL",
+      "note": "Broad equity breadth is weak with SPY and QQQ below key moving averages, so trend exposure is strictly limited to relative strength leaders above SMA200 and EMA50.",
+      "proposals": [
+        {
+          "agent_id": "trend_hunter",
+          "symbol": "META",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 68.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.5,
+          "thesis": "Strong multi-horizon momentum (+1.33% 1D, +11.31% 5D, +22.61% 20D) above both SMA200 and EMA50, demonstrating clear relative strength while broader indices pull back.",
+          "risk_note": "Short-term RSI2 is extended at 97.7 and RVOL is muted at 0.60, creating pullback risk if broader tech selling accelerates."
+        },
+        {
+          "agent_id": "trend_hunter",
+          "symbol": "AMZN",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 64.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.5,
+          "thesis": "Aligned multi-horizon uptrend (+1.00% 1D, +8.54% 5D, +6.62% 20D) above SMA200 and EMA50 with strong intraday price action (IBS 0.99).",
+          "risk_note": "Overbought RSI2 (98.1) and below-average RVOL (0.47) amid weak market breadth (47.1% above SMA200)."
+        }
+      ]
     },
     {
       "id": "mean_reversion",
       "name": "Mean-Reversion Sniper",
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Crypto remains in a broader 20-day drawdown with VIX in STRESS, leaving only selective oversold snapback setups like SOL/USD above its SMA200.",
+      "stance": "DEFENSIVE",
+      "note": "Market breadth is weak and many assets show extreme overbought crypto RSI(2) readings, but SMH presents an oversold bounce candidate.",
       "proposals": [
         {
           "agent_id": "mean_reversion",
-          "symbol": "SOL/USD",
+          "symbol": "SMH",
           "side": "buy",
           "conviction": "MEDIUM",
-          "confidence_pct": 62.0,
+          "confidence_pct": 65.0,
           "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "SOL/USD pulled back -2.03% intraday, pushing RSI(2) to an oversold 24.3 while holding above its structural SMA200.",
-          "risk_note": "Remains below EMA50 in a broader crypto drawdown with VIX elevated at 20.38."
+          "tp_atr_mult": 3.0,
+          "thesis": "SMH suffered a sharp 5.01% single-day pullback, pushing RSI(2) down to an extreme oversold level of 20.6 inside a broader structural trend context, creating rubber-band snapback potential.",
+          "risk_note": "Semiconductors are experiencing high volatility and breaking below SMA200, so a tight stop-loss is mandatory."
         }
       ]
     },
@@ -138,8 +161,8 @@
       "name": "24/7 Crypto Momentum",
       "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "Crypto remains in a 20-day drawdown below EMA50 under a STRESS VIX regime, and the portfolio is already heavily concentrated in underwater crypto longs.",
+      "stance": "NEUTRAL",
+      "note": "Crypto assets are rebounding on strong relative volume above key moving averages, but extreme short-term overbought readings (RSI2 > 94), negative 20-day trends, and heavy existing portfolio crypto exposure (~78%) warran",
       "proposals": []
     },
     {
@@ -148,8 +171,20 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "VIX remains in a STRESS regime at 20.38 with weak 35.3% breadth and hawkish Fed rhetoric; with equities tactically overbought and crypto lagging below EMA50, no clean macro-aligned edge exists in the allowed crypto unive",
-      "proposals": []
+      "note": "With VIX elevated at 17.0, breadth weak at 47.1%, and SPY/QQQ/SMH below key moving averages, we favor a defensive posture focused only on selective relative-strength equity leaders.",
+      "proposals": [
+        {
+          "agent_id": "macro_catalyst",
+          "symbol": "PLTR",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 62.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.5,
+          "thesis": "PLTR is a top relative-strength leader (+15.09% 5d, +28.52% 20d) holding firmly above both SMA200 and EMA50 while broader indices and semiconductors pull back, offering a cleaner entry (-1.08% today, RSI2 70.7) than overbought peers.",
+          "risk_note": "Broad market weakness (SPY/QQQ below SMA200) and elevated VIX (17.0) could trigger sympathy selling in high-beta software."
+        }
+      ]
     },
     {
       "id": "contrarian_skeptic",
@@ -157,37 +192,166 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "With equities extended (RSI2 > 90) on weak breadth (35.3% above SMA200) and VIX in a STRESS regime, no clean contrarian equity fade or defensive hedge is available within the crypto-only allowed_symbols.",
-      "proposals": []
+      "note": "Weakening market breadth (47.1% above SMA200) and indices below key moving averages make extreme short-term overbought readings in mega-cap tech leaders vulnerable to mean-reversion pullbacks.",
+      "proposals": [
+        {
+          "agent_id": "contrarian_skeptic",
+          "symbol": "AMZN",
+          "side": "short",
+          "conviction": "MEDIUM",
+          "confidence_pct": 62.0,
+          "stop_atr_mult": 1.8,
+          "tp_atr_mult": 2.8,
+          "thesis": "AMZN is severely overbought in the short term (RSI2 98.1, IBS 0.99) after an 8.54% 5-day rally on weak relative volume (0.47x), creating a clean mean-reversion fade against a weak broader tape.",
+          "risk_note": "Strong relative strength above SMA200 and EMA50 could attract momentum buyers if broad indices stabilize."
+        },
+        {
+          "agent_id": "contrarian_skeptic",
+          "symbol": "META",
+          "side": "short",
+          "conviction": "MEDIUM",
+          "confidence_pct": 60.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.0,
+          "thesis": "META is extended (+22.61% 20d, +11.31% 5d) with an extreme RSI2 of 97.7 on below-average volume (0.60x), making it a crowded long susceptible to profit-taking.",
+          "risk_note": "Continued sector rotation out of semiconductors into mega-cap software/internet could keep META bid."
+        }
+      ]
     }
   ],
   "judge_verdict": {
-    "model": "gemini-3.5-flash-lite",
+    "model": "gemini-4-hydrogen",
     "status": "ok",
-    "portfolio_stance": "DEFENSIVE",
-    "verdict_summary": "VIX remains in a STRESS regime at 20.38, broader crypto is in a 20-day drawdown below EMA50, and the portfolio is already heavily concentrated in underwater crypto long positions (-4.95% daily PnL). Although mean-reversion proposed SOL/USD on an oversold RSI drop, adding risk in a stressed macro environment with existing correlated drawdown is unadvisable.",
+    "portfolio_stance": "SELECTIVE",
+    "verdict_summary": "Market breadth is weak (47.1% above SMA200) with VIX elevated at 17.0, and the portfolio is already heavily exposed (~85.4% invested, ~78% in underwater crypto). We approve selective relative-strength equity longs (PLTR, META) to diversify away from crypto while rejecting falling knives (SMH), redundant/low-volume longs (AMZN), and counter-trend shorts against equity leaders.",
     "decisions": [
       {
-        "symbol": "SOL/USD",
+        "symbol": "PLTR",
         "side": "buy",
-        "verdict": "REJECT",
+        "verdict": "APPROVE",
         "confidence_pct": 62.0,
         "stop_atr_mult": 2.0,
         "tp_atr_mult": 3.5,
-        "rationale": "While SOL/USD shows an oversold RSI(2) pullback above its SMA200, the portfolio is already overly concentrated in underwater long crypto assets (AVAX, BTC, ETH, LINK) and the VIX remains in a STRESS regime.",
+        "rationale": "Cleanest relative-strength equity leader above SMA200/EMA50 with a modest -1.08% pullback (RSI2 70.7), avoiding the extreme overbought readings of peers and diversifying away from heavy crypto exposure.",
+        "proposed_by": [
+          "macro_catalyst"
+        ]
+      },
+      {
+        "symbol": "META",
+        "side": "buy",
+        "verdict": "APPROVE",
+        "confidence_pct": 68.0,
+        "stop_atr_mult": 2.0,
+        "tp_atr_mult": 3.5,
+        "rationale": "Strongest multi-horizon equity momentum (+22.61% 20D) above key moving averages. Despite extended RSI2 (97.7) and muted RVOL, it is a top-ranked relative strength leader in the Research Brief.",
+        "proposed_by": [
+          "trend_hunter"
+        ]
+      },
+      {
+        "symbol": "AMZN",
+        "side": "buy",
+        "verdict": "REJECT",
+        "confidence_pct": 64.0,
+        "stop_atr_mult": 2.0,
+        "tp_atr_mult": 3.5,
+        "rationale": "Redundant mega-cap tech exposure alongside META, with weaker relative volume (0.47x) and extreme short-term overbought readings (RSI2 98.1).",
+        "proposed_by": [
+          "trend_hunter"
+        ]
+      },
+      {
+        "symbol": "SMH",
+        "side": "buy",
+        "verdict": "REJECT",
+        "confidence_pct": 65.0,
+        "stop_atr_mult": 2.0,
+        "tp_atr_mult": 3.0,
+        "rationale": "Catching a falling knife in semiconductors breaking below SMA200 amid weak market breadth and elevated volatility.",
         "proposed_by": [
           "mean_reversion"
+        ]
+      },
+      {
+        "symbol": "AMZN",
+        "side": "short",
+        "verdict": "REJECT",
+        "confidence_pct": 62.0,
+        "stop_atr_mult": 1.8,
+        "tp_atr_mult": 2.8,
+        "rationale": "Shorting a relative-strength leader holding above both SMA200 and EMA50 carries high squeeze risk.",
+        "proposed_by": [
+          "contrarian_skeptic"
+        ]
+      },
+      {
+        "symbol": "META",
+        "side": "short",
+        "verdict": "REJECT",
+        "confidence_pct": 60.0,
+        "stop_atr_mult": 2.0,
+        "tp_atr_mult": 3.0,
+        "rationale": "Fading the strongest 20-day mega-cap momentum leader above key moving averages conflicts with the Research Brief's selective equity leadership outlook.",
+        "proposed_by": [
+          "contrarian_skeptic"
         ]
       }
     ]
   },
   "execution_results": [
     {
-      "symbol": "SOL/USD",
+      "symbol": "PLTR",
+      "side": "buy",
+      "verdict": "APPROVE",
+      "execution_status": "SUBMITTED",
+      "note": "Entry sent; stop placement warning: Alpaca POST /v2/orders failed (403): {\"code\":40310000,\"existing_order_id\":\"616aacbc-682c-4e1d-8fa8-7520f3afb9e5\",\"messag",
+      "planned_notional_pct": 11.91,
+      "stop_atr_mult": 2.0,
+      "tp_atr_mult": 3.5,
+      "client_order_id": "council_buy_PLTR_20261222203508_d8aa"
+    },
+    {
+      "symbol": "META",
+      "side": "buy",
+      "verdict": "APPROVE",
+      "execution_status": "SUBMITTED",
+      "note": "Entry sent; stop placement warning: Alpaca POST /v2/orders failed (403): {\"code\":40310000,\"existing_order_id\":\"cbb08905-ec2f-4d2b-9df6-0b5237915da5\",\"messag",
+      "planned_notional_pct": 14.83,
+      "stop_atr_mult": 2.0,
+      "tp_atr_mult": 3.5,
+      "client_order_id": "council_buy_META_20261222203509_747a"
+    },
+    {
+      "symbol": "AMZN",
       "side": "buy",
       "verdict": "REJECT",
       "execution_status": "REJECTED_BY_JUDGE",
-      "note": "While SOL/USD shows an oversold RSI(2) pullback above its SMA200, the portfolio is already overly concentrated in underwater long crypto assets (AVAX, BTC, ETH, LINK) and the VIX remains in a STRESS r",
+      "note": "Redundant mega-cap tech exposure alongside META, with weaker relative volume (0.47x) and extreme short-term overbought readings (RSI2 98.1).",
+      "planned_notional_pct": 0.0
+    },
+    {
+      "symbol": "SMH",
+      "side": "buy",
+      "verdict": "REJECT",
+      "execution_status": "REJECTED_BY_JUDGE",
+      "note": "Catching a falling knife in semiconductors breaking below SMA200 amid weak market breadth and elevated volatility.",
+      "planned_notional_pct": 0.0
+    },
+    {
+      "symbol": "AMZN",
+      "side": "short",
+      "verdict": "REJECT",
+      "execution_status": "REJECTED_BY_JUDGE",
+      "note": "Shorting a relative-strength leader holding above both SMA200 and EMA50 carries high squeeze risk.",
+      "planned_notional_pct": 0.0
+    },
+    {
+      "symbol": "META",
+      "side": "short",
+      "verdict": "REJECT",
+      "execution_status": "REJECTED_BY_JUDGE",
+      "note": "Fading the strongest 20-day mega-cap momentum leader above key moving averages conflicts with the Research Brief's selective equity leadership outlook.",
       "planned_notional_pct": 0.0
     }
   ]
