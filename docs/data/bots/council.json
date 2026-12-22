@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-21T23:42:19Z",
+  "updated_at": "2026-12-22T02:07:05Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,11 +69,11 @@
     }
   ],
   "summary": {
-    "proposals_count": 0,
+    "proposals_count": 1,
     "approved_count": 0,
     "executed_count": 0,
     "regime": "NEUTRAL",
-    "portfolio_stance": "HOLD_CASH",
+    "portfolio_stance": "DEFENSIVE",
     "market_open": false,
     "allowed_symbols_count": 6
   },
@@ -81,25 +81,26 @@
     "model": "gemini-4-hydrogen",
     "status": "ok",
     "regime": "NEUTRAL",
-    "summary": "Market conditions are mixed with VIX at 20.38 (-14.26%, STRESS regime) and weak breadth (35.3% above SMA200). US equities are rallying on 5-day momentum while crypto assets are experiencing a sharp 1-day pullback (-2.35% to -4.28%) amidst broader 20-day downtrends.",
+    "summary": "Markets show a bifurcated tape with US equities staging a sharp short-term rally while crypto lags in a broader 20-day drawdown. VIX dropped 14.26% to 20.38 but remains in a STRESS regime, and overall breadth is weak at 35.3% above SMA200.",
     "key_themes": [
-      "VIX cooling (-14.26%) but remains elevated in STRESS regime at 20.38",
-      "Weak market breadth with only 35.3% of instruments above their 200-day SMA",
-      "Hawkish Fed commentary (Hammack sees a few more rate hikes in 2027)",
-      "Divergence between rebounding US equities and pulling-back crypto assets"
+      "VIX cooling (-14.26%) to 20.38 but still elevated in STRESS regime",
+      "Weak market breadth (35.3% above SMA200) despite strong 1-day and 5-day equity bounce",
+      "Hawkish Fed rhetoric (Hammack sees a few more rate hikes in 2027) capping macro risk appetite",
+      "Crypto lagging equities with 20-day losses of 10% to 25% and intraday pullbacks"
     ],
     "top_opportunities": [
-      "ETH/USD",
+      "SOL/USD",
       "LINK/USD",
-      "BTC/USD"
+      "ETH/USD"
     ],
     "key_risks": [
+      "Extended short-term overbought conditions in equities (RSI2 > 90) risking a mean-reversion pullback",
       "Hawkish Fed rate hike expectations for 2027 pressuring risk assets",
-      "Heavy portfolio concentration in crypto longs experiencing -4.46% to -9.14% unrealized drawdowns",
-      "Overbought short-term RSI2 readings across major equities (SPY 94.3, QQQ 94.7)"
+      "Continued crypto weakness with BTC/USD and AVAX/USD below both SMA200 and EMA50",
+      "Portfolio concentration in underwater long crypto positions (-4.95% day PnL)"
     ],
-    "crypto_outlook": "Bearish-to-neutral short-term as all major pairs trade below their 50-day EMA with negative 20-day returns (-10.8% to -24.68%). ETH/USD, SOL/USD, LINK/USD, and DOGE/USD remain above their 200-day SMA, offering relative s",
-    "equity_outlook": "Equities are closed, showing strong 5-day momentum (SPY +5.22%, QQQ +7.31%, AMD +23.61%) but stretched short-term RSI2 levels (>90 on SPY, QQQ, AAPL, MSFT, META, AMZN, PLTR) while index ETFs remain below their 200-day SM"
+    "crypto_outlook": "Cautious/Bearish-to-Neutral: All major pairs are down 10.5% to 24.6% over 20 days and trading below their EMA50. ETH/USD, LINK/USD, SOL/USD, and DOGE/USD hold above their SMA200, offering selective oversold bounce potent",
+    "equity_outlook": "Tactically overbought: Equities posted strong 1-day and 5-day gains led by TSLA, PLTR, and AMD, pushing RSI2 above 90 across major indices and tech leaders. However, SPY, QQQ, and NVDA remain below their SMA200, warranti"
   },
   "agent_reports": [
     {
@@ -108,7 +109,7 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "No clean trend or breakout setups exist in allowed crypto symbols as all trade below their 50-day EMA with negative 20-day returns and sharp 1-day pullbacks.",
+      "note": "No trend or breakout setups exist in allowed crypto symbols, as all pairs are in 20-day drawdowns below their 50 EMA with weak or missing RVOL.",
       "proposals": []
     },
     {
@@ -116,9 +117,21 @@
       "name": "Mean-Reversion Sniper",
       "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "No clean mean-reversion edge exists in allowed crypto symbols as none show RSI(2) extremes or IBS < 0.25 / > 0.80 amidst broader 20-day downtrends.",
-      "proposals": []
+      "stance": "NEUTRAL",
+      "note": "Crypto remains in a broader 20-day drawdown with VIX in STRESS, leaving only selective oversold snapback setups like SOL/USD above its SMA200.",
+      "proposals": [
+        {
+          "agent_id": "mean_reversion",
+          "symbol": "SOL/USD",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 62.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.5,
+          "thesis": "SOL/USD pulled back -2.03% intraday, pushing RSI(2) to an oversold 24.3 while holding above its structural SMA200.",
+          "risk_note": "Remains below EMA50 in a broader crypto drawdown with VIX elevated at 20.38."
+        }
+      ]
     },
     {
       "id": "crypto_momentum",
@@ -126,7 +139,7 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Crypto momentum is weak with all major pairs below their 50-day EMA amid a sharp 1-day pullback and heavy existing portfolio crypto exposure in drawdown, so no new longs are warranted.",
+      "note": "Crypto remains in a 20-day drawdown below EMA50 under a STRESS VIX regime, and the portfolio is already heavily concentrated in underwater crypto longs.",
       "proposals": []
     },
     {
@@ -135,7 +148,7 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "With VIX in STRESS regime (20.38), weak breadth (35.3% above SMA200), hawkish Fed headlines, and the portfolio already heavily concentrated in drawdown crypto longs, no new macro-aligned crypto trades offer a clean edge.",
+      "note": "VIX remains in a STRESS regime at 20.38 with weak 35.3% breadth and hawkish Fed rhetoric; with equities tactically overbought and crypto lagging below EMA50, no clean macro-aligned edge exists in the allowed crypto unive",
       "proposals": []
     },
     {
@@ -144,16 +157,38 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "With equities closed and excluded from allowed symbols, and the portfolio already heavily exposed to crypto longs experiencing -4.5% to -9.1% drawdowns amidst a 20-day downtrend and STRESS VIX regime (20.38), no clean de",
+      "note": "With equities extended (RSI2 > 90) on weak breadth (35.3% above SMA200) and VIX in a STRESS regime, no clean contrarian equity fade or defensive hedge is available within the crypto-only allowed_symbols.",
       "proposals": []
     }
   ],
   "judge_verdict": {
-    "model": "gemini-4-carbon",
+    "model": "gemini-3.5-flash-lite",
     "status": "ok",
-    "portfolio_stance": "HOLD_CASH",
-    "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
-    "decisions": []
+    "portfolio_stance": "DEFENSIVE",
+    "verdict_summary": "VIX remains in a STRESS regime at 20.38, broader crypto is in a 20-day drawdown below EMA50, and the portfolio is already heavily concentrated in underwater crypto long positions (-4.95% daily PnL). Although mean-reversion proposed SOL/USD on an oversold RSI drop, adding risk in a stressed macro environment with existing correlated drawdown is unadvisable.",
+    "decisions": [
+      {
+        "symbol": "SOL/USD",
+        "side": "buy",
+        "verdict": "REJECT",
+        "confidence_pct": 62.0,
+        "stop_atr_mult": 2.0,
+        "tp_atr_mult": 3.5,
+        "rationale": "While SOL/USD shows an oversold RSI(2) pullback above its SMA200, the portfolio is already overly concentrated in underwater long crypto assets (AVAX, BTC, ETH, LINK) and the VIX remains in a STRESS regime.",
+        "proposed_by": [
+          "mean_reversion"
+        ]
+      }
+    ]
   },
-  "execution_results": []
+  "execution_results": [
+    {
+      "symbol": "SOL/USD",
+      "side": "buy",
+      "verdict": "REJECT",
+      "execution_status": "REJECTED_BY_JUDGE",
+      "note": "While SOL/USD shows an oversold RSI(2) pullback above its SMA200, the portfolio is already overly concentrated in underwater long crypto assets (AVAX, BTC, ETH, LINK) and the VIX remains in a STRESS r",
+      "planned_notional_pct": 0.0
+    }
+  ]
 }
