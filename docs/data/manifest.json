@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-22T22:04:59Z",
+  "updated_at": "2026-12-22T22:15:35Z",
   "bots": [
     {
       "id": "turbo_margin",
@@ -47,16 +47,16 @@
       "name": "7-Agent AI Council",
       "type": "agent_council",
       "data_file": "data/bots/council.json",
-      "updated_at": "2026-12-22T20:33:36Z",
+      "updated_at": "2026-12-22T22:14:57Z",
       "status": "ok",
       "summary": {
-        "proposals_count": 6,
-        "approved_count": 2,
-        "executed_count": 2,
+        "proposals_count": 2,
+        "approved_count": 0,
+        "executed_count": 0,
         "regime": "NEUTRAL",
-        "portfolio_stance": "SELECTIVE",
-        "market_open": true,
-        "allowed_symbols_count": 20
+        "portfolio_stance": "DEFENSIVE",
+        "market_open": false,
+        "allowed_symbols_count": 6
       }
     },
     {
