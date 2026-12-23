@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-23T22:01:17Z",
+  "updated_at": "2026-12-23T23:06:49Z",
   "bots": [
     {
       "id": "turbo_margin",
@@ -20,7 +20,7 @@
       "prefix": "crypto_",
       "data_file": "data/bots/crypto_turnover.json",
       "status": "ok",
-      "last_run_at": "2026-12-23T20:37:40Z"
+      "last_run_at": "2026-12-23T23:06:49Z"
     },
     {
       "id": "donchian",
