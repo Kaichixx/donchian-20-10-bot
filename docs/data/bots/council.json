@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-23T20:12:33Z",
+  "updated_at": "2026-12-23T22:00:50Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,37 +69,37 @@
     }
   ],
   "summary": {
-    "proposals_count": 3,
-    "approved_count": 2,
-    "executed_count": 1,
+    "proposals_count": 0,
+    "approved_count": 0,
+    "executed_count": 0,
     "regime": "NEUTRAL",
-    "portfolio_stance": "DEFENSIVE",
-    "market_open": true,
-    "allowed_symbols_count": 20
+    "portfolio_stance": "HOLD_CASH",
+    "market_open": false,
+    "allowed_symbols_count": 6
   },
   "research_brief": {
-    "model": "gemini-3.5-flash-lite",
+    "model": "gemini-4-hydrogen",
     "status": "ok",
     "regime": "NEUTRAL",
-    "summary": "Market conditions are mixed with an elevated VIX (17.0) and moderate breadth (47.1% above 200 SMA). While major indices like SPY are seeing overbought short-term conditions (RSI2 > 95), sectors like semiconductors (SMH, AMD) have experienced sharp pullbacks, creating a divergence between mega-cap tech momentum and semiconductor caution due to inflation and rate hike concerns.",
+    "summary": "Markets are in a neutral, choppy regime with VIX elevated at 17.0 (-2.24%) and mixed breadth (47.1% above SMA200). Equities posted a strong 5-day relief rally but face macro headwinds from rate-hike fears and inflation caution, while crypto is experiencing broad short-term selling pressure.",
     "key_themes": [
-      "Mega-cap tech and AI momentum divergence with semiconductor pullbacks",
-      "Inflation data spurring rate hike caution and rate fears",
-      "Selective short-term overbought conditions across equities and crypto"
+      "Rate hike fears and inflation data driving choppy equity trade",
+      "Short-term overbought equity conditions (RSI2 > 90) following a 5-day bounce",
+      "Broad 1-day and 20-day pullback across major crypto assets",
+      "Semiconductor volatility (SMH -3.06%, AMD -3.43%) amid policy and earnings headlines"
     ],
     "top_opportunities": [
-      "META",
-      "PLTR",
-      "AMZN",
-      "BTC/USD"
+      "BTC/USD",
+      "SOL/USD",
+      "LINK/USD"
     ],
     "key_risks": [
-      "Rising rate hike fears and sticky inflation data",
-      "Semiconductor sector weakness (SMH, AMD) spilling over into broader tech",
-      "Short-term overbought technical conditions (high RSI2 readings) increasing pullback risk"
+      "Heavy portfolio concentration in crypto (~78% weight) amid negative 1-day and 20-day momentum",
+      "Macro rate-hike and inflation surprises triggering renewed risk-off volatility",
+      "Mean-reversion pullback risk in overbought equities (SPY, QQQ, META, PLTR)"
     ],
-    "crypto_outlook": "Crypto assets are consolidating with mixed performance. Major tokens like BTC/USD and ETH/USD maintain structural support above their 200 SMA and 50 EMA, but short-term momentum is stalling with muted volume, suggesting ",
-    "equity_outlook": "Equities remain resilient at the index level (SPY above 200 SMA), driven by strong 5-day gains in growth leaders like META and PLTR. However, caution is warranted given the elevated VIX, mixed breadth, and weakness in ch"
+    "crypto_outlook": "Corrective in the near term with broad 1-day declines (-1.83% to -4.60%) and negative 20-day returns, though BTC, ETH, and SOL remain structurally supported above their 200-day SMAs.",
+    "equity_outlook": "US equities are currently closed; the sharp 5-day rebound has left major indices and mega-cap tech overbought on short-term RSI2, warranting caution given sub-50% breadth and semiconductor weakness."
   },
   "agent_reports": [
     {
@@ -108,7 +108,7 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "While leaders like META, PLTR, and AMZN show strong trend alignment above their 200 SMA and 50 EMA, weak RVOL across equities and extreme short-term overbought readings (RSI2 > 95) leave no clean breakout edge.",
+      "note": "No clean trend continuation or breakout setups exist among allowed crypto symbols given broad 1-day and 20-day negative momentum and zero relative volume.",
       "proposals": []
     },
     {
@@ -116,29 +116,17 @@
       "name": "Mean-Reversion Sniper",
       "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Major indices and mega-cap tech are short-term overbought, while clean mean-reversion shorts are setting up in structurally weak names.",
-      "proposals": [
-        {
-          "agent_id": "mean_reversion",
-          "symbol": "COIN",
-          "side": "short",
-          "conviction": "MEDIUM",
-          "confidence_pct": 65.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "COIN is stretched to the upside within a structural downtrend (below both 200 SMA and 50 EMA, -10.14% 20d return) with RSI(2) at 88.2 and IBS at 0.84 after an 8.26% 5-day bounce.",
-          "risk_note": "Elevated ATR (7.15%) and potential crypto beta spillover if BTC/USD breaks higher."
-        }
-      ]
+      "stance": "DEFENSIVE",
+      "note": "Crypto assets lack clean RSI(2) and IBS extremes, and the portfolio is already heavily concentrated (~78%) in long crypto amid negative 20-day momentum.",
+      "proposals": []
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Crypto momentum is stalling on muted volume with overbought short-term RSI2 readings and crypto-beta equities (COIN, MSTR) remain below key moving averages, while the portfolio already carries heavy crypto exposure.",
+      "stance": "DEFENSIVE",
+      "note": "Crypto markets are experiencing broad short-term pullbacks, and given heavy portfolio crypto concentration and choppy neutral regime, no clean long edge exists right now.",
       "proposals": []
     },
     {
@@ -147,7 +135,7 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "Elevated VIX (17.0), mixed breadth (47.1% above 200 SMA), overbought SPY (RSI2 95.2), and rate hike/inflation caution argue against adding new directional risk while already heavily long.",
+      "note": "Elevated VIX (17.0), sub-50% equity breadth (47.1%), and rate-hike fears create a choppy macro backdrop with no clean edge in crypto given broad short-term selling pressure.",
       "proposals": []
     },
     {
@@ -156,106 +144,16 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Extreme short-term overbought readings (RSI2 > 95) onemic volume, combined with semiconductor weakness and rate-hike fears, warrant hedging our heavily long portfolio.",
-      "proposals": [
-        {
-          "agent_id": "contrarian_skeptic",
-          "symbol": "SPY",
-          "side": "short",
-          "conviction": "MEDIUM",
-          "confidence_pct": 65.0,
-          "stop_atr_mult": 1.5,
-          "tp_atr_mult": 2.5,
-          "thesis": "SPY is stretched at RSI2 95.2 and IBS 0.99 after a 6.81% 5-day rally on weak 0.37 RVOL, providing a clean index hedge against our 112% gross long exposure.",
-          "risk_note": "Low-volume holiday/year-end drift can stay overbought longer than expected."
-        },
-        {
-          "agent_id": "contrarian_skeptic",
-          "symbol": "AMZN",
-          "side": "short",
-          "conviction": "MEDIUM",
-          "confidence_pct": 62.0,
-          "stop_atr_mult": 1.8,
-          "tp_atr_mult": 3.0,
-          "thesis": "AMZN is extended (+8.78% in 5d) with RSI2 at 98.3 and IBS at 0.90 on thin 0.31 RVOL, making it vulnerable to a mean-reversion pullback if rate fears persist.",
-          "risk_note": "Strong momentum above 50 EMA and 200 SMA could attract dip-buyers on minor pullbacks."
-        }
-      ]
+      "note": "With US equities closed, crypto experiencing broad 1-day and 20-day selling pressure, and the portfolio already ~78% concentrated in crypto longs, no clean contrarian or defensive hedge exists within the crypto-only allo",
+      "proposals": []
     }
   ],
   "judge_verdict": {
-    "model": "gemini-3.5-flash-lite",
+    "model": "gemini-4-carbon",
     "status": "ok",
-    "portfolio_stance": "DEFENSIVE",
-    "verdict_summary": "The portfolio carries heavy existing gross long exposure (over 110%) with significant unrealized drawdowns in crypto assets. Given the NEUTRAL regime, elevated VIX (17.0), short-term overbought conditions across major indices (SPY RSI2 > 95), and rate-hike concerns, adding directional shorts is prudent for hedging while avoiding new crypto longs.",
-    "decisions": [
-      {
-        "symbol": "SPY",
-        "side": "short",
-        "verdict": "APPROVE",
-        "confidence_pct": 65.0,
-        "stop_atr_mult": 1.5,
-        "tp_atr_mult": 2.5,
-        "rationale": "Provides a necessary portfolio hedge against our heavy gross long exposure during a short-term overbought condition (RSI2 95.2 on weak RVOL).",
-        "proposed_by": [
-          "contrarian_skeptic"
-        ]
-      },
-      {
-        "symbol": "COIN",
-        "side": "short",
-        "verdict": "APPROVE",
-        "confidence_pct": 65.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.5,
-        "rationale": "Stretched to the upside within a structural downtrend (below 200 SMA and 50 EMA) with overbought short-term RSI2, offering a valid mean-reversion short setup.",
-        "proposed_by": [
-          "mean_reversion"
-        ]
-      },
-      {
-        "symbol": "AMZN",
-        "side": "short",
-        "verdict": "REJECT",
-        "confidence_pct": 62.0,
-        "stop_atr_mult": 1.8,
-        "tp_atr_mult": 3.0,
-        "rationale": "Rejected to avoid over-allocating to short positions when SPY short already provides adequate market-wide hedging, and AMZN maintains strong trend alignment above key moving averages.",
-        "proposed_by": [
-          "contrarian_skeptic"
-        ]
-      }
-    ]
+    "portfolio_stance": "HOLD_CASH",
+    "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
+    "decisions": []
   },
-  "execution_results": [
-    {
-      "symbol": "SPY",
-      "side": "short",
-      "verdict": "APPROVE",
-      "execution_status": "SUBMITTED",
-      "note": "Entry sent; stop placement warning: Alpaca POST /v2/orders failed (403): {\"code\":40310000,\"existing_order_id\":\"8c1702c9-ad33-48ca-b9a7-d1a4aa54deee\",\"messag",
-      "planned_notional_pct": 9.04,
-      "stop_atr_mult": 1.5,
-      "tp_atr_mult": 2.5,
-      "client_order_id": "council_short_SPY_20261223201345_cdda"
-    },
-    {
-      "symbol": "COIN",
-      "side": "short",
-      "verdict": "APPROVE",
-      "execution_status": "ORDER_ERROR",
-      "note": "Order rejected: Alpaca POST /v2/orders failed (403): {\"buying_power\":\"7650.44\",\"code\":40310000,\"cost_basis\":\"69470.94\",\"message\":\"insufficient buying power\"}",
-      "planned_notional_pct": 6.99,
-      "stop_atr_mult": 2.0,
-      "tp_atr_mult": 3.5
-    },
-    {
-      "symbol": "AMZN",
-      "side": "short",
-      "verdict": "REJECT",
-      "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Rejected to avoid over-allocating to short positions when SPY short already provides adequate market-wide hedging, and AMZN maintains strong trend alignment above key moving averages.",
-      "planned_notional_pct": 0.0
-    }
-  ]
+  "execution_results": []
 }
