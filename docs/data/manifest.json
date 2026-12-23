@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-23T00:27:55Z",
+  "updated_at": "2026-12-23T00:29:18Z",
   "bots": [
     {
       "id": "turbo_margin",
@@ -10,7 +10,7 @@
       "prefix": "turbo_",
       "data_file": "data/bots/turbo_margin.json",
       "status": "ok",
-      "last_run_at": "2026-12-22T20:49:12Z"
+      "last_run_at": "2026-12-23T00:29:18Z"
     },
     {
       "id": "crypto_turnover",
