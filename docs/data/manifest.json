@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-23T20:13:45Z",
+  "updated_at": "2026-12-23T20:37:40Z",
   "bots": [
     {
       "id": "turbo_margin",
@@ -10,7 +10,7 @@
       "prefix": "turbo_",
       "data_file": "data/bots/turbo_margin.json",
       "status": "ok",
-      "last_run_at": "2026-12-23T20:08:59Z"
+      "last_run_at": "2026-12-23T20:37:35Z"
     },
     {
       "id": "crypto_turnover",
@@ -20,7 +20,7 @@
       "prefix": "crypto_",
       "data_file": "data/bots/crypto_turnover.json",
       "status": "ok",
-      "last_run_at": "2026-12-23T20:09:05Z"
+      "last_run_at": "2026-12-23T20:37:40Z"
     },
     {
       "id": "donchian",
