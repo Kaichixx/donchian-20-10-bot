@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-22T22:14:57Z",
+  "updated_at": "2026-12-23T00:26:57Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,11 +69,11 @@
     }
   ],
   "summary": {
-    "proposals_count": 2,
+    "proposals_count": 0,
     "approved_count": 0,
     "executed_count": 0,
     "regime": "NEUTRAL",
-    "portfolio_stance": "DEFENSIVE",
+    "portfolio_stance": "HOLD_CASH",
     "market_open": false,
     "allowed_symbols_count": 6
   },
@@ -81,25 +81,25 @@
     "model": "gemini-4-hydrogen",
     "status": "ok",
     "regime": "NEUTRAL",
-    "summary": "Market conditions are mixed with VIX elevated at 17.0 (-2.24%) and weak equity breadth (47.1% above SMA200). US equities are closed, with indices (SPY, QQQ, SMH) trading below key moving averages amid semiconductor weakness (NVDA -4.6%, AMD -5.8%). Conversely, crypto markets are staging a broad, high-volume relief rally above their SMA200 and EMA50, though short-term RSI2 readings are heavily overbought.",
+    "summary": "Equities are closed and showing mixed-to-weak breadth (47.1% above SMA200) with SPY, QQQ, and semiconductors (SMH -4.74%, NVDA -4.6%, AMD -5.8%) trading below key moving averages, while VIX sits at an elevated 17.0 (-2.24%). Conversely, crypto is staging a high-volume 1-day relief rally led by DOGE/USD (+7.34%), BTC/USD (+6.71%), and SOL/USD (+5.43%), though 20-day trends remain negative and short-term RSI2 readings are stretched above 94.",
     "key_themes": [
-      "Broad crypto relief rally on elevated relative volume (RVOL 1.26x to 2.88x)",
-      "Semiconductor and index weakness (SMH -4.74%, QQQ -1.30%) keeping equity breadth below 50%",
-      "Selective mega-cap tech resilience (META, AMZN, PLTR) holding above SMA200 and EMA50",
-      "Short-term overbought conditions in crypto (RSI2 > 98.8) following 20-day drawdowns"
+      "Semiconductor and broad index weakness (SMH, QQQ, SPY below SMA200/EMA50) contrasting with mega-cap resilience in META a",
+      "High-volume crypto rebound led by BTC/USD (3.47x RVOL) and DOGE/USD (3.34x RVOL) reclaiming momentum above SMA200",
+      "Elevated VIX (17.0) and sub-50% market breadth keeping overall risk appetite in a selective, neutral stance"
     ],
     "top_opportunities": [
       "BTC/USD",
+      "ETH/USD",
       "SOL/USD",
       "DOGE/USD"
     ],
     "key_risks": [
-      "Extreme short-term overbought RSI2 (>98.8) across all crypto pairs risking mean-reversion pullbacks",
-      "Weak equity breadth (47.1%) and SPY/QQQ below SMA200/EMA50",
-      "Elevated VIX (17.0) and ongoing semiconductor sector volatility"
+      "Overbought short-term crypto conditions (RSI2 > 94 across all majors) risking a pullback against negative 20-day trends",
+      "Continued deterioration in semiconductor and Nasdaq breadth dragging broader risk sentiment lower when equities reopen",
+      "AVAX/USD lagging peers (below SMA200, -4.4% 5d) despite the broader crypto bounce"
     ],
-    "crypto_outlook": "Constructive short-term momentum as BTC/USD (+7.82%), SOL/USD (+6.73%), and DOGE/USD (+8.76%) lead a high-RVOL bounce above SMA200 and EMA50. However, 20-day returns remain negative and RSI2 > 98.8 signals stretched intr",
-    "equity_outlook": "Cautious/Neutral while markets are closed. Broad indices (SPY, QQQ) and semiconductors (SMH, NVDA, AMD) are below key moving averages, though selective leaders like META, AMZN, and PLTR maintain strong trend structure."
+    "crypto_outlook": "Constructive short-term momentum as BTC/USD, ETH/USD, SOL/USD, LINK/USD, and DOGE/USD trade above both SMA200 and EMA50 on strong relative volume. However, stretched RSI2 readings (>94) and negative 20-day returns warran",
+    "equity_outlook": "Cautious while markets are closed. Broad indices (SPY, QQQ) and semiconductors (SMH, NVDA, AMD) are under pressure below key moving averages, though selective strength persists in META, AMZN, TSLA, and PLTR."
   },
   "agent_reports": [
     {
@@ -108,31 +108,8 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "Crypto pairs are staging a high-RVOL breakout above SMA200 and EMA50, though negative 20-day returns and extreme RSI2 readings (>98.8) warrant selective sizing.",
-      "proposals": [
-        {
-          "agent_id": "trend_hunter",
-          "symbol": "DOGE/USD",
-          "side": "buy",
-          "conviction": "MEDIUM",
-          "confidence_pct": 62.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "Strongest 1d (+8.76%) and 5d (+11.21%) momentum among allowed symbols, backed by 2.61x RVOL and price holding above both SMA200 and EMA50.",
-          "risk_note": "RSI2 at 99.6 signals extreme short-term overbought conditions, and 20d return remains negative (-10.89%)."
-        },
-        {
-          "agent_id": "trend_hunter",
-          "symbol": "SOL/USD",
-          "side": "buy",
-          "conviction": "MEDIUM",
-          "confidence_pct": 60.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "Clean trend alignment above SMA200 and EMA50 with 1.73x RVOL, +6.73% 1d gain, +7.88% 5d gain, and strong intraday close (IBS 0.96).",
-          "risk_note": "Overbought RSI2 (99.1) and negative 20d momentum (-13.23%) increase pullback risk."
-        }
-      ]
+      "note": "Crypto majors are staging high-RVOL 1-day rebounds above their 200 SMA and 50 EMA, but negative 20-day momentum, stretched RSI2 readings (>94), and weak IBS (~0.30) preclude clean trend-continuation entries.",
+      "proposals": []
     },
     {
       "id": "mean_reversion",
@@ -140,7 +117,7 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "All allowed crypto pairs are stretched to extreme overbought levels (RSI2 > 98.8, IBS > 0.75) on high RVOL above their SMA200/EMA50, offering no clean mean-reversion long entry and poor risk-reward for counter-trend shor",
+      "note": "All allowed crypto pairs show extreme overbought RSI(2) (>94) but low IBS (0.26-0.33) and strong relative volume above key moving averages, leaving no clean mean-reversion setup.",
       "proposals": []
     },
     {
@@ -149,7 +126,7 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "Crypto is staging a high-RVOL relief rally above SMA200 and EMA50, but extreme short-term overbought readings (RSI2 > 98.8) and heavy existing crypto exposure (~78.5% across BTC, ETH, LINK, AVAX) argue against chasing ne",
+      "note": "Crypto majors are staging a high-volume relief rally above SMA200, but extreme short-term overbought readings (RSI2 > 94) against negative 20-day trends and heavy existing portfolio crypto exposure warrant patience.",
       "proposals": []
     },
     {
@@ -158,67 +135,25 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "VIX remains elevated at 17.0 with weak equity breadth (47.1% above SMA200), while all tradable crypto pairs are heavily overbought (RSI2 > 98.8) and the portfolio already carries substantial crypto long exposure.",
+      "note": "Elevated VIX (17.0) and weak equity breadth (47.1% above SMA200) keep macro risk appetite selective, while crypto relief rallies are short-term overbought (RSI2 > 94) against negative 20-day trends.",
       "proposals": []
     },
     {
       "id": "contrarian_skeptic",
       "name": "Contrarian / Red-Team Skeptic",
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Crypto pairs are extremely overbought (RSI2 > 98.8) into a 20-day downtrend while equity breadth sits at 47.1% with SPY/QQQ below key moving averages, leaving no clean long edge and no equity symbols available to hedge.",
+      "note": "Crypto assets show extreme overbought conditions with RSI2 readings above 94 following a relief bounce, while equities exhibit poor breadth below key moving averages, warranting a strict mandate to avoid shorting crypto ",
       "proposals": []
     }
   ],
   "judge_verdict": {
-    "model": "gemini-4-hydrogen",
+    "model": "gemini-4-carbon",
     "status": "ok",
-    "portfolio_stance": "DEFENSIVE",
-    "verdict_summary": "Rejecting both crypto long proposals due to extreme short-term overbought conditions (RSI2 > 98.8), negative 20-day momentum, and heavy existing crypto exposure (78.5% across BTC, ETH, LINK, and AVAX).",
-    "decisions": [
-      {
-        "symbol": "DOGE/USD",
-        "side": "buy",
-        "verdict": "REJECT",
-        "confidence_pct": 62.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.5,
-        "rationale": "Extreme short-term overbought reading (RSI2 99.6) into a negative 20-day trend (-10.89%) creates high mean-reversion pullback risk, while portfolio crypto exposure is already heavily concentrated at 78.5%.",
-        "proposed_by": [
-          "trend_hunter"
-        ]
-      },
-      {
-        "symbol": "SOL/USD",
-        "side": "buy",
-        "verdict": "REJECT",
-        "confidence_pct": 60.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.5,
-        "rationale": "Overbought RSI2 (99.1) and negative 20-day momentum (-13.23%) offer poor risk-reward for chasing, and adding another correlated crypto long would further crowd an already 78.5% crypto-heavy portfolio.",
-        "proposed_by": [
-          "trend_hunter"
-        ]
-      }
-    ]
+    "portfolio_stance": "HOLD_CASH",
+    "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
+    "decisions": []
   },
-  "execution_results": [
-    {
-      "symbol": "DOGE/USD",
-      "side": "buy",
-      "verdict": "REJECT",
-      "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Extreme short-term overbought reading (RSI2 99.6) into a negative 20-day trend (-10.89%) creates high mean-reversion pullback risk, while portfolio crypto exposure is already heavily concentrated at 7",
-      "planned_notional_pct": 0.0
-    },
-    {
-      "symbol": "SOL/USD",
-      "side": "buy",
-      "verdict": "REJECT",
-      "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Overbought RSI2 (99.1) and negative 20-day momentum (-13.23%) offer poor risk-reward for chasing, and adding another correlated crypto long would further crowd an already 78.5% crypto-heavy portfolio.",
-      "planned_notional_pct": 0.0
-    }
-  ]
+  "execution_results": []
 }
