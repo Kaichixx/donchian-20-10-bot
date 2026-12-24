@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-23T22:00:50Z",
+  "updated_at": "2026-12-24T00:16:03Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -81,25 +81,26 @@
     "model": "gemini-4-hydrogen",
     "status": "ok",
     "regime": "NEUTRAL",
-    "summary": "Markets are in a neutral, choppy regime with VIX elevated at 17.0 (-2.24%) and mixed breadth (47.1% above SMA200). Equities posted a strong 5-day relief rally but face macro headwinds from rate-hike fears and inflation caution, while crypto is experiencing broad short-term selling pressure.",
+    "summary": "Equities are closed with mixed breadth (47.1% above SMA200) and VIX at 17.0 (-2.24%) in an elevated-but-moderate volatility regime. Macro headlines highlight inflation caution and rate hike fears, while crypto markets remain open and technically constructive above key moving averages.",
     "key_themes": [
-      "Rate hike fears and inflation data driving choppy equity trade",
-      "Short-term overbought equity conditions (RSI2 > 90) following a 5-day bounce",
-      "Broad 1-day and 20-day pullback across major crypto assets",
-      "Semiconductor volatility (SMH -3.06%, AMD -3.43%) amid policy and earnings headlines"
+      "Inflation data and rate hike fears driving choppy equity sentiment",
+      "Mixed market breadth with 47.1% of tracked instruments above SMA200",
+      "Crypto majors holding above SMA200 and EMA50 despite 20-day pullbacks",
+      "Short-term overbought RSI2 readings across mega-cap tech and several altcoins"
     ],
     "top_opportunities": [
       "BTC/USD",
-      "SOL/USD",
-      "LINK/USD"
+      "ETH/USD",
+      "AVAX/USD"
     ],
     "key_risks": [
-      "Heavy portfolio concentration in crypto (~78% weight) amid negative 1-day and 20-day momentum",
-      "Macro rate-hike and inflation surprises triggering renewed risk-off volatility",
-      "Mean-reversion pullback risk in overbought equities (SPY, QQQ, META, PLTR)"
+      "Rate hike fears and inflation headlines pressuring risk appetite",
+      "Short-term overbought conditions (RSI2 > 90) in several equities and altcoins",
+      "20-day crypto drawdown (-5% to -14.5%) testing conviction on long exposure",
+      "Semiconductor weakness (SMH -3.06%, AMD -3.43%) weighing on broader tech"
     ],
-    "crypto_outlook": "Corrective in the near term with broad 1-day declines (-1.83% to -4.60%) and negative 20-day returns, though BTC, ETH, and SOL remain structurally supported above their 200-day SMAs.",
-    "equity_outlook": "US equities are currently closed; the sharp 5-day rebound has left major indices and mega-cap tech overbought on short-term RSI2, warranting caution given sub-50% breadth and semiconductor weakness."
+    "crypto_outlook": "Constructive trend structure with all six allowed pairs trading above both SMA200 and EMA50. BTC/USD is consolidating with a neutral RSI2 (42.5), while ETH/USD shows strong relative volume (2.99x) despite recent 20-day w",
+    "equity_outlook": "US equities are closed. Mega-cap tech (META, AMZN, PLTR) maintains strong 5-day and 20-day momentum above key moving averages, but lagging semiconductors and sub-50% breadth warrant selectivity."
   },
   "agent_reports": [
     {
@@ -108,7 +109,7 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "No clean trend continuation or breakout setups exist among allowed crypto symbols given broad 1-day and 20-day negative momentum and zero relative volume.",
+      "note": "All allowed crypto pairs remain above their 200 SMA and 50 EMA, but negative 20-day momentum and weak relative volume leave no clean breakout or trend-continuation setups.",
       "proposals": []
     },
     {
@@ -116,17 +117,17 @@
       "name": "Mean-Reversion Sniper",
       "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "Crypto assets lack clean RSI(2) and IBS extremes, and the portfolio is already heavily concentrated (~78%) in long crypto amid negative 20-day momentum.",
+      "stance": "NEUTRAL",
+      "note": "No clean mean-reversion setups among allowed crypto pairs, as all trade above SMA200/EMA50 with no oversold RSI(2) extremes and conflicting IBS/volume signals on overbought readings.",
       "proposals": []
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-3.5-flash-lite",
+      "model": "gemini-3.8-flash",
       "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "Crypto markets are experiencing broad short-term pullbacks, and given heavy portfolio crypto concentration and choppy neutral regime, no clean long edge exists right now.",
+      "stance": "NEUTRAL",
+      "note": "Crypto pairs maintain broad macro support above SMA200/EMA50, but existing exposure is heavy and short-term overbought readings across alts counsel patience.",
       "proposals": []
     },
     {
@@ -135,16 +136,16 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "Elevated VIX (17.0), sub-50% equity breadth (47.1%), and rate-hike fears create a choppy macro backdrop with no clean edge in crypto given broad short-term selling pressure.",
+      "note": "With VIX elevated at 17.0, sub-50% equity breadth (47.1% above SMA200), rate hike fears in headlines, and heavy existing crypto long exposure, no clean macro-aligned edge exists to add risk in allowed crypto pairs.",
       "proposals": []
     },
     {
       "id": "contrarian_skeptic",
       "name": "Contrarian / Red-Team Skeptic",
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "With US equities closed, crypto experiencing broad 1-day and 20-day selling pressure, and the portfolio already ~78% concentrated in crypto longs, no clean contrarian or defensive hedge exists within the crypto-only allo",
+      "note": "Extreme overbought conditions across major indices (SPY RSI2 at 95.8) combined with fragile market breadth and rate hike fears warrant caution and defensive hedging.",
       "proposals": []
     }
   ],
