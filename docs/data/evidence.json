@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-24T20:13:05Z",
+  "updated_at": "2026-12-24T20:36:34Z",
   "period": "2y",
   "data_source": "yfinance-live",
   "sleeves": {
@@ -3977,17 +3977,17 @@
         },
         {
           "t": "2026-12-24",
-          "nav": 48.87
+          "nav": 48.99
         }
       ],
       "metrics": {
-        "total_return_pct": -51.13,
-        "cagr_pct": -21.9,
+        "total_return_pct": -51.01,
+        "cagr_pct": -21.83,
         "ann_vol_pct": 38.22,
         "max_drawdown_pct": 65.52,
-        "sharpe": -0.454,
-        "sortino": -0.446,
-        "calmar": -0.334,
+        "sharpe": -0.452,
+        "sortino": -0.444,
+        "calmar": -0.333,
         "sharpe_t_stat": -0.77,
         "deflated_sharpe": 0.035,
         "win_rate_pct": 0.0,
@@ -4021,7 +4021,7 @@
       ],
       "n_trials": 20,
       "pbo": {
-        "pbo_pct": 87.1,
+        "pbo_pct": 91.4,
         "n_splits": 70,
         "n_trials": 20,
         "median_oos_rank": 0.238,
@@ -4033,11 +4033,11 @@
           "col": "X5",
           "entry_len": 10,
           "exit_len": 5,
-          "sharpe": 0.58,
-          "deflated_sharpe": 0.623,
-          "total_return_pct": 12.01,
+          "sharpe": 0.65,
+          "deflated_sharpe": 0.724,
+          "total_return_pct": 13.71,
           "max_drawdown_pct": 13.95,
-          "n_trades": 112
+          "n_trades": 111
         },
         {
           "row": "E10",
@@ -4077,11 +4077,11 @@
           "col": "X5",
           "entry_len": 15,
           "exit_len": 5,
-          "sharpe": 0.213,
-          "deflated_sharpe": 0.125,
-          "total_return_pct": 3.5,
+          "sharpe": 0.31,
+          "deflated_sharpe": 0.222,
+          "total_return_pct": 5.67,
           "max_drawdown_pct": 14.02,
-          "n_trades": 109
+          "n_trades": 107
         },
         {
           "row": "E15",
@@ -4121,11 +4121,11 @@
           "col": "X5",
           "entry_len": 20,
           "exit_len": 5,
-          "sharpe": 0.313,
-          "deflated_sharpe": 0.226,
-          "total_return_pct": 5.7,
+          "sharpe": 0.386,
+          "deflated_sharpe": 0.322,
+          "total_return_pct": 7.35,
           "max_drawdown_pct": 15.05,
-          "n_trades": 102
+          "n_trades": 101
         },
         {
           "row": "E20",
@@ -4165,88 +4165,88 @@
           "col": "X5",
           "entry_len": 30,
           "exit_len": 5,
-          "sharpe": 0.408,
-          "deflated_sharpe": 0.354,
-          "total_return_pct": 7.49,
+          "sharpe": 0.511,
+          "deflated_sharpe": 0.515,
+          "total_return_pct": 9.72,
           "max_drawdown_pct": 14.24,
-          "n_trades": 91
+          "n_trades": 89
         },
         {
           "row": "E30",
           "col": "X10",
           "entry_len": 30,
           "exit_len": 10,
-          "sharpe": 0.476,
-          "deflated_sharpe": 0.459,
-          "total_return_pct": 9.91,
+          "sharpe": 0.531,
+          "deflated_sharpe": 0.547,
+          "total_return_pct": 11.24,
           "max_drawdown_pct": 15.87,
-          "n_trades": 67
+          "n_trades": 66
         },
         {
           "row": "E30",
           "col": "X15",
           "entry_len": 30,
           "exit_len": 15,
-          "sharpe": 0.661,
-          "deflated_sharpe": 0.739,
-          "total_return_pct": 16.01,
+          "sharpe": 0.713,
+          "deflated_sharpe": 0.801,
+          "total_return_pct": 17.43,
           "max_drawdown_pct": 14.33,
-          "n_trades": 54
+          "n_trades": 53
         },
         {
           "row": "E30",
           "col": "X20",
           "entry_len": 30,
           "exit_len": 20,
-          "sharpe": 0.739,
-          "deflated_sharpe": 0.828,
-          "total_return_pct": 18.77,
+          "sharpe": 0.789,
+          "deflated_sharpe": 0.875,
+          "total_return_pct": 20.22,
           "max_drawdown_pct": 15.52,
-          "n_trades": 49
+          "n_trades": 48
         },
         {
           "row": "E40",
           "col": "X5",
           "entry_len": 40,
           "exit_len": 5,
-          "sharpe": 0.544,
-          "deflated_sharpe": 0.567,
-          "total_return_pct": 10.3,
+          "sharpe": 0.649,
+          "deflated_sharpe": 0.722,
+          "total_return_pct": 12.6,
           "max_drawdown_pct": 13.53,
-          "n_trades": 81
+          "n_trades": 79
         },
         {
           "row": "E40",
           "col": "X10",
           "entry_len": 40,
           "exit_len": 10,
-          "sharpe": 0.59,
-          "deflated_sharpe": 0.638,
-          "total_return_pct": 12.62,
+          "sharpe": 0.647,
+          "deflated_sharpe": 0.719,
+          "total_return_pct": 14.02,
           "max_drawdown_pct": 16.09,
-          "n_trades": 59
+          "n_trades": 58
         },
         {
           "row": "E40",
           "col": "X15",
           "entry_len": 40,
           "exit_len": 15,
-          "sharpe": 0.681,
-          "deflated_sharpe": 0.764,
-          "total_return_pct": 16.62,
+          "sharpe": 0.733,
+          "deflated_sharpe": 0.823,
+          "total_return_pct": 18.04,
           "max_drawdown_pct": 16.5,
-          "n_trades": 49
+          "n_trades": 48
         },
         {
           "row": "E40",
           "col": "X20",
           "entry_len": 40,
           "exit_len": 20,
-          "sharpe": 0.718,
-          "deflated_sharpe": 0.807,
-          "total_return_pct": 18.15,
+          "sharpe": 0.769,
+          "deflated_sharpe": 0.857,
+          "total_return_pct": 19.59,
           "max_drawdown_pct": 18.52,
-          "n_trades": 45
+          "n_trades": 44
         }
       ]
     },
@@ -4470,7 +4470,7 @@
         "test_start": "2026-01-27",
         "test_end": "2026-06-04",
         "selected": "E30/X10",
-        "train_sharpe": 1.358,
+        "train_sharpe": 1.522,
         "test_sharpe": 2.253,
         "test_return_pct": 18.48,
         "test_max_dd_pct": 5.53,
@@ -4481,7 +4481,7 @@
         "test_start": "2026-06-05",
         "test_end": "2026-10-13",
         "selected": "E30/X5",
-        "train_sharpe": 1.397,
+        "train_sharpe": 1.472,
         "test_sharpe": -0.367,
         "test_return_pct": -2.23,
         "test_max_dd_pct": 10.1,
@@ -4541,7 +4541,7 @@
     "kalman_mle": {
       "q": 0.03,
       "r": 0.15,
-      "log_likelihood": -145.365
+      "log_likelihood": -145.3644
     },
     "reliability_raw": [
       {
@@ -4771,8 +4771,8 @@
           -0.054,
           0.419,
           0.338,
-          0.362,
-          0.368
+          0.363,
+          0.369
         ],
         [
           0.78,
@@ -4782,7 +4782,7 @@
           0.288,
           -0.089,
           0.389,
-          0.308,
+          0.307,
           0.335,
           0.366
         ],
@@ -4808,7 +4808,7 @@
           0.168,
           0.166,
           0.203,
-          0.13
+          0.131
         ],
         [
           0.366,
@@ -4819,8 +4819,8 @@
           -0.029,
           0.159,
           0.229,
-          0.242,
-          0.251
+          0.243,
+          0.252
         ],
         [
           -0.054,
@@ -4831,8 +4831,8 @@
           1.0,
           -0.197,
           -0.019,
-          -0.029,
-          -0.058
+          -0.028,
+          -0.057
         ],
         [
           0.419,
@@ -4848,42 +4848,42 @@
         ],
         [
           0.338,
-          0.308,
+          0.307,
           0.238,
           0.166,
           0.229,
           -0.019,
           0.297,
           1.0,
-          0.716,
+          0.717,
           0.69
         ],
         [
-          0.362,
+          0.363,
           0.335,
           0.249,
           0.203,
-          0.242,
-          -0.029,
+          0.243,
+          -0.028,
           0.342,
-          0.716,
+          0.717,
           1.0,
-          0.706
+          0.707
         ],
         [
-          0.368,
+          0.369,
           0.366,
           0.284,
-          0.13,
-          0.251,
-          -0.058,
+          0.131,
+          0.252,
+          -0.057,
           0.317,
           0.69,
-          0.706,
+          0.707,
           1.0
         ]
       ],
-      "portfolio_vol_ann_pct": 22.0
+      "portfolio_vol_ann_pct": 22.01
     },
     "sector_map": {
       "SPY": "Broad ETF",
@@ -4963,7 +4963,7 @@
         "target_sleeve": "Multi-Asset Allocation & Position Weighting",
         "formula_summary": "Correlation distance d_ij = sqrt(0.5*(1 - rho_ij)) -> hierarchical tree clustering -> quasi-diagonalization -> recursive bisection without inverting covariance Sigma^-1.",
         "verdict": "READY TO PROMOTE",
-        "proof_summary": "HRP Sharpe 1.24 vs 1/N 0.09 | Vol 15.4% vs 25.8%"
+        "proof_summary": "HRP Sharpe 1.24 vs 1/N 0.10 | Vol 15.4% vs 25.8%"
       },
       {
         "id": "lopez_meta_pbo",
@@ -4975,7 +4975,7 @@
         "target_sleeve": "Walk-Forward & Label Calibration",
         "formula_summary": "Path-dependent TP/SL/Timeout barriers with chronological train/test purging + embargo, and Combinatorially Symmetric Cross-Validation (70 splits) measuring PBO = P(OOS rank <= median).",
         "verdict": "ACTIVE DIAGNOSTIC",
-        "proof_summary": "Donchian Grid PBO=87.1% (HIGH) across 70 CSCV splits"
+        "proof_summary": "Donchian Grid PBO=91.4% (HIGH) across 70 CSCV splits"
       },
       {
         "id": "aqr_tsmom",
@@ -5018,13 +5018,13 @@
       {
         "domain": "Portfolio Allocation",
         "baseline_name": "1/N Equal Weight",
-        "baseline_sharpe": 0.092,
+        "baseline_sharpe": 0.096,
         "baseline_dd_pct": 29.27,
-        "baseline_ret_pct": -0.8,
+        "baseline_ret_pct": -0.66,
         "research_name": "HRP (L\u00f3pez de Prado)",
-        "research_sharpe": 1.243,
+        "research_sharpe": 1.244,
         "research_dd_pct": 16.77,
-        "research_ret_pct": 29.95,
+        "research_ret_pct": 29.99,
         "verdict": "READY TO PROMOTE"
       },
       {
@@ -5706,7 +5706,7 @@
         },
         {
           "t": "2026-12-24",
-          "nav": 129.95
+          "nav": 129.99
         }
       ],
       "ew_nav_curve": [
@@ -6348,17 +6348,17 @@
         },
         {
           "t": "2026-12-24",
-          "nav": 99.2
+          "nav": 99.34
         }
       ],
       "hrp_metrics": {
-        "total_return_pct": 29.95,
-        "cagr_pct": 17.47,
+        "total_return_pct": 29.99,
+        "cagr_pct": 17.49,
         "ann_vol_pct": 13.71,
         "max_drawdown_pct": 16.77,
-        "sharpe": 1.243,
-        "sortino": 1.137,
-        "calmar": 1.042,
+        "sharpe": 1.244,
+        "sortino": 1.138,
+        "calmar": 1.043,
         "sharpe_t_stat": 1.59,
         "deflated_sharpe": 1.0,
         "win_rate_pct": 0.0,
@@ -6371,15 +6371,15 @@
         "n_trades": 0
       },
       "ew_metrics": {
-        "total_return_pct": -0.8,
-        "cagr_pct": -0.49,
+        "total_return_pct": -0.66,
+        "cagr_pct": -0.41,
         "ann_vol_pct": 22.81,
         "max_drawdown_pct": 29.27,
-        "sharpe": 0.092,
-        "sortino": 0.088,
-        "calmar": -0.017,
+        "sharpe": 0.096,
+        "sortino": 0.092,
+        "calmar": -0.014,
         "sharpe_t_stat": 0.12,
-        "deflated_sharpe": 0.644,
+        "deflated_sharpe": 0.65,
         "win_rate_pct": 0.0,
         "avg_win_r": 0.0,
         "avg_loss_r": 0.0,
@@ -6390,16 +6390,16 @@
         "n_trades": 0
       },
       "latest_weights": {
-        "SPY": 0.154734,
-        "QQQ": 0.067427,
-        "NVDA": 0.01664,
+        "SPY": 0.154801,
+        "QQQ": 0.067456,
+        "NVDA": 0.016647,
         "AAPL": 0.252815,
-        "MSFT": 0.10157,
+        "MSFT": 0.101514,
         "XLE": 0.201644,
-        "GLD": 0.144293,
-        "BTC-USD": 0.019307,
-        "ETH-USD": 0.015503,
-        "SOL-USD": 0.026068
+        "GLD": 0.144343,
+        "BTC-USD": 0.019255,
+        "ETH-USD": 0.015473,
+        "SOL-USD": 0.02605
       },
       "ordered_symbols": [
         "XLE",
@@ -6413,10 +6413,10 @@
         "SPY",
         "QQQ"
       ],
-      "hrp_vol_ann_pct": 15.44,
-      "ew_vol_ann_pct": 25.78,
+      "hrp_vol_ann_pct": 15.45,
+      "ew_vol_ann_pct": 25.8,
       "delta": {
-        "sharpe_diff": 1.151,
+        "sharpe_diff": 1.148,
         "max_dd_diff": -12.5,
         "ann_vol_diff": -9.1,
         "verdict": "READY TO PROMOTE"
@@ -8526,7 +8526,7 @@
         },
         {
           "t": "2026-09-14",
-          "nav": 101.79
+          "nav": 101.78
         },
         {
           "t": "2026-09-16",
@@ -8845,7 +8845,7 @@
     },
     "overfitting_pbo": {
       "donchian": {
-        "pbo_pct": 87.1,
+        "pbo_pct": 91.4,
         "n_splits": 70,
         "n_trials": 20,
         "median_oos_rank": 0.238,
