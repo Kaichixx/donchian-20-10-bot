@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-24T20:15:27Z",
+  "updated_at": "2026-12-24T22:04:54Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,8 +69,8 @@
     }
   ],
   "summary": {
-    "proposals_count": 3,
-    "approved_count": 0,
+    "proposals_count": 4,
+    "approved_count": 1,
     "executed_count": 0,
     "regime": "RISK_ON",
     "portfolio_stance": "SELECTIVE",
@@ -81,25 +81,25 @@
     "model": "gemini-4-hydrogen",
     "status": "ok",
     "regime": "RISK_ON",
-    "summary": "Markets are in a holiday-shortened RISK_ON environment, with VIX dropping 9.63% to 15.68 and breadth holding constructive at 58.8% above the 200-day SMA. US equities are closed, leaving crypto as the sole tradable asset class; BTC/USD leads with a 2.29% daily gain while mega-cap tech and crypto-proxies show strong momentum.",
+    "summary": "Markets are in a constructive risk-on posture ahead of the holiday weekend, with VIX dropping 9.63% to 15.68 and breadth at 58.8% above the 200-day SMA. Equities are closed, while crypto is actively trading with broad-based strength across all tracked pairs above their SMA200 and EMA50.",
     "key_themes": [
-      "Holiday-thinned liquidity with depressed relative volume (RVOL) across equities and crypto",
-      "Tech and trade-truce optimism pushing SPY (+0.79%) and mega-caps higher",
-      "Crypto-equity proxies (MSTR +7.31%, COIN +3.55%) outperforming ahead of crypto spot",
-      "Semiconductor divergence with SMH (-0.67%) and AMD (-1.34%) lagging broader tech"
+      "Pre-holiday equity rally supported by trade truce headlines",
+      "Volatility compression with VIX down 9.63% to 15.68",
+      "Broad crypto technical strength above SMA200 and EMA50",
+      "Extremely low relative volume across crypto and equities"
     ],
     "top_opportunities": [
       "BTC/USD",
       "SOL/USD",
-      "ETH/USD"
+      "LINK/USD"
     ],
     "key_risks": [
-      "Thin holiday order books increasing slippage and gap risk in crypto",
-      "Short-term overbought equity conditions (RSI2 > 90 in SPY, AAPL, MSFT, META, AMZN)",
-      "Unrealized drawdowns in council altcoin longs (AVAXUSD -6.3%, LINKUSD -3.12%, ETHUSD -2.88%)"
+      "Thin holiday liquidity and low relative volume increasing slippage risk",
+      "Stretched short-term momentum in equities with RSI2 above 90 on SPY and mega-cap tech",
+      "High portfolio concentration in long crypto positions"
     ],
-    "crypto_outlook": "Constructive but thin. BTC/USD (+2.29%) and SOL/USD (+0.86%) hold above both their 50-day EMA and 200-day SMA, with deeply oversold 2-period RSIs (7.8 and 5.2) offering tactical mean-reversion upside despite low RVOL.",
-    "equity_outlook": "Equities are closed for the holiday. Broad indices (SPY, QQQ) and mega-cap tech remain supported by positive macro headlines, though elevated 2-period RSIs and semiconductor weakness warrant caution on new longs once mar"
+    "crypto_outlook": "Bullish; all six tracked pairs are trading above their 200-day SMA and 50-day EMA with positive 1-day and 20-day returns, led by BTC/USD (+3.39% 1d, IBS 0.99).",
+    "equity_outlook": "Constructive but short-term overbought; SPY (+0.79% 1d) and mega-cap tech are rallying on trade truce optimism, though elevated RSI2 readings suggest potential near-term consolidation."
   },
   "agent_reports": [
     {
@@ -107,30 +107,41 @@
       "name": "Trend & Breakout Hunter",
       "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Holiday-thinned crypto liquidity (RVOL 0.04-0.47) and negative 20-day momentum across all allowed symbols leave no clean trend continuation or breakout setups.",
-      "proposals": []
+      "stance": "BULLISH",
+      "note": "Crypto pairs show broad trend alignment above SMA200 and EMA50 in a risk-on regime, though extremely thin holiday RVOL warrants measured sizing.",
+      "proposals": [
+        {
+          "agent_id": "trend_hunter",
+          "symbol": "BTC/USD",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 66.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.5,
+          "thesis": "Strongest multi-horizon momentum (+3.39% 1d, +3.09% 5d, +5.73% 20d) with a 0.99 IBS close above both SMA200 and EMA50.",
+          "risk_note": "Extremely low holiday RVOL (0.09) increases slippage risk, and portfolio already holds a 20.3% BTCUSD position."
+        },
+        {
+          "agent_id": "trend_hunter",
+          "symbol": "SOL/USD",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 62.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.5,
+          "thesis": "Clean trend alignment above SMA200 and EMA50 with positive multi-horizon momentum (+2.48% 1d, +0.23% 5d, +6.84% 20d) and no existing portfolio exposure.",
+          "risk_note": "Very thin relative volume (RVOL 0.02) during holiday trading could lead to whipsaw or poor execution."
+        }
+      ]
     },
     {
       "id": "mean_reversion",
       "name": "Mean-Reversion Sniper",
       "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "BULLISH",
-      "note": "Crypto offers tactical oversold mean-reversion setups inside structural uptrends, though thin holiday liquidity demands selective sizing.",
-      "proposals": [
-        {
-          "agent_id": "mean_reversion",
-          "symbol": "BTC/USD",
-          "side": "buy",
-          "conviction": "MEDIUM",
-          "confidence_pct": 68.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "Textbook rubber-band stretch with RSI(2) at 7.8 and IBS at 0.10 while holding above both the 50-day EMA and 200-day SMA.",
-          "risk_note": "Depressed holiday RVOL (0.29) increases slippage risk, and the portfolio already holds a 20.3% long position in BTCUSD."
-        }
-      ]
+      "stance": "NEUTRAL",
+      "note": "No clean mean-reversion edge exists in allowed crypto pairs, as RSI(2) readings are neutral across the board and BTC/USD's 0.99 IBS lacks RSI(2) confirmation amid thin holiday liquidity.",
+      "proposals": []
     },
     {
       "id": "crypto_momentum",
@@ -138,18 +149,18 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "BULLISH",
-      "note": "Crypto spot is constructive with BTC/USD and SOL/USD holding above key moving averages, though holiday-thinned RVOL and heavy existing portfolio crypto exposure warrant selective sizing.",
+      "note": "Crypto momentum is constructive with all tracked pairs above their SMA200 and EMA50, though thin holiday volume warrants selective sizing.",
       "proposals": [
         {
           "agent_id": "crypto_momentum",
           "symbol": "SOL/USD",
           "side": "buy",
-          "conviction": "LOW",
-          "confidence_pct": 60.0,
+          "conviction": "MEDIUM",
+          "confidence_pct": 64.0,
           "stop_atr_mult": 2.0,
           "tp_atr_mult": 3.5,
-          "thesis": "SOL/USD holds above both its 50-day EMA and 200-day SMA with a deeply oversold 2-period RSI of 5.2 and positive 1-day momentum (+0.86%), offering a tactical mean-reversion long.",
-          "risk_note": "Extremely thin holiday relative volume (RVOL 0.07) increases slippage risk, and the portfolio already carries ~78% gross weight in crypto longs."
+          "thesis": "SOL/USD is trading above both its 200-day SMA and 50-day EMA with positive 1-day (+2.48%), 5-day (+0.23%), and 20-day (+6.84%) momentum, offering unheld exposure to the ongoing crypto rotation.",
+          "risk_note": "Extremely low relative volume (rvol 0.02) during the holiday period increases slippage risk, and the portfolio already carries heavy long crypto concentration."
         }
       ]
     },
@@ -159,18 +170,18 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "BULLISH",
-      "note": "VIX is down 9.63% to 15.68 with constructive 58.8% breadth and trade-truce headlines supporting a RISK_ON environment, though holiday-thinned liquidity warrants measured sizing.",
+      "note": "VIX compression (-9.63% to 15.68) and trade truce headlines support a risk-on posture, favoring selective crypto strength while equities are closed.",
       "proposals": [
         {
           "agent_id": "macro_catalyst",
-          "symbol": "BTC/USD",
+          "symbol": "SOL/USD",
           "side": "buy",
           "conviction": "MEDIUM",
           "confidence_pct": 65.0,
           "stop_atr_mult": 2.0,
           "tp_atr_mult": 3.5,
-          "thesis": "Macro RISK_ON regime with VIX dropping 9.63% and crypto-equity proxies (MSTR +7.31%, COIN +3.55%) leading; BTC/USD holds above both its 50EMA and 200SMA with an oversold RSI2 (7.8) and low IBS (0.10) offering tactical upside.",
-          "risk_note": "Holiday-thinned order books (RVOL 0.29) increase slippage and gap risk, and the portfolio already carries substantial crypto long exposure."
+          "thesis": "Macro risk-on regime with falling VIX supports high-beta crypto; SOL/USD is above its SMA200 and EMA50 (+2.48% 1d) and is not yet held in the portfolio.",
+          "risk_note": "Extremely low holiday relative volume (rvol 0.02) increases slippage risk, and overall portfolio crypto concentration is already elevated."
         }
       ]
     },
@@ -180,39 +191,40 @@
       "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "With US equities closed and overbought (RSI2 > 90 in SPY and mega-caps) while the portfolio already holds ~78% weight in underwater altcoin longs amid holiday-thinned crypto RVOL, adding exposure offers no clean edge.",
+      "note": "Consensus optimism ignores extreme holiday illiquidity (crypto rvol 0.00-0.09), stretched equity RSI2 (>90 on SPY/mega-caps), and heavy 78% portfolio concentration in long crypto.",
       "proposals": []
     }
   ],
   "judge_verdict": {
-    "model": "gemini-4-hydrogen",
+    "model": "gemini-3.8-flash",
     "status": "ok",
     "portfolio_stance": "SELECTIVE",
-    "verdict_summary": "Despite a constructive RISK_ON macro backdrop and oversold 2-period RSIs in crypto, the portfolio already carries 78.2% gross weight in crypto longs (including underwater altcoin positions) amid holiday-thinned liquidity. Both proposed crypto longs are rejected to prevent over-concentration and slippage risk.",
+    "verdict_summary": "The portfolio already maintains an exceptionally heavy long crypto exposure (~78.3% across AVAX, BTC, ETH, and LINK) alongside thin holiday liquidity (RVOL 0.02-0.09) which dramatically heightens slippage and correlation risk. Additional BTC accumulation is rejected due to concentration limits (already 20.3% weight). However, SOL/USD is approved with a controlled footprint due to clean multi-horiz",
     "decisions": [
       {
         "symbol": "BTC/USD",
         "side": "buy",
         "verdict": "REJECT",
-        "confidence_pct": 66.0,
+        "confidence_pct": 50.0,
         "stop_atr_mult": 2.0,
         "tp_atr_mult": 3.5,
-        "rationale": "While BTC/USD shows a clean mean-reversion setup (RSI2 7.8, IBS 0.10) above key moving averages, the portfolio already holds a 20.3% BTCUSD position and 78.2% total crypto long exposure. Adding size in holiday-thinned liquidity (RVOL 0.29) creates excessive concentration risk.",
+        "rationale": "The portfolio already holds a 20.3% long position in BTCUSD. Adding to this position under holiday conditions with negligible relative volume (0.09) introduces uncompensated concentration risk.",
         "proposed_by": [
-          "mean_reversion",
-          "macro_catalyst"
+          "trend_hunter"
         ]
       },
       {
         "symbol": "SOL/USD",
         "side": "buy",
-        "verdict": "REJECT",
-        "confidence_pct": 60.0,
+        "verdict": "APPROVE",
+        "confidence_pct": 64.0,
         "stop_atr_mult": 2.0,
         "tp_atr_mult": 3.5,
-        "rationale": "Low-conviction setup with extremely thin holiday relative volume (RVOL 0.07) that introduces severe slippage risk, while adding further altcoin beta to a portfolio already carrying underwater AVAX, ETH, and LINK longs.",
+        "rationale": "Clean trend alignment above the 200-day SMA and 50-day EMA with solid relative momentum (+6.84% 20d) and unanimous cross-agent backing (trend_hunter, crypto_momentum, macro_catalyst). Provides targeted diversification within crypto as it is not currently held in the portfolio.",
         "proposed_by": [
-          "crypto_momentum"
+          "trend_hunter",
+          "crypto_momentum",
+          "macro_catalyst"
         ]
       }
     ]
@@ -223,15 +235,15 @@
       "side": "buy",
       "verdict": "REJECT",
       "execution_status": "REJECTED_BY_JUDGE",
-      "note": "While BTC/USD shows a clean mean-reversion setup (RSI2 7.8, IBS 0.10) above key moving averages, the portfolio already holds a 20.3% BTCUSD position and 78.2% total crypto long exposure. Adding size i",
+      "note": "The portfolio already holds a 20.3% long position in BTCUSD. Adding to this position under holiday conditions with negligible relative volume (0.09) introduces uncompensated concentration risk.",
       "planned_notional_pct": 0.0
     },
     {
       "symbol": "SOL/USD",
       "side": "buy",
-      "verdict": "REJECT",
-      "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Low-conviction setup with extremely thin holiday relative volume (RVOL 0.07) that introduces severe slippage risk, while adding further altcoin beta to a portfolio already carrying underwater AVAX, ET",
+      "verdict": "APPROVE",
+      "execution_status": "SKIPPED_GUARDRAIL",
+      "note": "Max Open Positions cap reached (8/8)",
       "planned_notional_pct": 0.0
     }
   ]
