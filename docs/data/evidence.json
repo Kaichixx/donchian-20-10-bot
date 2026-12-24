@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-24T19:39:21Z",
+  "updated_at": "2026-12-24T20:13:05Z",
   "period": "2y",
   "data_source": "yfinance-live",
   "sleeves": {
@@ -3977,19 +3977,19 @@
         },
         {
           "t": "2026-12-24",
-          "nav": 49.12
+          "nav": 48.87
         }
       ],
       "metrics": {
-        "total_return_pct": -50.88,
-        "cagr_pct": -21.76,
-        "ann_vol_pct": 38.23,
+        "total_return_pct": -51.13,
+        "cagr_pct": -21.9,
+        "ann_vol_pct": 38.22,
         "max_drawdown_pct": 65.52,
-        "sharpe": -0.449,
-        "sortino": -0.441,
-        "calmar": -0.332,
-        "sharpe_t_stat": -0.76,
-        "deflated_sharpe": 0.036,
+        "sharpe": -0.454,
+        "sortino": -0.446,
+        "calmar": -0.334,
+        "sharpe_t_stat": -0.77,
+        "deflated_sharpe": 0.035,
         "win_rate_pct": 0.0,
         "avg_win_r": 0.0,
         "avg_loss_r": 0.0,
@@ -4033,9 +4033,9 @@
           "col": "X5",
           "entry_len": 10,
           "exit_len": 5,
-          "sharpe": 0.591,
-          "deflated_sharpe": 0.639,
-          "total_return_pct": 12.26,
+          "sharpe": 0.58,
+          "deflated_sharpe": 0.623,
+          "total_return_pct": 12.01,
           "max_drawdown_pct": 13.95,
           "n_trades": 112
         },
@@ -4077,9 +4077,9 @@
           "col": "X5",
           "entry_len": 15,
           "exit_len": 5,
-          "sharpe": 0.224,
-          "deflated_sharpe": 0.133,
-          "total_return_pct": 3.73,
+          "sharpe": 0.213,
+          "deflated_sharpe": 0.125,
+          "total_return_pct": 3.5,
           "max_drawdown_pct": 14.02,
           "n_trades": 109
         },
@@ -4121,9 +4121,9 @@
           "col": "X5",
           "entry_len": 20,
           "exit_len": 5,
-          "sharpe": 0.324,
-          "deflated_sharpe": 0.239,
-          "total_return_pct": 5.93,
+          "sharpe": 0.313,
+          "deflated_sharpe": 0.226,
+          "total_return_pct": 5.7,
           "max_drawdown_pct": 15.05,
           "n_trades": 102
         },
@@ -4165,9 +4165,9 @@
           "col": "X5",
           "entry_len": 30,
           "exit_len": 5,
-          "sharpe": 0.419,
-          "deflated_sharpe": 0.371,
-          "total_return_pct": 7.73,
+          "sharpe": 0.408,
+          "deflated_sharpe": 0.354,
+          "total_return_pct": 7.49,
           "max_drawdown_pct": 14.24,
           "n_trades": 91
         },
@@ -4209,9 +4209,9 @@
           "col": "X5",
           "entry_len": 40,
           "exit_len": 5,
-          "sharpe": 0.555,
-          "deflated_sharpe": 0.585,
-          "total_return_pct": 10.55,
+          "sharpe": 0.544,
+          "deflated_sharpe": 0.567,
+          "total_return_pct": 10.3,
           "max_drawdown_pct": 13.53,
           "n_trades": 81
         },
@@ -4541,7 +4541,7 @@
     "kalman_mle": {
       "q": 0.03,
       "r": 0.15,
-      "log_likelihood": -145.3645
+      "log_likelihood": -145.365
     },
     "reliability_raw": [
       {
@@ -4771,8 +4771,8 @@
           -0.054,
           0.419,
           0.338,
-          0.363,
-          0.369
+          0.362,
+          0.368
         ],
         [
           0.78,
@@ -4782,7 +4782,7 @@
           0.288,
           -0.089,
           0.389,
-          0.307,
+          0.308,
           0.335,
           0.366
         ],
@@ -4808,7 +4808,7 @@
           0.168,
           0.166,
           0.203,
-          0.131
+          0.13
         ],
         [
           0.366,
@@ -4819,7 +4819,7 @@
           -0.029,
           0.159,
           0.229,
-          0.243,
+          0.242,
           0.251
         ],
         [
@@ -4831,8 +4831,8 @@
           1.0,
           -0.197,
           -0.019,
-          -0.028,
-          -0.057
+          -0.029,
+          -0.058
         ],
         [
           0.419,
@@ -4848,42 +4848,42 @@
         ],
         [
           0.338,
-          0.307,
+          0.308,
           0.238,
           0.166,
           0.229,
           -0.019,
           0.297,
           1.0,
-          0.717,
+          0.716,
           0.69
         ],
         [
-          0.363,
+          0.362,
           0.335,
           0.249,
           0.203,
-          0.243,
-          -0.028,
+          0.242,
+          -0.029,
           0.342,
-          0.717,
+          0.716,
           1.0,
-          0.707
+          0.706
         ],
         [
-          0.369,
+          0.368,
           0.366,
           0.284,
-          0.131,
+          0.13,
           0.251,
-          -0.057,
+          -0.058,
           0.317,
           0.69,
-          0.707,
+          0.706,
           1.0
         ]
       ],
-      "portfolio_vol_ann_pct": 22.01
+      "portfolio_vol_ann_pct": 22.0
     },
     "sector_map": {
       "SPY": "Broad ETF",
@@ -4963,7 +4963,7 @@
         "target_sleeve": "Multi-Asset Allocation & Position Weighting",
         "formula_summary": "Correlation distance d_ij = sqrt(0.5*(1 - rho_ij)) -> hierarchical tree clustering -> quasi-diagonalization -> recursive bisection without inverting covariance Sigma^-1.",
         "verdict": "READY TO PROMOTE",
-        "proof_summary": "HRP Sharpe 1.25 vs 1/N 0.10 | Vol 15.4% vs 25.8%"
+        "proof_summary": "HRP Sharpe 1.24 vs 1/N 0.09 | Vol 15.4% vs 25.8%"
       },
       {
         "id": "lopez_meta_pbo",
@@ -5018,13 +5018,13 @@
       {
         "domain": "Portfolio Allocation",
         "baseline_name": "1/N Equal Weight",
-        "baseline_sharpe": 0.097,
+        "baseline_sharpe": 0.092,
         "baseline_dd_pct": 29.27,
-        "baseline_ret_pct": -0.64,
+        "baseline_ret_pct": -0.8,
         "research_name": "HRP (L\u00f3pez de Prado)",
-        "research_sharpe": 1.245,
+        "research_sharpe": 1.243,
         "research_dd_pct": 16.77,
-        "research_ret_pct": 29.99,
+        "research_ret_pct": 29.95,
         "verdict": "READY TO PROMOTE"
       },
       {
@@ -5706,7 +5706,7 @@
         },
         {
           "t": "2026-12-24",
-          "nav": 129.99
+          "nav": 129.95
         }
       ],
       "ew_nav_curve": [
@@ -6348,17 +6348,17 @@
         },
         {
           "t": "2026-12-24",
-          "nav": 99.36
+          "nav": 99.2
         }
       ],
       "hrp_metrics": {
-        "total_return_pct": 29.99,
-        "cagr_pct": 17.5,
+        "total_return_pct": 29.95,
+        "cagr_pct": 17.47,
         "ann_vol_pct": 13.71,
         "max_drawdown_pct": 16.77,
-        "sharpe": 1.245,
-        "sortino": 1.139,
-        "calmar": 1.043,
+        "sharpe": 1.243,
+        "sortino": 1.137,
+        "calmar": 1.042,
         "sharpe_t_stat": 1.59,
         "deflated_sharpe": 1.0,
         "win_rate_pct": 0.0,
@@ -6371,15 +6371,15 @@
         "n_trades": 0
       },
       "ew_metrics": {
-        "total_return_pct": -0.64,
-        "cagr_pct": -0.39,
+        "total_return_pct": -0.8,
+        "cagr_pct": -0.49,
         "ann_vol_pct": 22.81,
         "max_drawdown_pct": 29.27,
-        "sharpe": 0.097,
-        "sortino": 0.093,
-        "calmar": -0.013,
+        "sharpe": 0.092,
+        "sortino": 0.088,
+        "calmar": -0.017,
         "sharpe_t_stat": 0.12,
-        "deflated_sharpe": 0.651,
+        "deflated_sharpe": 0.644,
         "win_rate_pct": 0.0,
         "avg_win_r": 0.0,
         "avg_loss_r": 0.0,
@@ -6390,16 +6390,16 @@
         "n_trades": 0
       },
       "latest_weights": {
-        "SPY": 0.154815,
-        "QQQ": 0.067462,
-        "NVDA": 0.016649,
-        "AAPL": 0.252813,
-        "MSFT": 0.101507,
-        "XLE": 0.201642,
-        "GLD": 0.144357,
-        "BTC-USD": 0.019222,
-        "ETH-USD": 0.015477,
-        "SOL-USD": 0.026056
+        "SPY": 0.154734,
+        "QQQ": 0.067427,
+        "NVDA": 0.01664,
+        "AAPL": 0.252815,
+        "MSFT": 0.10157,
+        "XLE": 0.201644,
+        "GLD": 0.144293,
+        "BTC-USD": 0.019307,
+        "ETH-USD": 0.015503,
+        "SOL-USD": 0.026068
       },
       "ordered_symbols": [
         "XLE",
@@ -6413,10 +6413,10 @@
         "SPY",
         "QQQ"
       ],
-      "hrp_vol_ann_pct": 15.45,
-      "ew_vol_ann_pct": 25.8,
+      "hrp_vol_ann_pct": 15.44,
+      "ew_vol_ann_pct": 25.78,
       "delta": {
-        "sharpe_diff": 1.148,
+        "sharpe_diff": 1.151,
         "max_dd_diff": -12.5,
         "ann_vol_diff": -9.1,
         "verdict": "READY TO PROMOTE"

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-24T19:39:08Z",
+  "updated_at": "2026-12-24T20:12:39Z",
   "formula": {
     "ensemble": "ln(p_Up / p_Down) = F_0 + eta * sum(w_i * f_i(x))",
     "turnover": "Score = (p * TP% - (1 - p) * SL% - fee%) / hold_hours",
@@ -8,8 +8,8 @@
   },
   "summary": {
     "total_candidates": 47,
-    "positive_edge_count": 25,
-    "skipped_negative_edge": 22,
+    "positive_edge_count": 23,
+    "skipped_negative_edge": 24,
     "active_bots": [
       "crypto_turnover",
       "donchian",
@@ -206,23 +206,6 @@
       "rank_status": "POSITIVE_EDGE"
     },
     {
-      "bot": "crypto_turnover",
-      "symbol": "XRP/USD",
-      "side": "LONG",
-      "close": 0.7972,
-      "p_raw": 0.3553,
-      "p_kalman": 0.5128,
-      "tp_pct": 2.33,
-      "sl_pct": 1.4,
-      "hold_hours": 4.0,
-      "expected_edge_pct": 0.212,
-      "score_bps_per_hr": 5.31,
-      "positive_edge": true,
-      "signal": "BUY",
-      "rank": 12,
-      "rank_status": "POSITIVE_EDGE"
-    },
-    {
       "bot": "donchian",
       "symbol": "AMZN",
       "side": "LONG",
@@ -236,24 +219,7 @@
       "score_bps_per_hr": 4.96,
       "positive_edge": true,
       "signal": "BUY",
-      "rank": 13,
-      "rank_status": "POSITIVE_EDGE"
-    },
-    {
-      "bot": "crypto_turnover",
-      "symbol": "BTC/USD",
-      "side": "LONG",
-      "close": 48470.3086,
-      "p_raw": 0.3719,
-      "p_kalman": 0.505,
-      "tp_pct": 2.07,
-      "sl_pct": 1.24,
-      "hold_hours": 4.0,
-      "expected_edge_pct": 0.131,
-      "score_bps_per_hr": 3.28,
-      "positive_edge": true,
-      "signal": "BUY",
-      "rank": 14,
+      "rank": 12,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -270,7 +236,7 @@
       "score_bps_per_hr": 2.32,
       "positive_edge": true,
       "signal": "CASH (<200 SMA)",
-      "rank": 15,
+      "rank": 13,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -287,7 +253,7 @@
       "score_bps_per_hr": 2.25,
       "positive_edge": true,
       "signal": "WAIT BREAKOUT",
-      "rank": 16,
+      "rank": 14,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -304,7 +270,7 @@
       "score_bps_per_hr": 1.93,
       "positive_edge": true,
       "signal": "WAIT BREAKOUT",
-      "rank": 17,
+      "rank": 15,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -321,7 +287,7 @@
       "score_bps_per_hr": 1.49,
       "positive_edge": true,
       "signal": "CASH (<200 SMA)",
-      "rank": 18,
+      "rank": 16,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -338,7 +304,7 @@
       "score_bps_per_hr": 1.11,
       "positive_edge": true,
       "signal": "WAIT BREAKOUT",
-      "rank": 19,
+      "rank": 17,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -355,7 +321,7 @@
       "score_bps_per_hr": 0.91,
       "positive_edge": true,
       "signal": "WAIT BREAKOUT",
-      "rank": 20,
+      "rank": 18,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -372,7 +338,7 @@
       "score_bps_per_hr": 0.75,
       "positive_edge": true,
       "signal": "WAIT BREAKOUT",
-      "rank": 21,
+      "rank": 19,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -389,7 +355,7 @@
       "score_bps_per_hr": 0.54,
       "positive_edge": true,
       "signal": "CASH (<200 SMA)",
-      "rank": 22,
+      "rank": 20,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -406,7 +372,7 @@
       "score_bps_per_hr": 0.42,
       "positive_edge": true,
       "signal": "CASH (<200 SMA)",
-      "rank": 23,
+      "rank": 21,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -423,7 +389,7 @@
       "score_bps_per_hr": 0.42,
       "positive_edge": true,
       "signal": "CASH (<200 SMA)",
-      "rank": 24,
+      "rank": 22,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -440,7 +406,7 @@
       "score_bps_per_hr": 0.28,
       "positive_edge": true,
       "signal": "WAIT BREAKOUT",
-      "rank": 25,
+      "rank": 23,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -457,24 +423,7 @@
       "score_bps_per_hr": -0.27,
       "positive_edge": false,
       "signal": "CASH (<200 SMA)",
-      "rank": 26,
-      "rank_status": "SKIP_NEG_EDGE"
-    },
-    {
-      "bot": "crypto_turnover",
-      "symbol": "AAVE/USD",
-      "side": "LONG",
-      "close": 93.66,
-      "p_raw": 0.3537,
-      "p_kalman": 0.4521,
-      "tp_pct": 2.16,
-      "sl_pct": 1.3,
-      "hold_hours": 4.0,
-      "expected_edge_pct": -0.034,
-      "score_bps_per_hr": -0.85,
-      "positive_edge": false,
-      "signal": "SKIP_NEG_EDGE",
-      "rank": 27,
+      "rank": 24,
       "rank_status": "SKIP_NEG_EDGE"
     },
     {
@@ -491,7 +440,7 @@
       "score_bps_per_hr": -1.22,
       "positive_edge": false,
       "signal": "CASH (<200 SMA)",
-      "rank": 28,
+      "rank": 25,
       "rank_status": "SKIP_NEG_EDGE"
     },
     {
@@ -508,7 +457,7 @@
       "score_bps_per_hr": -1.33,
       "positive_edge": false,
       "signal": "CASH (<200 SMA)",
-      "rank": 29,
+      "rank": 26,
       "rank_status": "SKIP_NEG_EDGE"
     },
     {
@@ -525,41 +474,24 @@
       "score_bps_per_hr": -1.7,
       "positive_edge": false,
       "signal": "CASH (<200 SMA)",
-      "rank": 30,
+      "rank": 27,
       "rank_status": "SKIP_NEG_EDGE"
     },
     {
       "bot": "crypto_turnover",
-      "symbol": "BCH/USD",
+      "symbol": "XRP/USD",
       "side": "LONG",
-      "close": 182.26,
-      "p_raw": 0.3104,
-      "p_kalman": 0.4378,
-      "tp_pct": 1.89,
-      "sl_pct": 1.13,
+      "close": 0.7931,
+      "p_raw": 0.2801,
+      "p_kalman": 0.4243,
+      "tp_pct": 2.31,
+      "sl_pct": 1.39,
       "hold_hours": 4.0,
-      "expected_edge_pct": -0.111,
-      "score_bps_per_hr": -2.76,
+      "expected_edge_pct": -0.119,
+      "score_bps_per_hr": -2.98,
       "positive_edge": false,
       "signal": "SKIP_NEG_EDGE",
-      "rank": 31,
-      "rank_status": "SKIP_NEG_EDGE"
-    },
-    {
-      "bot": "crypto_turnover",
-      "symbol": "SOL/USD",
-      "side": "LONG",
-      "close": 59.94,
-      "p_raw": 0.3261,
-      "p_kalman": 0.4314,
-      "tp_pct": 2.07,
-      "sl_pct": 1.24,
-      "hold_hours": 4.0,
-      "expected_edge_pct": -0.114,
-      "score_bps_per_hr": -2.84,
-      "positive_edge": false,
-      "signal": "SKIP_NEG_EDGE",
-      "rank": 32,
+      "rank": 28,
       "rank_status": "SKIP_NEG_EDGE"
     },
     {
@@ -576,58 +508,7 @@
       "score_bps_per_hr": -3.27,
       "positive_edge": false,
       "signal": "CASH (<200 SMA)",
-      "rank": 33,
-      "rank_status": "SKIP_NEG_EDGE"
-    },
-    {
-      "bot": "crypto_turnover",
-      "symbol": "AVAX/USD",
-      "side": "LONG",
-      "close": 5.902,
-      "p_raw": 0.323,
-      "p_kalman": 0.4305,
-      "tp_pct": 1.92,
-      "sl_pct": 1.15,
-      "hold_hours": 4.0,
-      "expected_edge_pct": -0.132,
-      "score_bps_per_hr": -3.3,
-      "positive_edge": false,
-      "signal": "SKIP_NEG_EDGE",
-      "rank": 34,
-      "rank_status": "SKIP_NEG_EDGE"
-    },
-    {
-      "bot": "crypto_turnover",
-      "symbol": "UNI/USD",
-      "side": "LONG",
-      "close": 4.4039,
-      "p_raw": 0.3414,
-      "p_kalman": 0.4169,
-      "tp_pct": 2.53,
-      "sl_pct": 1.52,
-      "hold_hours": 4.0,
-      "expected_edge_pct": -0.133,
-      "score_bps_per_hr": -3.32,
-      "positive_edge": false,
-      "signal": "SKIP_NEG_EDGE",
-      "rank": 35,
-      "rank_status": "SKIP_NEG_EDGE"
-    },
-    {
-      "bot": "crypto_turnover",
-      "symbol": "LTC/USD",
-      "side": "LONG",
-      "close": 41.888,
-      "p_raw": 0.3382,
-      "p_kalman": 0.4245,
-      "tp_pct": 1.94,
-      "sl_pct": 1.17,
-      "hold_hours": 4.0,
-      "expected_edge_pct": -0.147,
-      "score_bps_per_hr": -3.67,
-      "positive_edge": false,
-      "signal": "SKIP_NEG_EDGE",
-      "rank": 36,
+      "rank": 29,
       "rank_status": "SKIP_NEG_EDGE"
     },
     {
@@ -644,7 +525,24 @@
       "score_bps_per_hr": -4.11,
       "positive_edge": false,
       "signal": "EXIT",
-      "rank": 37,
+      "rank": 30,
+      "rank_status": "SKIP_NEG_EDGE"
+    },
+    {
+      "bot": "crypto_turnover",
+      "symbol": "BTC/USD",
+      "side": "LONG",
+      "close": 48222.9219,
+      "p_raw": 0.2991,
+      "p_kalman": 0.4146,
+      "tp_pct": 2.03,
+      "sl_pct": 1.22,
+      "hold_hours": 4.0,
+      "expected_edge_pct": -0.171,
+      "score_bps_per_hr": -4.28,
+      "positive_edge": false,
+      "signal": "SKIP_NEG_EDGE",
+      "rank": 31,
       "rank_status": "SKIP_NEG_EDGE"
     },
     {
@@ -661,41 +559,7 @@
       "score_bps_per_hr": -4.8,
       "positive_edge": false,
       "signal": "EXIT",
-      "rank": 38,
-      "rank_status": "SKIP_NEG_EDGE"
-    },
-    {
-      "bot": "crypto_turnover",
-      "symbol": "ETH/USD",
-      "side": "LONG",
-      "close": 1538.6,
-      "p_raw": 0.2936,
-      "p_kalman": 0.4035,
-      "tp_pct": 2.17,
-      "sl_pct": 1.3,
-      "hold_hours": 4.0,
-      "expected_edge_pct": -0.201,
-      "score_bps_per_hr": -5.03,
-      "positive_edge": false,
-      "signal": "SKIP_NEG_EDGE",
-      "rank": 39,
-      "rank_status": "SKIP_NEG_EDGE"
-    },
-    {
-      "bot": "crypto_turnover",
-      "symbol": "LINK/USD",
-      "side": "LONG",
-      "close": 7.788,
-      "p_raw": 0.2904,
-      "p_kalman": 0.4,
-      "tp_pct": 2.15,
-      "sl_pct": 1.29,
-      "hold_hours": 4.0,
-      "expected_edge_pct": -0.216,
-      "score_bps_per_hr": -5.4,
-      "positive_edge": false,
-      "signal": "SKIP_NEG_EDGE",
-      "rank": 40,
+      "rank": 32,
       "rank_status": "SKIP_NEG_EDGE"
     },
     {
@@ -712,7 +576,7 @@
       "score_bps_per_hr": -5.42,
       "positive_edge": false,
       "signal": "EXIT",
-      "rank": 41,
+      "rank": 33,
       "rank_status": "SKIP_NEG_EDGE"
     },
     {
@@ -729,7 +593,7 @@
       "score_bps_per_hr": -5.87,
       "positive_edge": false,
       "signal": "CASH (<200 SMA)",
-      "rank": 42,
+      "rank": 34,
       "rank_status": "SKIP_NEG_EDGE"
     },
     {
@@ -746,7 +610,7 @@
       "score_bps_per_hr": -6.5,
       "positive_edge": false,
       "signal": "EXIT",
-      "rank": 43,
+      "rank": 35,
       "rank_status": "SKIP_NEG_EDGE"
     },
     {
@@ -763,6 +627,142 @@
       "score_bps_per_hr": -7.2,
       "positive_edge": false,
       "signal": "EXIT",
+      "rank": 36,
+      "rank_status": "SKIP_NEG_EDGE"
+    },
+    {
+      "bot": "crypto_turnover",
+      "symbol": "LTC/USD",
+      "side": "LONG",
+      "close": 41.767,
+      "p_raw": 0.2739,
+      "p_kalman": 0.3776,
+      "tp_pct": 1.93,
+      "sl_pct": 1.16,
+      "hold_hours": 4.0,
+      "expected_edge_pct": -0.293,
+      "score_bps_per_hr": -7.32,
+      "positive_edge": false,
+      "signal": "SKIP_NEG_EDGE",
+      "rank": 37,
+      "rank_status": "SKIP_NEG_EDGE"
+    },
+    {
+      "bot": "crypto_turnover",
+      "symbol": "BCH/USD",
+      "side": "LONG",
+      "close": 181.2,
+      "p_raw": 0.2637,
+      "p_kalman": 0.3639,
+      "tp_pct": 1.91,
+      "sl_pct": 1.15,
+      "hold_hours": 4.0,
+      "expected_edge_pct": -0.334,
+      "score_bps_per_hr": -8.36,
+      "positive_edge": false,
+      "signal": "SKIP_NEG_EDGE",
+      "rank": 38,
+      "rank_status": "SKIP_NEG_EDGE"
+    },
+    {
+      "bot": "crypto_turnover",
+      "symbol": "SOL/USD",
+      "side": "LONG",
+      "close": 59.66,
+      "p_raw": 0.2841,
+      "p_kalman": 0.3608,
+      "tp_pct": 2.04,
+      "sl_pct": 1.22,
+      "hold_hours": 4.0,
+      "expected_edge_pct": -0.346,
+      "score_bps_per_hr": -8.66,
+      "positive_edge": false,
+      "signal": "SKIP_NEG_EDGE",
+      "rank": 39,
+      "rank_status": "SKIP_NEG_EDGE"
+    },
+    {
+      "bot": "crypto_turnover",
+      "symbol": "AVAX/USD",
+      "side": "LONG",
+      "close": 5.868,
+      "p_raw": 0.249,
+      "p_kalman": 0.3554,
+      "tp_pct": 1.9,
+      "sl_pct": 1.14,
+      "hold_hours": 4.0,
+      "expected_edge_pct": -0.362,
+      "score_bps_per_hr": -9.06,
+      "positive_edge": false,
+      "signal": "SKIP_NEG_EDGE",
+      "rank": 40,
+      "rank_status": "SKIP_NEG_EDGE"
+    },
+    {
+      "bot": "crypto_turnover",
+      "symbol": "UNI/USD",
+      "side": "LONG",
+      "close": 4.3772,
+      "p_raw": 0.2989,
+      "p_kalman": 0.3581,
+      "tp_pct": 2.47,
+      "sl_pct": 1.48,
+      "hold_hours": 4.0,
+      "expected_edge_pct": -0.369,
+      "score_bps_per_hr": -9.23,
+      "positive_edge": false,
+      "signal": "SKIP_NEG_EDGE",
+      "rank": 41,
+      "rank_status": "SKIP_NEG_EDGE"
+    },
+    {
+      "bot": "crypto_turnover",
+      "symbol": "ETH/USD",
+      "side": "LONG",
+      "close": 1528.25,
+      "p_raw": 0.2672,
+      "p_kalman": 0.3396,
+      "tp_pct": 2.14,
+      "sl_pct": 1.29,
+      "hold_hours": 4.0,
+      "expected_edge_pct": -0.421,
+      "score_bps_per_hr": -10.53,
+      "positive_edge": false,
+      "signal": "SKIP_NEG_EDGE",
+      "rank": 42,
+      "rank_status": "SKIP_NEG_EDGE"
+    },
+    {
+      "bot": "crypto_turnover",
+      "symbol": "LINK/USD",
+      "side": "LONG",
+      "close": 7.748,
+      "p_raw": 0.2617,
+      "p_kalman": 0.3388,
+      "tp_pct": 2.15,
+      "sl_pct": 1.29,
+      "hold_hours": 4.0,
+      "expected_edge_pct": -0.426,
+      "score_bps_per_hr": -10.66,
+      "positive_edge": false,
+      "signal": "SKIP_NEG_EDGE",
+      "rank": 43,
+      "rank_status": "SKIP_NEG_EDGE"
+    },
+    {
+      "bot": "crypto_turnover",
+      "symbol": "AAVE/USD",
+      "side": "LONG",
+      "close": 91.95,
+      "p_raw": 0.2248,
+      "p_kalman": 0.3357,
+      "tp_pct": 2.3,
+      "sl_pct": 1.38,
+      "hold_hours": 4.0,
+      "expected_edge_pct": -0.445,
+      "score_bps_per_hr": -11.13,
+      "positive_edge": false,
+      "signal": "SKIP_NEG_EDGE",
       "rank": 44,
       "rank_status": "SKIP_NEG_EDGE"
     },
@@ -770,14 +770,14 @@
       "bot": "crypto_turnover",
       "symbol": "DOGE/USD",
       "side": "LONG",
-      "close": 0.0494,
-      "p_raw": 0.2829,
-      "p_kalman": 0.3756,
-      "tp_pct": 2.09,
-      "sl_pct": 1.26,
+      "close": 0.0491,
+      "p_raw": 0.2218,
+      "p_kalman": 0.3054,
+      "tp_pct": 2.05,
+      "sl_pct": 1.23,
       "hold_hours": 4.0,
-      "expected_edge_pct": -0.301,
-      "score_bps_per_hr": -7.52,
+      "expected_edge_pct": -0.531,
+      "score_bps_per_hr": -13.27,
       "positive_edge": false,
       "signal": "SKIP_NEG_EDGE",
       "rank": 45,
@@ -787,14 +787,14 @@
       "bot": "crypto_turnover",
       "symbol": "DOT/USD",
       "side": "LONG",
-      "close": 0.5509,
-      "p_raw": 0.2443,
-      "p_kalman": 0.3575,
-      "tp_pct": 2.31,
-      "sl_pct": 1.39,
+      "close": 0.5459,
+      "p_raw": 0.2058,
+      "p_kalman": 0.2946,
+      "tp_pct": 2.36,
+      "sl_pct": 1.42,
       "hold_hours": 4.0,
-      "expected_edge_pct": -0.369,
-      "score_bps_per_hr": -9.22,
+      "expected_edge_pct": -0.608,
+      "score_bps_per_hr": -15.2,
       "positive_edge": false,
       "signal": "SKIP_NEG_EDGE",
       "rank": 46,
@@ -950,79 +950,74 @@
     ],
     "crypto_turnover": [
       {
-        "t": "2026-12-23T20:00:00Z",
-        "raw_p": 0.5942,
-        "kalman_p": 0.5942
-      },
-      {
         "t": "2026-12-23T21:00:00Z",
         "raw_p": 0.5194,
-        "kalman_p": 0.5575
+        "kalman_p": 0.5194
       },
       {
         "t": "2026-12-23T22:00:00Z",
         "raw_p": 0.5715,
-        "kalman_p": 0.5633
+        "kalman_p": 0.5453
       },
       {
         "t": "2026-12-23T23:00:00Z",
         "raw_p": 0.6677,
-        "kalman_p": 0.6041
+        "kalman_p": 0.5971
       },
       {
         "t": "2026-12-24T00:00:00Z",
         "raw_p": 0.4825,
-        "kalman_p": 0.5602
+        "kalman_p": 0.5542
       },
       {
         "t": "2026-12-24T01:00:00Z",
         "raw_p": 0.5849,
-        "kalman_p": 0.5692
+        "kalman_p": 0.5655
       },
       {
         "t": "2026-12-24T02:00:00Z",
         "raw_p": 0.6469,
-        "kalman_p": 0.5977
+        "kalman_p": 0.5956
       },
       {
         "t": "2026-12-24T03:00:00Z",
         "raw_p": 0.7093,
-        "kalman_p": 0.6397
+        "kalman_p": 0.6385
       },
       {
         "t": "2026-12-24T04:00:00Z",
         "raw_p": 0.6764,
-        "kalman_p": 0.6531
+        "kalman_p": 0.6523
       },
       {
         "t": "2026-12-24T05:00:00Z",
         "raw_p": 0.6962,
-        "kalman_p": 0.6689
+        "kalman_p": 0.6684
       },
       {
         "t": "2026-12-24T06:00:00Z",
         "raw_p": 0.5823,
-        "kalman_p": 0.6388
+        "kalman_p": 0.6385
       },
       {
         "t": "2026-12-24T07:00:00Z",
         "raw_p": 0.7215,
-        "kalman_p": 0.6697
+        "kalman_p": 0.6695
       },
       {
         "t": "2026-12-24T08:00:00Z",
         "raw_p": 0.6666,
-        "kalman_p": 0.6686
+        "kalman_p": 0.6685
       },
       {
         "t": "2026-12-24T09:00:00Z",
         "raw_p": 0.4933,
-        "kalman_p": 0.6085
+        "kalman_p": 0.6084
       },
       {
         "t": "2026-12-24T10:00:00Z",
         "raw_p": 0.3995,
-        "kalman_p": 0.5342
+        "kalman_p": 0.5341
       },
       {
         "t": "2026-12-24T11:00:00Z",
@@ -1032,12 +1027,12 @@
       {
         "t": "2026-12-24T12:00:00Z",
         "raw_p": 0.5172,
-        "kalman_p": 0.5501
+        "kalman_p": 0.55
       },
       {
         "t": "2026-12-24T13:00:00Z",
         "raw_p": 0.7051,
-        "kalman_p": 0.6086
+        "kalman_p": 0.6085
       },
       {
         "t": "2026-12-24T14:00:00Z",
@@ -1068,6 +1063,11 @@
         "t": "2026-12-24T19:00:00Z",
         "raw_p": 0.3553,
         "kalman_p": 0.5128
+      },
+      {
+        "t": "2026-12-24T20:00:00Z",
+        "raw_p": 0.2801,
+        "kalman_p": 0.4243
       }
     ],
     "turbo_margin": [
@@ -1313,29 +1313,29 @@
     "crypto_turnover": {
       "symbol": "XRP/USD",
       "bot": "crypto_turnover",
-      "p_kalman": 0.5128,
+      "p_kalman": 0.4243,
       "mode": "crypto",
       "eta": 0.22,
-      "raw_logit": -0.5956,
-      "p_up": 0.3553,
-      "p_down": 0.6447,
+      "raw_logit": -0.9438,
+      "p_up": 0.2801,
+      "p_down": 0.7199,
       "votes_up": 2,
       "votes_down": 3,
       "total_votes": 6,
-      "consensus_pct": 35.5,
+      "consensus_pct": 28.0,
       "factors": [
         {
           "name": "Ref Level \u0394",
-          "value": -1.609,
+          "value": -1.857,
           "weight": 1.35,
-          "contribution": -0.4779,
+          "contribution": -0.5515,
           "vote": "DOWN"
         },
         {
           "name": "Trend Regime",
-          "value": 0.707,
+          "value": 0.51,
           "weight": 1.45,
-          "contribution": 0.2255,
+          "contribution": 0.1627,
           "vote": "UP"
         },
         {
@@ -1347,9 +1347,9 @@
         },
         {
           "name": "Bar State (IBS)",
-          "value": -0.431,
+          "value": -1.5,
           "weight": 0.9,
-          "contribution": -0.0853,
+          "contribution": -0.297,
           "vote": "DOWN"
         },
         {
@@ -1428,6 +1428,222 @@
     }
   },
   "decision_trace": [
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "XRP/USD",
+      "action": "EXIT",
+      "score_bps_per_hr": -2.98,
+      "p_kalman": 0.4243,
+      "reason": "SKIP_NEG_EDGE triggered; freed sleeve slot for top-ranked entry"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "BTC/USD",
+      "action": "EXIT",
+      "score_bps_per_hr": -4.28,
+      "p_kalman": 0.4146,
+      "reason": "SKIP_NEG_EDGE triggered; freed sleeve slot for top-ranked entry"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "XRP/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -2.98,
+      "p_kalman": 0.4243,
+      "reason": "Negative turnover score (-2.98 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "BTC/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -4.28,
+      "p_kalman": 0.4146,
+      "reason": "Negative turnover score (-4.28 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "LTC/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -7.32,
+      "p_kalman": 0.3776,
+      "reason": "Negative turnover score (-7.32 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "BCH/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -8.36,
+      "p_kalman": 0.3639,
+      "reason": "Negative turnover score (-8.36 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "SOL/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -8.66,
+      "p_kalman": 0.3608,
+      "reason": "Negative turnover score (-8.66 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "AVAX/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -9.06,
+      "p_kalman": 0.3554,
+      "reason": "Negative turnover score (-9.06 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "UNI/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -9.23,
+      "p_kalman": 0.3581,
+      "reason": "Negative turnover score (-9.23 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "ETH/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -10.53,
+      "p_kalman": 0.3396,
+      "reason": "Negative turnover score (-10.53 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "LINK/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -10.66,
+      "p_kalman": 0.3388,
+      "reason": "Negative turnover score (-10.66 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:39Z",
+      "bot": "crypto_turnover",
+      "symbol": "AAVE/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -11.13,
+      "p_kalman": 0.3357,
+      "reason": "Negative turnover score (-11.13 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "XRP/USD",
+      "action": "EXIT",
+      "score_bps_per_hr": -2.98,
+      "p_kalman": 0.4243,
+      "reason": "SKIP_NEG_EDGE triggered; freed sleeve slot for top-ranked entry"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "BTC/USD",
+      "action": "EXIT",
+      "score_bps_per_hr": -4.28,
+      "p_kalman": 0.4146,
+      "reason": "SKIP_NEG_EDGE triggered; freed sleeve slot for top-ranked entry"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "XRP/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -2.98,
+      "p_kalman": 0.4243,
+      "reason": "Negative turnover score (-2.98 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "BTC/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -4.28,
+      "p_kalman": 0.4146,
+      "reason": "Negative turnover score (-4.28 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "LTC/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -7.32,
+      "p_kalman": 0.3775,
+      "reason": "Negative turnover score (-7.32 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "BCH/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -8.36,
+      "p_kalman": 0.3639,
+      "reason": "Negative turnover score (-8.36 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "SOL/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -8.66,
+      "p_kalman": 0.3608,
+      "reason": "Negative turnover score (-8.66 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "AVAX/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -9.06,
+      "p_kalman": 0.3554,
+      "reason": "Negative turnover score (-9.06 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "UNI/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -9.23,
+      "p_kalman": 0.3581,
+      "reason": "Negative turnover score (-9.23 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "ETH/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -10.53,
+      "p_kalman": 0.3396,
+      "reason": "Negative turnover score (-10.53 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "LINK/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -10.66,
+      "p_kalman": 0.3388,
+      "reason": "Negative turnover score (-10.66 bps/h)"
+    },
+    {
+      "timestamp": "2026-12-24T20:12:36Z",
+      "bot": "crypto_turnover",
+      "symbol": "AAVE/USD",
+      "action": "SKIP_NEG_EDGE",
+      "score_bps_per_hr": -11.13,
+      "p_kalman": 0.3357,
+      "reason": "Negative turnover score (-11.13 bps/h)"
+    },
     {
       "timestamp": "2026-12-24T19:39:08Z",
       "bot": "crypto_turnover",
@@ -1931,222 +2147,6 @@
       "score_bps_per_hr": -2.44,
       "p_kalman": 0.4364,
       "reason": "Negative turnover score (-2.44 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-24T03:23:07Z",
-      "bot": "crypto_turnover",
-      "symbol": "SOL/USD",
-      "action": "SKIP_NEG_EDGE",
-      "score_bps_per_hr": -3.26,
-      "p_kalman": 0.4333,
-      "reason": "Negative turnover score (-3.26 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-24T03:23:07Z",
-      "bot": "crypto_turnover",
-      "symbol": "LTC/USD",
-      "action": "SKIP_NEG_EDGE",
-      "score_bps_per_hr": -6.6,
-      "p_kalman": 0.3865,
-      "reason": "Negative turnover score (-6.60 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-24T03:23:03Z",
-      "bot": "crypto_turnover",
-      "symbol": "UNI/USD",
-      "action": "BUY",
-      "score_bps_per_hr": 12.9,
-      "p_kalman": 0.5781,
-      "reason": "Ranked BUY | p_Kalman=57.8% | TP +2.5% / SL -1.5%"
-    },
-    {
-      "timestamp": "2026-12-24T03:23:03Z",
-      "bot": "crypto_turnover",
-      "symbol": "ETH/USD",
-      "action": "BUY",
-      "score_bps_per_hr": 5.14,
-      "p_kalman": 0.558,
-      "reason": "Ranked BUY | p_Kalman=55.8% | TP +1.7% / SL -1.0%"
-    },
-    {
-      "timestamp": "2026-12-24T03:23:03Z",
-      "bot": "crypto_turnover",
-      "symbol": "LINK/USD",
-      "action": "BUY",
-      "score_bps_per_hr": 3.2,
-      "p_kalman": 0.5359,
-      "reason": "Ranked BUY | p_Kalman=53.6% | TP +1.7% / SL -1.0%"
-    },
-    {
-      "timestamp": "2026-12-24T03:23:03Z",
-      "bot": "crypto_turnover",
-      "symbol": "BTC/USD",
-      "action": "SKIP_NEG_EDGE",
-      "score_bps_per_hr": 0.77,
-      "p_kalman": 0.5178,
-      "reason": "Negative turnover score (+0.77 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-24T03:23:03Z",
-      "bot": "crypto_turnover",
-      "symbol": "AAVE/USD",
-      "action": "SKIP_NEG_EDGE",
-      "score_bps_per_hr": -2.44,
-      "p_kalman": 0.4364,
-      "reason": "Negative turnover score (-2.44 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-24T03:23:03Z",
-      "bot": "crypto_turnover",
-      "symbol": "SOL/USD",
-      "action": "SKIP_NEG_EDGE",
-      "score_bps_per_hr": -3.78,
-      "p_kalman": 0.4262,
-      "reason": "Negative turnover score (-3.78 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-24T03:23:03Z",
-      "bot": "crypto_turnover",
-      "symbol": "LTC/USD",
-      "action": "SKIP_NEG_EDGE",
-      "score_bps_per_hr": -6.6,
-      "p_kalman": 0.3865,
-      "reason": "Negative turnover score (-6.60 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "AAVE/USD",
-      "action": "EXIT",
-      "score_bps_per_hr": -0.33,
-      "p_kalman": 0.4599,
-      "reason": "SKIP_NEG_EDGE triggered; freed sleeve slot for top-ranked entry"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "BTC/USD",
-      "action": "EXIT",
-      "score_bps_per_hr": -0.46,
-      "p_kalman": 0.4873,
-      "reason": "SKIP_NEG_EDGE triggered; freed sleeve slot for top-ranked entry"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "UNI/USD",
-      "action": "EXIT",
-      "score_bps_per_hr": -5.56,
-      "p_kalman": 0.3951,
-      "reason": "SKIP_NEG_EDGE triggered; freed sleeve slot for top-ranked entry"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "DOT/USD",
-      "action": "BUY",
-      "score_bps_per_hr": 6.25,
-      "p_kalman": 0.5424,
-      "reason": "Ranked BUY | p_Kalman=54.2% | TP +2.1% / SL -1.2%"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "AVAX/USD",
-      "action": "BUY",
-      "score_bps_per_hr": 6.18,
-      "p_kalman": 0.5707,
-      "reason": "Ranked BUY | p_Kalman=57.1% | TP +1.8% / SL -1.1%"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "DOGE/USD",
-      "action": "BUY",
-      "score_bps_per_hr": 4.17,
-      "p_kalman": 0.5413,
-      "reason": "Ranked BUY | p_Kalman=54.1% | TP +1.8% / SL -1.1%"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "BCH/USD",
-      "action": "BUY",
-      "score_bps_per_hr": 3.42,
-      "p_kalman": 0.5221,
-      "reason": "Ranked BUY | p_Kalman=52.2% | TP +1.9% / SL -1.1%"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "ETH/USD",
-      "action": "SKIP_NEG_EDGE",
-      "score_bps_per_hr": 0.63,
-      "p_kalman": 0.4902,
-      "reason": "Negative turnover score (+0.63 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "AAVE/USD",
-      "action": "SKIP_NEG_EDGE",
-      "score_bps_per_hr": -0.33,
-      "p_kalman": 0.4599,
-      "reason": "Negative turnover score (-0.33 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "BTC/USD",
-      "action": "SKIP_NEG_EDGE",
-      "score_bps_per_hr": -0.46,
-      "p_kalman": 0.4873,
-      "reason": "Negative turnover score (-0.46 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "LTC/USD",
-      "action": "SKIP_NEG_EDGE",
-      "score_bps_per_hr": -2.58,
-      "p_kalman": 0.4376,
-      "reason": "Negative turnover score (-2.58 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:49Z",
-      "bot": "crypto_turnover",
-      "symbol": "LINK/USD",
-      "action": "SKIP_NEG_EDGE",
-      "score_bps_per_hr": -2.75,
-      "p_kalman": 0.4408,
-      "reason": "Negative turnover score (-2.75 bps/h)"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:44Z",
-      "bot": "crypto_turnover",
-      "symbol": "AAVE/USD",
-      "action": "EXIT",
-      "score_bps_per_hr": -0.33,
-      "p_kalman": 0.4599,
-      "reason": "SKIP_NEG_EDGE triggered; freed sleeve slot for top-ranked entry"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:44Z",
-      "bot": "crypto_turnover",
-      "symbol": "BTC/USD",
-      "action": "EXIT",
-      "score_bps_per_hr": -0.37,
-      "p_kalman": 0.4888,
-      "reason": "SKIP_NEG_EDGE triggered; freed sleeve slot for top-ranked entry"
-    },
-    {
-      "timestamp": "2026-12-23T23:06:44Z",
-      "bot": "crypto_turnover",
-      "symbol": "UNI/USD",
-      "action": "EXIT",
-      "score_bps_per_hr": -5.56,
-      "p_kalman": 0.3951,
-      "reason": "SKIP_NEG_EDGE triggered; freed sleeve slot for top-ranked entry"
     }
   ]
 }

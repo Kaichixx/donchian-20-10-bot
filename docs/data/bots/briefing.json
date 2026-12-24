@@ -3,105 +3,105 @@
   "bot_id": "briefing",
   "name": "VIX & Market Briefing",
   "type": "briefing",
-  "updated_at": "2026-12-23T20:09:10Z",
+  "updated_at": "2026-12-24T20:12:45Z",
   "vix": {
-    "value": 17.0,
-    "change_pct": -2.24,
+    "value": 15.68,
+    "change_pct": -9.63,
     "regime": "ELEVATED",
     "description": "Moderate volatility; normal market fluctuations with selective pullbacks."
   },
   "indices": [
     {
       "symbol": "SPY",
-      "close": 731.48,
-      "change_pct": 0.56,
-      "above_sma200": false
+      "close": 734.44,
+      "change_pct": 0.79,
+      "above_sma200": true
     },
     {
       "symbol": "QQQ",
-      "close": 677.99,
-      "change_pct": 0.19,
+      "close": 677.26,
+      "change_pct": 1.21,
       "above_sma200": false
     },
     {
       "symbol": "IWM",
-      "close": 267.59,
-      "change_pct": 0.29,
+      "close": 266.77,
+      "change_pct": 0.45,
       "above_sma200": false
     },
     {
       "symbol": "GLD",
-      "close": 331.29,
-      "change_pct": -0.81,
+      "close": 331.31,
+      "change_pct": 0.49,
       "above_sma200": false
     },
     {
       "symbol": "TLT",
-      "close": 79.98,
-      "change_pct": -0.45,
+      "close": 79.89,
+      "change_pct": 0.01,
       "above_sma200": false
     }
   ],
   "breadth": {
-    "above_sma200": 8,
+    "above_sma200": 10,
     "total": 17,
-    "pct": 47.1
+    "pct": 58.8
   },
   "headlines": [
     {
-      "title": "KB Home Stock Is Back at 2023 Prices After Earnings. Is It Time to Buy the Dip?",
+      "title": "Halliburton Stock Is Up 7 Days in a Row and Still 29% Off Its High. Buy the Dip?",
       "publisher": "24/7 Wall St.",
-      "link": "https://247wallst.com/investing/2026/12/23/kb-home-stock-is-back-at-2023-prices-after-earnings-is-it-time-to-buy-the-dip/",
-      "published_at": "2026-12-23T19:17:54Z",
+      "link": "https://247wallst.com/investing/2026/12/24/halliburton-stock-is-up-7-days-in-a-row-and-still-29-off-its-high-buy-the-dip/",
+      "published_at": "2026-12-24T17:13:25Z",
       "symbol": "SPY"
     },
     {
-      "title": "This Paint Company Turned a $1,000 Investment Into More Than $21,000 in 20 Years",
-      "publisher": "24/7 Wall St.",
-      "link": "https://247wallst.com/investing/2026/12/23/this-paint-company-turned-a-1000-investment-into-more-than-21000-in-20-years/",
-      "published_at": "2026-12-23T17:47:52Z",
+      "title": "When Do I Have to Start Taking IRA Withdrawals?",
+      "publisher": "Trefis",
+      "link": "https://www.trefis.com/stock/spy/articles/638383/when-do-i-have-to-start-taking-ira-withdrawals/2026-12-24",
+      "published_at": "2026-12-24T16:55:24Z",
       "symbol": "SPY"
     },
     {
-      "title": "The Best ETF for Retirees Who Own Too Much SPY: VXUS Holds 8,986 Stocks Outside the U.S. and Yields 2.77%",
+      "title": "Down in 2026, This Dividend King Has the Setup to Beat the Market in 2027",
       "publisher": "24/7 Wall St.",
-      "link": "https://247wallst.com/investing/etf/2026/12/23/the-best-etf-for-retirees-who-own-too-much-spy-vxus-holds-8986-stocks-outside-the-u-s-and-yields-2-77/",
-      "published_at": "2026-12-23T16:33:45Z",
+      "link": "https://247wallst.com/investing/2026/12/24/down-in-2026-this-dividend-king-has-the-setup-to-beat-the-market-in-2027/",
+      "published_at": "2026-12-24T15:44:33Z",
       "symbol": "SPY"
     },
     {
-      "title": "2 New Tailwinds Could Help Anthropic Stock After Its Nasdaq-100 Sell-Off",
-      "publisher": "MarketBeat",
-      "link": "https://www.marketbeat.com/articles/2-new-tailwinds-could-help-anthropic-stock-after-its-nasdaq-100-sell-off/?utm_source=yahoofinance&utm_medium=yahoofinance",
-      "published_at": "2026-12-23T18:25:00Z",
-      "symbol": "QQQ"
-    },
-    {
-      "title": "Exchange-Traded Funds Higher as US Equities Rise After Midday",
+      "title": "Exchange-Traded Funds Higher as US Equities Rise Ahead of Holiday Weekend",
       "publisher": "MT Newswires",
-      "link": "https://finance.yahoo.com/markets/stocks/articles/exchange-traded-funds-higher-us-181130720.html",
-      "published_at": "2026-12-23T18:11:30Z",
+      "link": "https://finance.yahoo.com/markets/articles/exchange-traded-funds-higher-us-171208951.html",
+      "published_at": "2026-12-24T17:12:08Z",
       "symbol": "QQQ"
     },
     {
-      "title": "S&P 500 Today: What Investors Need to Know as Rate Hike Fears Grow",
+      "title": "Can You Retire On The Nasdaq-100 Fund QQQ Alone?",
+      "publisher": "Trefis",
+      "link": "https://www.trefis.com/stock/qqq/articles/638384/can-you-retire-on-the-nasdaq-100-fund-qqq-alone/2026-12-24",
+      "published_at": "2026-12-24T16:50:12Z",
+      "symbol": "QQQ"
+    },
+    {
+      "title": "Nasdaq Composite Today: Trade Truce Spurs Tech Before the Opening Bell",
       "publisher": "24/7 Wall St.",
-      "link": "https://247wallst.com/investing/2026/12/23/sp-500-today-what-investors-need-to-know-as-rate-hike-fears-grow/",
-      "published_at": "2026-12-23T14:59:22Z",
+      "link": "https://247wallst.com/investing/2026/12/24/nasdaq-composite-today-trade-truce-spurs-tech-before-the-opening-bell/",
+      "published_at": "2026-12-24T14:18:06Z",
       "symbol": "QQQ"
     },
     {
-      "title": "Wall St rises with Nvidia but trade choppy as inflation data spurs caution",
-      "publisher": "Reuters",
-      "link": "https://finance.yahoo.com/markets/stocks/articles/us-stock-futures-steady-inflation-105125903.html",
-      "published_at": "2026-12-23T19:27:22Z",
+      "title": "Apple reclaims title as most valuable company, re-approaches $5T",
+      "publisher": "Yahoo Finance Video",
+      "link": "https://finance.yahoo.com/video/apple-reclaims-title-as-most-valuable-company-re-approaches-5t-182443138.html",
+      "published_at": "2026-12-24T18:24:43Z",
       "symbol": "AAPL"
     },
     {
-      "title": "ASML Reportedly Lobbying Congress To Soften MATCH Act Enforcement After Chip Bill Passes",
-      "publisher": "Stocktwits",
-      "link": "https://stocktwits.com/news-articles/markets/equity/asml-reportedly-lobbying-congress-to-soften-match-act-enforcement-after-chip-bill-passes/cNdKv7SRa7G",
-      "published_at": "2026-12-23T18:39:51Z",
+      "title": "DOW back above 50K, Huang returns to the public eye, bridging the gap between AI and Main St.",
+      "publisher": "Yahoo Finance Video",
+      "link": "https://finance.yahoo.com/video/dow-back-above-50k-huang-returns-to-the-public-eye-bridging-the-gap-between-ai-and-main-st-150721877.html",
+      "published_at": "2026-12-24T15:07:21Z",
       "symbol": "AAPL"
     }
   ]
