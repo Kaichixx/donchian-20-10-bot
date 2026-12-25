@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "bot_id": "turbo_margin",
   "bot_name": "Turbo Margin L/S (Full Force)",
-  "updated_at": "2026-12-24T23:47:28Z",
+  "updated_at": "2026-12-25T19:19:32Z",
   "mode": "paper_turbo_margin",
   "market_open": false,
   "max_leverage_mult": 3.5,
@@ -23,7 +23,7 @@
       "p_dir": 0.6408,
       "tp_price": 38.08,
       "stop_price": 39.6,
-      "score_bps_per_hr": 75.36,
+      "score_bps_per_hr": 75.35,
       "expected_edge_pct": 1.13,
       "positive_edge": true,
       "signal": "SHORT_ENTRY"
@@ -53,8 +53,8 @@
       "p_dir": 0.5278,
       "tp_price": 11.39,
       "stop_price": 11.82,
-      "score_bps_per_hr": 43.45,
-      "expected_edge_pct": 0.652,
+      "score_bps_per_hr": 43.41,
+      "expected_edge_pct": 0.651,
       "positive_edge": true,
       "signal": "WATCH_SHORT"
     },
@@ -83,7 +83,7 @@
       "p_dir": 0.5216,
       "tp_price": 53.77,
       "stop_price": 54.86,
-      "score_bps_per_hr": 20.42,
+      "score_bps_per_hr": 20.4,
       "expected_edge_pct": 0.306,
       "positive_edge": true,
       "signal": "WATCH_SHORT"
