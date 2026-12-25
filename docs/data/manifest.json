@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-25T19:55:24Z",
+  "updated_at": "2026-12-25T20:03:53Z",
   "bots": [
     {
       "id": "turbo_margin",
@@ -10,7 +10,7 @@
       "prefix": "turbo_",
       "data_file": "data/bots/turbo_margin.json",
       "status": "ok",
-      "last_run_at": "2026-12-25T19:27:07Z"
+      "last_run_at": "2026-12-25T20:03:36Z"
     },
     {
       "id": "crypto_turnover",
@@ -20,7 +20,7 @@
       "prefix": "crypto_",
       "data_file": "data/bots/crypto_turnover.json",
       "status": "ok",
-      "last_run_at": "2026-12-25T19:55:24Z"
+      "last_run_at": "2026-12-25T20:03:43Z"
     },
     {
       "id": "donchian",
@@ -67,7 +67,7 @@
       "prefix": null,
       "data_file": "data/bots/briefing.json",
       "status": "ok",
-      "last_run_at": "2026-12-24T20:12:45Z"
+      "last_run_at": "2026-12-25T20:03:53Z"
     }
   ]
 }

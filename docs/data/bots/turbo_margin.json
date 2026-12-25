@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "bot_id": "turbo_margin",
   "bot_name": "Turbo Margin L/S (Full Force)",
-  "updated_at": "2026-12-25T19:27:07Z",
+  "updated_at": "2026-12-25T20:03:36Z",
   "mode": "paper_turbo_margin",
   "market_open": false,
   "max_leverage_mult": 3.5,
