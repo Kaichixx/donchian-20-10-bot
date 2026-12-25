@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-25T20:04:05Z",
+  "updated_at": "2026-12-25T20:31:11Z",
   "period": "2y",
   "data_source": "yfinance-live",
   "sleeves": {
@@ -3977,19 +3977,19 @@
         },
         {
           "t": "2026-12-25",
-          "nav": 49.79
+          "nav": 49.62
         }
       ],
       "metrics": {
-        "total_return_pct": -50.21,
-        "cagr_pct": -21.4,
-        "ann_vol_pct": 38.29,
+        "total_return_pct": -50.38,
+        "cagr_pct": -21.49,
+        "ann_vol_pct": 38.28,
         "max_drawdown_pct": 65.52,
-        "sharpe": -0.436,
-        "sortino": -0.429,
-        "calmar": -0.327,
-        "sharpe_t_stat": -0.74,
-        "deflated_sharpe": 0.041,
+        "sharpe": -0.439,
+        "sortino": -0.432,
+        "calmar": -0.328,
+        "sharpe_t_stat": -0.75,
+        "deflated_sharpe": 0.039,
         "win_rate_pct": 0.0,
         "avg_win_r": 0.0,
         "avg_loss_r": 0.0,
@@ -4021,7 +4021,7 @@
       ],
       "n_trials": 20,
       "pbo": {
-        "pbo_pct": 85.7,
+        "pbo_pct": 91.4,
         "n_splits": 70,
         "n_trials": 20,
         "median_oos_rank": 0.238,
@@ -4033,11 +4033,11 @@
           "col": "X5",
           "entry_len": 10,
           "exit_len": 5,
-          "sharpe": 0.591,
-          "deflated_sharpe": 0.639,
-          "total_return_pct": 12.26,
+          "sharpe": 0.64,
+          "deflated_sharpe": 0.709,
+          "total_return_pct": 13.45,
           "max_drawdown_pct": 13.95,
-          "n_trades": 112
+          "n_trades": 111
         },
         {
           "row": "E10",
@@ -4077,11 +4077,11 @@
           "col": "X5",
           "entry_len": 15,
           "exit_len": 5,
-          "sharpe": 0.224,
-          "deflated_sharpe": 0.133,
-          "total_return_pct": 3.73,
+          "sharpe": 0.3,
+          "deflated_sharpe": 0.21,
+          "total_return_pct": 5.43,
           "max_drawdown_pct": 14.02,
-          "n_trades": 109
+          "n_trades": 107
         },
         {
           "row": "E15",
@@ -4121,11 +4121,11 @@
           "col": "X5",
           "entry_len": 20,
           "exit_len": 5,
-          "sharpe": 0.324,
-          "deflated_sharpe": 0.239,
-          "total_return_pct": 5.93,
+          "sharpe": 0.375,
+          "deflated_sharpe": 0.307,
+          "total_return_pct": 7.11,
           "max_drawdown_pct": 15.05,
-          "n_trades": 102
+          "n_trades": 101
         },
         {
           "row": "E20",
@@ -4165,11 +4165,11 @@
           "col": "X5",
           "entry_len": 30,
           "exit_len": 5,
-          "sharpe": 0.445,
-          "deflated_sharpe": 0.411,
-          "total_return_pct": 8.28,
+          "sharpe": 0.499,
+          "deflated_sharpe": 0.497,
+          "total_return_pct": 9.47,
           "max_drawdown_pct": 14.24,
-          "n_trades": 90
+          "n_trades": 89
         },
         {
           "row": "E30",
@@ -4209,11 +4209,11 @@
           "col": "X5",
           "entry_len": 40,
           "exit_len": 5,
-          "sharpe": 0.582,
-          "deflated_sharpe": 0.627,
-          "total_return_pct": 11.12,
+          "sharpe": 0.637,
+          "deflated_sharpe": 0.706,
+          "total_return_pct": 12.35,
           "max_drawdown_pct": 13.53,
-          "n_trades": 80
+          "n_trades": 79
         },
         {
           "row": "E40",
@@ -4541,7 +4541,7 @@
     "kalman_mle": {
       "q": 0.03,
       "r": 0.15,
-      "log_likelihood": -145.365
+      "log_likelihood": -145.3632
     },
     "reliability_raw": [
       {
@@ -4975,7 +4975,7 @@
         "target_sleeve": "Walk-Forward & Label Calibration",
         "formula_summary": "Path-dependent TP/SL/Timeout barriers with chronological train/test purging + embargo, and Combinatorially Symmetric Cross-Validation (70 splits) measuring PBO = P(OOS rank <= median).",
         "verdict": "ACTIVE DIAGNOSTIC",
-        "proof_summary": "Donchian Grid PBO=85.7% (HIGH) across 70 CSCV splits"
+        "proof_summary": "Donchian Grid PBO=91.4% (HIGH) across 70 CSCV splits"
       },
       {
         "id": "aqr_tsmom",
@@ -8845,7 +8845,7 @@
     },
     "overfitting_pbo": {
       "donchian": {
-        "pbo_pct": 85.7,
+        "pbo_pct": 91.4,
         "n_splits": 70,
         "n_trials": 20,
         "median_oos_rank": 0.238,
