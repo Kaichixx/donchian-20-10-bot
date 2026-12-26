@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261219d" />
+  <link rel="stylesheet" href="./styles.css?v=20261226a" />
 </head>
 <body class="has-sidebar">
   <div class="app-shell">
@@ -72,6 +72,7 @@
           <button id="btn-compact-mode" type="button" class="btn" aria-pressed="false" title="Toggle compact mobile summary view">Summary</button>
           <button id="btn-theme-cycle" type="button" class="btn" title="Switch theme (Blood / Contrast / Light)">Theme: Blood</button>
           <button id="btn-install-app" type="button" class="btn">📱 Phone App</button>
+          <button id="btn-hold-crypto" type="button" class="btn" aria-pressed="false" title="Hold all crypto trades (freezes crypto buys &amp; sells while keeping current positions)">✋ Hold Crypto: OFF</button>
           <button id="btn-control-toggle" type="button" class="btn" aria-pressed="false">
             🔒 Read-Only
           </button>
@@ -810,7 +811,10 @@
             <h2 id="heading-crypto" class="card-title">24/7 Crypto Turnover + Kalman</h2>
             <span class="badge badge-crypto">20% SLEEVE</span>
           </div>
-          <span id="crypto-updated" class="card-meta mono">—</span>
+          <div class="controls-bar" style="gap:8px;">
+            <button id="btn-card-hold-crypto" type="button" class="btn btn-xs" aria-pressed="false" title="Hold all crypto trades (freezes crypto buys &amp; sells)">✋ Hold Crypto: OFF</button>
+            <span id="crypto-updated" class="card-meta mono">—</span>
+          </div>
         </div>
         <div class="card-body">
           <div id="crypto-summary" class="summary-pills"></div>
@@ -1140,7 +1144,7 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261219d"></script>
-  <script type="module" src="./js/sidebar.js?v=20261219d"></script>
+  <script type="module" src="./js/app.js?v=20261226a"></script>
+  <script type="module" src="./js/sidebar.js?v=20261226a"></script>
 </body>
 </html>

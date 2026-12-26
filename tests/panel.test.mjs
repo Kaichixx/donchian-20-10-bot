@@ -1034,7 +1034,7 @@ test("Execution Terminal DOM IDs and v11 service worker contract match", () => {
   const swSrc = readFileSync(resolve(ROOT, "docs/sw.js"), "utf8");
   const appSrc = readFileSync(resolve(ROOT, "docs/js/app.js"), "utf8");
   assert.ok(swSrc.includes("t-core-hud-v11"));
-  assert.ok(indexHtml.includes("?v=20261219d"));
+  assert.ok(indexHtml.includes("?v=20261226a"));
   assert.equal(/<(script|link)[^>]+https?:\/\//i.test(indexHtml), false);
 
   for (const id of [
@@ -1743,7 +1743,7 @@ test("AI telemetry summary, speech helpers, ticket parser, and thread renderer w
 test("Command sidebar nav targets and option proxies resolve to real HUD elements", async () => {
   const { SIDEBAR_NAV, SIDEBAR_ACTIONS, renderSidebarHtml } = await import("../docs/js/sidebar.js");
   const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
-  assert.ok(indexHtml.includes('src="./js/sidebar.js?v=20261219d"'));
+  assert.ok(indexHtml.includes('src="./js/sidebar.js?v=20261226a"'));
   assert.ok(SIDEBAR_NAV.length >= 10);
   for (const n of SIDEBAR_NAV) {
     if (n.target.startsWith("#")) {
@@ -1957,4 +1957,15 @@ test("Jarvis AI Copilot reads live briefing.vix.value/regime, ranked_entries, an
   assert.ok(briefReply.includes("20.4"));
   assert.ok(briefReply.includes("STRESS"));
 });
+
+test("Hold Crypto Trades buttons and HOLD_CRYPTO_TRADES variable sync contract", () => {
+  const indexHtml = readFileSync(resolve(ROOT, "docs/index.html"), "utf8");
+  const appJs = readFileSync(resolve(ROOT, "docs/js/app.js"), "utf8");
+  assert.ok(indexHtml.includes('id="btn-hold-crypto"'), "docs/index.html must include #btn-hold-crypto");
+  assert.ok(indexHtml.includes('id="btn-card-hold-crypto"'), "docs/index.html must include #btn-card-hold-crypto");
+  assert.ok(appJs.includes("HOLD_CRYPTO_TRADES"), "docs/js/app.js must sync HOLD_CRYPTO_TRADES");
+  assert.ok(appJs.includes("toggleHoldCryptoTrades"), "docs/js/app.js must define toggleHoldCryptoTrades");
+  assert.ok(appJs.includes("CRYPTO HELD (NO TRADES)"), "docs/js/app.js must display hold pill on Crypto card");
+});
+
 

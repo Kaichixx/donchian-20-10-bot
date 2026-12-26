@@ -10,17 +10,17 @@ import {
   generateDemoBars,
   getDemoSnapshot,
   isCryptoSymbol,
-} from "./alpaca.js?v=20261219d";
-import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261219d";
+} from "./alpaca.js?v=20261226a";
+import { computeChartMetrics, renderEquityCurveSvg } from "./chart.js?v=20261226a";
 import {
   formatBarReadoutHtml,
   renderCandlestickChartSvg,
-} from "./live_chart.js?v=20261219d";
+} from "./live_chart.js?v=20261226a";
 import {
   GitHubActionsClient,
   summarizeBotHeartbeats,
   WORKFLOW_FILES,
-} from "./github_api.js?v=20261219d";
+} from "./github_api.js?v=20261226a";
 import {
   appendAuditEntry,
   attributePositions,
@@ -67,7 +67,7 @@ import {
   saveTheme,
   saveTradeNote,
   STORAGE_KEYS,
-} from "./state.js?v=20261219d";
+} from "./state.js?v=20261226a";
 import {
   renderAgentCouncilHtml,
   renderBotOrchestrationHtml,
@@ -76,7 +76,7 @@ import {
   renderMeanRevRowsHtml,
   renderOrdersHtml,
   renderPositionsHtml,
-} from "./ui.js?v=20261219d";
+} from "./ui.js?v=20261226a";
 import {
   renderActivityMatrixHtml,
   renderCryptoRadarRowsHtml,
@@ -86,7 +86,7 @@ import {
   renderKalmanChartSvg,
   renderTickerTapeHtml,
   renderTurnoverRankerHtml,
-} from "./quant_ui.js?v=20261219d";
+} from "./quant_ui.js?v=20261226a";
 import {
   renderCalibrationHtml,
   renderResearchLibraryHtml,
@@ -94,7 +94,7 @@ import {
   renderSleevePerformanceHtml,
   renderTradeJournalHtml,
   renderWalkForwardHeatmapHtml,
-} from "./evidence_ui.js?v=20261219d";
+} from "./evidence_ui.js?v=20261226a";
 import {
   AI_PROVIDERS,
   AI_QUICK_PROMPTS,
@@ -105,7 +105,7 @@ import {
   detectSpeechLang,
   prepareTextForSpeech,
   renderAiMessagesHtml,
-} from "./ai_assistant.js?v=20261219d";
+} from "./ai_assistant.js?v=20261226a";
 
 const controlGuard = createControlGuard();
 
@@ -139,6 +139,7 @@ const DEFAULT_GUARDRAILS = {
   councilProvider: "gemini",
   councilAgentModel: "gemini-4-hydrogen",
   councilJudgeModel: "gemini-3.8-flash",
+  holdCryptoTrades: false,
   pausedBots: {
     turbo_margin: false,
     crypto_turnover: false,
@@ -647,9 +648,14 @@ function renderCryptoCard() {
   }
 
   const sum = data.summary || {};
+  const cryptoHeld = Boolean(state.riskConfig?.holdCryptoTrades || data.crypto_hold);
   if (updatedEl) updatedEl.textContent = formatTimestampTR(data.updated_at);
   if (summaryEl) {
+    const holdPill = cryptoHeld
+      ? `<span class="summary-pill"><strong class="mono" style="color:#fcd34d;">🛡 CRYPTO HELD (NO TRADES)</strong></span>`
+      : "";
     summaryEl.innerHTML = `
+      ${holdPill}
       <span class="summary-pill">Pairs: <strong class="mono">${escapeHtml(String(sum.total_tickers ?? 0))}</strong></span>
       <span class="summary-pill">Bull &gt;50EMA: <strong class="mono pos">${escapeHtml(String(sum.bull_regime_count ?? 0))}</strong></span>
       <span class="summary-pill">BUY: <strong class="mono pos">${escapeHtml(String(sum.buy_signals ?? 0))}</strong></span>
@@ -1034,11 +1040,66 @@ function buildRiskEnvMap() {
     BOT_PAUSED_DONCHIAN: paused.donchian ? "true" : "false",
     BOT_PAUSED_MEANREV: paused.mean_reversion ? "true" : "false",
     BOT_PAUSED_COUNCIL: paused.council ? "true" : "false",
+    HOLD_CRYPTO_TRADES: cfg.holdCryptoTrades ? "true" : "false",
     COUNCIL_PROVIDER: String(cfg.councilProvider || "gemini").toLowerCase(),
     COUNCIL_RESEARCH_MODEL: String(cfg.councilAgentModel || "gemini-4-hydrogen").trim(),
     COUNCIL_AGENT_MODEL: String(cfg.councilAgentModel || "gemini-4-hydrogen").trim(),
     COUNCIL_JUDGE_MODEL: String(cfg.councilJudgeModel || "gemini-3.8-flash").trim(),
   };
+}
+
+function renderHoldCryptoButtons() {
+  const held = Boolean(state.riskConfig?.holdCryptoTrades);
+  const label = held ? "🛡 Holding Crypto: ON" : "✋ Hold Crypto: OFF";
+  for (const id of ["btn-hold-crypto", "btn-card-hold-crypto"]) {
+    const btn = el(id);
+    if (!btn) continue;
+    btn.textContent = label;
+    btn.setAttribute("aria-pressed", held ? "true" : "false");
+    btn.classList.toggle("btn-warning", held);
+  }
+}
+
+async function toggleHoldCryptoTrades() {
+  const next = !Boolean(state.riskConfig?.holdCryptoTrades);
+  state.riskConfig.holdCryptoTrades = next;
+  saveRiskConfig();
+  renderHoldCryptoButtons();
+  renderCryptoCard();
+
+  if (state.githubClient?.hasToken?.()) {
+    try {
+      await state.githubClient.upsertRepoVariable("HOLD_CRYPTO_TRADES", next ? "true" : "false");
+      recordAudit(
+        "hold_crypto_trades",
+        "CRYPTO",
+        "ok",
+        next ? "Set HOLD_CRYPTO_TRADES=true on GitHub" : "Set HOLD_CRYPTO_TRADES=false on GitHub"
+      );
+      showBanner(
+        next
+          ? "Crypto trades ON HOLD in GitHub Actions (holding existing coins, no buys/sells)."
+          : "Crypto hold released in GitHub Actions.",
+        "success"
+      );
+    } catch (err) {
+      recordAudit("hold_crypto_trades", "CRYPTO", "error", err?.message || "Sync failed");
+      showBanner(err?.message || "Failed to sync HOLD_CRYPTO_TRADES to GitHub.", "error");
+    }
+  } else {
+    recordAudit(
+      "hold_crypto_trades",
+      "CRYPTO",
+      "local",
+      next ? "Hold Crypto enabled locally (no GitHub PAT)" : "Hold Crypto disabled locally (no GitHub PAT)"
+    );
+    showBanner(
+      next
+        ? "Crypto trades set to HOLD locally — add GitHub PAT in ⚙ GitHub Sync or set HOLD_CRYPTO_TRADES=true in GitHub Variables to sync bots."
+        : "Crypto hold released locally — add GitHub PAT in ⚙ GitHub Sync to sync bots.",
+      "info"
+    );
+  }
 }
 
 function applyPulledVars(varMap = {}) {
@@ -1092,6 +1153,9 @@ function applyPulledVars(varMap = {}) {
     cfg.councilJudgeModel = String(varMap.COUNCIL_JUDGE_MODEL).trim();
   }
   const parseBool = (v) => ["1", "true", "yes", "on"].includes(String(v || "").trim().toLowerCase());
+  if (varMap.HOLD_CRYPTO_TRADES !== undefined) {
+    cfg.holdCryptoTrades = parseBool(varMap.HOLD_CRYPTO_TRADES);
+  }
   cfg.pausedBots = {
     turbo_margin: varMap.BOT_PAUSED_TURBO !== undefined ? parseBool(varMap.BOT_PAUSED_TURBO) : Boolean(cfg.pausedBots?.turbo_margin),
     crypto_turnover: varMap.BOT_PAUSED_CRYPTO !== undefined ? parseBool(varMap.BOT_PAUSED_CRYPTO) : Boolean(cfg.pausedBots?.crypto_turnover),
@@ -1102,6 +1166,8 @@ function applyPulledVars(varMap = {}) {
   cfg.preset = "custom";
   saveRiskConfig();
   renderRiskPressurePanel();
+  renderHoldCryptoButtons();
+  renderCryptoCard();
   renderBotOrchestration();
   renderAgentCouncil();
   renderRiskDashboard();
@@ -1695,6 +1761,8 @@ function renderRiskPressurePanel() {
   el("risk-presets")
     ?.querySelectorAll("button[data-preset]")
     .forEach((b) => b.classList.toggle("active", b.getAttribute("data-preset") === cfg.preset));
+
+  renderHoldCryptoButtons();
 }
 
 function saveRiskConfig() {
@@ -1728,6 +1796,7 @@ function loadRiskConfig() {
         donchianAllocPct: Math.max(0, Math.min(100, safeFloat(parsed.donchianAllocPct, 50))),
         meanrevAllocPct: Math.max(0, Math.min(100, safeFloat(parsed.meanrevAllocPct, 30))),
         cryptoAllocPct: Math.max(0, Math.min(100, safeFloat(parsed.cryptoAllocPct, 40))),
+        holdCryptoTrades: Boolean(parsed.holdCryptoTrades),
         pausedBots: {
           ...DEFAULT_GUARDRAILS.pausedBots,
           ...(parsed.pausedBots && typeof parsed.pausedBots === "object" ? parsed.pausedBots : {}),
@@ -1971,6 +2040,9 @@ function bindEvents() {
       },
     });
   });
+
+  el("btn-hold-crypto")?.addEventListener("click", () => toggleHoldCryptoTrades());
+  el("btn-card-hold-crypto")?.addEventListener("click", () => toggleHoldCryptoTrades());
 
   el("btn-connect-keys")?.addEventListener("click", () => openKeysModal(state.activeAccount));
   el("btn-close-keys-modal")?.addEventListener("click", closeKeysModal);
@@ -4220,6 +4292,7 @@ function init() {
 
   updateModeAndControlUi();
   renderRiskPressurePanel();
+  renderHoldCryptoButtons();
   renderBotOrchestration();
   renderRiskDashboard();
   renderEvidenceSuite();

@@ -309,8 +309,22 @@ def run_bot(
 
     trace_entries: list[dict[str, Any]] = []
     actions_taken: list[str] = []
+    crypto_held = common.is_crypto_trades_held()
 
-    if not dry_run:
+    if not dry_run and crypto_held:
+        print("[CRYPTO HOLD] HOLD_CRYPTO_TRADES=true; holding existing crypto positions and skipping all crypto buys/sells.")
+        trace_entries.append(
+            quant_engine.make_trace_entry(
+                bot=BOT_ID,
+                symbol="CRYPTO",
+                action="CRYPTO_HOLD",
+                score_bps_per_hr=0.0,
+                p_kalman=0.5,
+                reason="HOLD_CRYPTO_TRADES=true; holding all crypto positions (no buys or sells)",
+                timestamp=now_iso,
+            )
+        )
+    elif not dry_run:
         account = client.get_account()
         positions = client.get_positions()
         orders = client.get_orders(status="all", limit=500, direction="desc")
@@ -577,6 +591,7 @@ def run_bot(
         "updated_at": now_iso,
         "mode": mode_label,
         "allocation_pct": round(sleeve_pct * 100),
+        "crypto_hold": crypto_held,
         "summary": {
             "total_tickers": len(public_tickers),
             "bull_regime_count": bull_count,

@@ -1015,6 +1015,12 @@ def execute_council_decisions(
             results.append(rec)
             continue
 
+        if is_crypto and common.is_crypto_trades_held():
+            rec["execution_status"] = "BLOCKED_CRYPTO_HOLD"
+            rec["note"] = "HOLD_CRYPTO_TRADES is active; holding existing crypto positions and blocking crypto trades."
+            results.append(rec)
+            continue
+
         if sym_key in held_keys:
             rec["execution_status"] = "SKIPPED_ALREADY_HELD"
             rec["note"] = "Position already open on COUNCIL account."

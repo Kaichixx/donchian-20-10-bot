@@ -270,6 +270,7 @@ jobs:
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.95' }}
           BOT_PAUSED_CRYPTO: ${{ vars.BOT_PAUSED_CRYPTO || 'false' }}
+          HOLD_CRYPTO_TRADES: ${{ vars.HOLD_CRYPTO_TRADES || 'false' }}
           MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
           MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
           MAX_PORTFOLIO_HEAT_PCT: ${{ vars.MAX_PORTFOLIO_HEAT_PCT || '0' }}
@@ -296,6 +297,7 @@ jobs:
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY_KAI }}
           CRYPTO_ALLOC_PCT: ${{ vars.CRYPTO_ALLOC_PCT || '0.95' }}
           BOT_PAUSED_CRYPTO: ${{ vars.BOT_PAUSED_CRYPTO || 'false' }}
+          HOLD_CRYPTO_TRADES: ${{ vars.HOLD_CRYPTO_TRADES || 'false' }}
           MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
           MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
           MAX_PORTFOLIO_HEAT_PCT: ${{ vars.MAX_PORTFOLIO_HEAT_PCT || '0' }}

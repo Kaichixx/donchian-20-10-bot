@@ -64,6 +64,7 @@ jobs:
           COUNCIL_AGENT_MODEL: ${{ vars.COUNCIL_AGENT_MODEL || 'gemini-4-hydrogen' }}
           COUNCIL_JUDGE_MODEL: ${{ vars.COUNCIL_JUDGE_MODEL || 'gemini-3.8-flash' }}
           BOT_PAUSED_COUNCIL: ${{ vars.BOT_PAUSED_COUNCIL || 'false' }}
+          HOLD_CRYPTO_TRADES: ${{ vars.HOLD_CRYPTO_TRADES || 'false' }}
           COUNCIL_RISK_PER_TRADE_PCT: ${{ vars.COUNCIL_RISK_PER_TRADE_PCT || '1.0' }}
           COUNCIL_MAX_SLOT_PCT: ${{ vars.COUNCIL_MAX_SLOT_PCT || '0.20' }}
           MAX_OPEN_POSITIONS: ${{ vars.COUNCIL_MAX_POSITIONS || '8' }}

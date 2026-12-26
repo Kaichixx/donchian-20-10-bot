@@ -926,6 +926,11 @@ def check_data_freshness(
     return {"fresh": True, "age_minutes": round(age_min, 1), "reason": "OK"}
 
 
+def is_crypto_trades_held() -> bool:
+    """Return True when HOLD_CRYPTO_TRADES is enabled to freeze all crypto buys and sells."""
+    return _is_truthy_env("HOLD_CRYPTO_TRADES")
+
+
 def check_entry_guardrails(
     account: dict[str, Any],
     positions: list[dict[str, Any]],
@@ -938,13 +943,14 @@ def check_entry_guardrails(
 ) -> dict[str, Any]:
     """
     Evaluate global and per-sleeve entry guardrails before submitting new trades:
-      1. Per-sleeve kill switch (`BOT_PAUSED_*`)
-      2. Stale-data guard (`STALE_DATA_MAX_MINUTES`)
-      3. Daily Loss Circuit Breaker (`MAX_DAILY_LOSS_PCT`)
-      4. Portfolio Heat cap (`MAX_PORTFOLIO_HEAT_PCT`)
-      5. Per-sleeve exposure cap (`MAX_SLEEVE_EXPOSURE_PCT`)
-      6. Hard Cap on Simultaneous Open Positions (`MAX_OPEN_POSITIONS`)
-      7. Ticker Blacklist (`TICKER_BLACKLIST`), risk budget & drawdown scale
+      1. Crypto Hold freeze (`HOLD_CRYPTO_TRADES`)
+      2. Per-sleeve kill switch (`BOT_PAUSED_*`)
+      3. Stale-data guard (`STALE_DATA_MAX_MINUTES`)
+      4. Daily Loss Circuit Breaker (`MAX_DAILY_LOSS_PCT`)
+      5. Portfolio Heat cap (`MAX_PORTFOLIO_HEAT_PCT`)
+      6. Per-sleeve exposure cap (`MAX_SLEEVE_EXPOSURE_PCT`)
+      7. Hard Cap on Simultaneous Open Positions (`MAX_OPEN_POSITIONS`)
+      8. Ticker Blacklist (`TICKER_BLACKLIST`), risk budget & drawdown scale
     """
     clean_bot = str(bot_id or "").strip().lower()
     pause_vars = {f"BOT_PAUSED_{clean_bot.upper()}"}
@@ -988,6 +994,14 @@ def check_entry_guardrails(
         "portfolio_heat_pct": round(heat_pct, 2),
         "max_portfolio_heat_pct": round(max_heat_pct, 2),
     }
+
+    if clean_bot == "crypto_turnover" and is_crypto_trades_held():
+        return {
+            "allowed": False,
+            "reason": "Crypto trades on HOLD (HOLD_CRYPTO_TRADES=true)",
+            "action": "CRYPTO_HOLD",
+            **base_meta,
+        }
 
     for pvar in sorted(pause_vars):
         if _is_truthy_env(pvar):
