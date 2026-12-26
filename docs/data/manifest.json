@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-25T23:34:41Z",
+  "updated_at": "2026-12-26T00:00:03Z",
   "bots": [
     {
       "id": "turbo_margin",
@@ -47,10 +47,10 @@
       "name": "7-Agent AI Council",
       "type": "agent_council",
       "data_file": "data/bots/council.json",
-      "updated_at": "2026-12-25T22:00:32Z",
+      "updated_at": "2026-12-25T23:56:52Z",
       "status": "ok",
       "summary": {
-        "proposals_count": 2,
+        "proposals_count": 6,
         "approved_count": 1,
         "executed_count": 0,
         "regime": "RISK_ON",
