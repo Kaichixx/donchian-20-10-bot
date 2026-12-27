@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-26T19:58:59Z",
+  "updated_at": "2026-12-27T20:28:38Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,7 +69,7 @@
     }
   ],
   "summary": {
-    "proposals_count": 3,
+    "proposals_count": 4,
     "approved_count": 1,
     "executed_count": 0,
     "regime": "RISK_ON",
@@ -78,27 +78,28 @@
     "allowed_symbols_count": 6
   },
   "research_brief": {
-    "model": "gemini-3.5-flash-lite",
+    "model": "gemini-3.8-flash",
     "status": "ok",
     "regime": "RISK_ON",
-    "summary": "Markets reflect low implied volatility with a calming VIX backdrop (14.82), pushing equities and major crypto assets higher heading into the holiday weekend. Breadth remains constructive while mega-cap tech and crypto holdings exhibit solid multi-day performance.",
+    "summary": "Low implied volatility (VIX at 14.82, down 5.5%) combined with broad holiday drift is driving sustained upside momentum across equities and major cryptos. While equity markets are closed, extreme short-term overbought signals (RSI2 > 90 across mega-caps and SPY) warn of potential mean reversion, whereas active crypto assets (BTC, ETH) exhibit solid trend continuation above key moving averages with rising participation.",
     "key_themes": [
-      "Low implied volatility environment supporting trend continuation",
-      "Santa Claus rally expectations keeping equities buoyant",
-      "Crypto resilience with strong 5-day gains in BTC and ETH"
+      "Holiday liquidity lull accompanied by VIX suppression to 14.82",
+      "Extreme short-term overbought technical conditions across US mega-cap equities",
+      "Crypto trend continuation led by BTC reclamation above $50k and elevated ETH relative volume",
+      "Semiconductor divergence lagging broad equity strength (SMH, AMD weak)"
     ],
     "top_opportunities": [
-      "BTC/USD",
       "ETH/USD",
-      "META"
+      "SOL/USD",
+      "LINK/USD"
     ],
     "key_risks": [
-      "Extended short-term RSI levels in multiple equity instruments signaling overbought conditions",
-      "Macro strategist warnings regarding potential sharp pullbacks",
-      "Low holiday volume prone to sudden liquidity gaps"
+      "Severe mean-reversion risk in overbought mega-caps (AAPL, MSFT, AMZN RSI2 > 95)",
+      "Divergence in market breadth and semiconductors (SMH below SMA200 and EMA50)",
+      "Thin holiday trading volume susceptible to abrupt liquidity air-pockets"
     ],
-    "crypto_outlook": "Constructive short-term momentum led by robust 5-day gains in Bitcoin and Ethereum, with strong volume support keeping the bias skewed to the upside.",
-    "equity_outlook": "Positive near-term technical structure supported by low volatility and firm upward price action across major tech names like META and PLTR, despite overbought short-term indicators."
+    "crypto_outlook": "Bullish continuation. BTC holding decisively above $50,000 and EMA50/SMA200 with maximum closing strength (IBS 1.0). ETH exhibits strong relative volume (1.36 RVOL) and solid momentum. Layer-1 and DeFi beta (SOL, LINK) p",
+    "equity_outlook": "Short-term extended despite broad structural health. SPY and QQQ maintain medium-term upward trajectory, but short-term indicators show severe exhaustion with near-100 RSI2 and low volume. Expect consolidation or a minor"
   },
   "agent_reports": [
     {
@@ -107,18 +108,18 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "BULLISH",
-      "note": "Crypto momentum is solid with high relative volume in BTC and ETH supporting trend continuation.",
+      "note": "Crypto trend continuation remains robust, led by ETH/USD with strong relative volume and clear moving average alignment.",
       "proposals": [
         {
           "agent_id": "trend_hunter",
-          "symbol": "BTC/USD",
+          "symbol": "ETH/USD",
           "side": "buy",
           "conviction": "HIGH",
-          "confidence_pct": 72.0,
+          "confidence_pct": 75.0,
           "stop_atr_mult": 2.0,
           "tp_atr_mult": 3.5,
-          "thesis": "BTC/USD exhibits strong multi-horizon momentum, high RVOL, and trades cleanly above both the 200 SMA and 50 EMA.",
-          "risk_note": "Short-term holiday liquidity gaps could trigger temporary volatility spikes."
+          "thesis": "ETH/USD shows strong multi-horizon momentum, high relative volume (1.36 RVOL), maximum closing strength (IBS 1.0), and trades cleanly above both the 200 SMA and 50 EMA.",
+          "risk_note": "Holiday liquidity conditions could introduce short-term choppy price action or minor pullbacks."
         }
       ]
     },
@@ -128,7 +129,7 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "No allowed symbols meet the strict mean-reversion criteria of extreme RSI(2) or IBS stretch within the current constructive trend.",
+      "note": "No clean mean-reversion setup with extreme RSI(2) or IBS stretch presents itself among the allowed crypto symbols.",
       "proposals": []
     },
     {
@@ -137,18 +138,29 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "BULLISH",
-      "note": "Constructive crypto momentum supports further upside continuation in major digital assets.",
+      "note": "Crypto momentum remains robust with BTC holding above key moving averages and ETH exhibiting strong relative volume.",
       "proposals": [
         {
           "agent_id": "crypto_momentum",
           "symbol": "ETH/USD",
           "side": "buy",
-          "conviction": "MEDIUM",
-          "confidence_pct": 72.0,
+          "conviction": "HIGH",
+          "confidence_pct": 75.0,
           "stop_atr_mult": 2.0,
           "tp_atr_mult": 3.5,
-          "thesis": "ETH/USD exhibits strong 5-day gains and positive volume trends, aligning with overall digital asset rotation.",
-          "risk_note": "Watch for holiday volume reduction leading to potential short-term choppy price action."
+          "thesis": "ETH/USD shows strong relative volume (1.36 RVOL) and solid trend continuation above both EMA50 and SMA200 with maximum closing strength (IBS 1.0).",
+          "risk_note": "Thin holiday liquidity could cause short-term volatility spikes or false breakouts."
+        },
+        {
+          "agent_id": "crypto_momentum",
+          "symbol": "BTC/USD",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 68.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.0,
+          "thesis": "BTC has reclaimed the $50k milestone with high closing strength (IBS 1.0) and sustained upside momentum under calm volatility regimes.",
+          "risk_note": "RSI2 is extremely overbought at 90.9, warning of potential minor mean-reversion pullbacks."
         }
       ]
     },
@@ -158,28 +170,28 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "BULLISH",
-      "note": "Crypto momentum remains robust with solid multi-day gains, supporting continued upside in major digital assets despite holiday conditions.",
+      "note": "Crypto markets exhibit clean trend continuation with robust relative volume on ETH, providing tradable opportunities while equities remain closed.",
       "proposals": [
         {
           "agent_id": "macro_catalyst",
-          "symbol": "BTC/USD",
+          "symbol": "ETH/USD",
           "side": "buy",
-          "conviction": "MEDIUM",
-          "confidence_pct": 65.0,
+          "conviction": "HIGH",
+          "confidence_pct": 72.0,
           "stop_atr_mult": 2.0,
           "tp_atr_mult": 3.5,
-          "thesis": "Bitcoin demonstrates strong 5-day momentum with supportive volume, aligning with the constructive short-term crypto outlook.",
-          "risk_note": "Extended holiday trading periods can feature reduced liquidity and sharp localized corrections."
+          "thesis": "ETH/USD shows strong momentum, maximum closing strength (IBS 1.0), and elevated relative volume (1.36 RVOL) supporting continued upside above moving averages.",
+          "risk_note": "Broader crypto market sensitivity to weekend liquidity dips and sudden trend reversals."
         }
       ]
     },
     {
       "id": "contrarian_skeptic",
       "name": "Contrarian / Red-Team Skeptic",
-      "model": "gemini-3.5-flash-lite",
+      "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Extreme short-term RSI levels across major equities and low holiday liquidity present high risks of a sharp reversal.",
+      "note": "Consensus risk-on optimism ignores severe short-term overbought exhaustion (RSI2 > 90) across mega-cap equities and BTC/USD in thin holiday liquidity, warranting caution rather than chasing extended breakouts.",
       "proposals": []
     }
   ],
@@ -187,29 +199,30 @@
     "model": "gemini-3.5-flash-lite",
     "status": "ok",
     "portfolio_stance": "SELECTIVE",
-    "verdict_summary": "We maintain a selective stance given existing exposure to crypto holdings and low holiday liquidity risks. BTC/USD is approved as the highest-edge trend continuation trade backed by strong volume, while ETH/USD is rejected to avoid over-concentration in correlated crypto assets given existing sizeable portfolios in BTC and ETH.",
+    "verdict_summary": "We maintain a selective stance given the holiday liquidity lull and high RSI2 overbought signals across assets. Existing holdings already feature substantial long crypto exposure (BTC, ETH, LINK). We approve ETH/USD to capture robust relative volume and trend continuation while rejecting BTC/USD due to existing heavy exposure and high RSI2 overbought warnings.",
     "decisions": [
       {
-        "symbol": "BTC/USD",
+        "symbol": "ETH/USD",
         "side": "buy",
         "verdict": "APPROVE",
-        "confidence_pct": 72.0,
+        "confidence_pct": 75.0,
         "stop_atr_mult": 2.0,
         "tp_atr_mult": 3.5,
-        "rationale": "Strong multi-horizon momentum, high relative volume, and clean structure above key moving averages align with the RISK_ON regime.",
+        "rationale": "High relative volume (1.36 RVOL), maximum closing strength (IBS 1.0), and clean trend continuation above EMA50/SMA200 support this high-edge setup despite holiday thinness.",
         "proposed_by": [
           "trend_hunter",
+          "crypto_momentum",
           "macro_catalyst"
         ]
       },
       {
-        "symbol": "ETH/USD",
+        "symbol": "BTC/USD",
         "side": "buy",
         "verdict": "REJECT",
-        "confidence_pct": 72.0,
+        "confidence_pct": 68.0,
         "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.5,
-        "rationale": "Rejected to prevent excessive correlation and portfolio concentration, as the portfolio already holds a significant long position in ETHUSD.",
+        "tp_atr_mult": 3.0,
+        "rationale": "Rejected due to portfolio crowding (BTCUSD already constitutes 20.8% weight) and extreme short-term overbought conditions (RSI2 > 90) posing mean-reversion risks.",
         "proposed_by": [
           "crypto_momentum"
         ]
@@ -218,7 +231,7 @@
   },
   "execution_results": [
     {
-      "symbol": "BTC/USD",
+      "symbol": "ETH/USD",
       "side": "buy",
       "verdict": "APPROVE",
       "execution_status": "BLOCKED_CRYPTO_HOLD",
@@ -226,11 +239,11 @@
       "planned_notional_pct": 0.0
     },
     {
-      "symbol": "ETH/USD",
+      "symbol": "BTC/USD",
       "side": "buy",
       "verdict": "REJECT",
       "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Rejected to prevent excessive correlation and portfolio concentration, as the portfolio already holds a significant long position in ETHUSD.",
+      "note": "Rejected due to portfolio crowding (BTCUSD already constitutes 20.8% weight) and extreme short-term overbought conditions (RSI2 > 90) posing mean-reversion risks.",
       "planned_notional_pct": 0.0
     }
   ]
