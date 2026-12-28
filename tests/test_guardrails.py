@@ -90,6 +90,7 @@ def test_check_entry_guardrails_max_open_positions(monkeypatch: pytest.MonkeyPat
 def test_hold_crypto_trades_freezes_crypto_buys_and_sells(monkeypatch: pytest.MonkeyPatch, tmp_path):
     import numpy as np
     import pandas as pd
+
     from bot import agent_council, crypto_turnover_bot
 
     monkeypatch.setenv("HOLD_CRYPTO_TRADES", "true")
