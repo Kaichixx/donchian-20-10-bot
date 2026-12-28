@@ -50,6 +50,7 @@ jobs:
           TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.5' }}
           TURBO_MAX_SLOT_PCT: ${{ vars.TURBO_MAX_SLOT_PCT || '0.35' }}
           BOT_PAUSED_TURBO: ${{ vars.BOT_PAUSED_TURBO || 'false' }}
+          EVENT_SHOCK_OVERRIDES: ${{ vars.EVENT_SHOCK_OVERRIDES || '' }}
           MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
           MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
           MAX_PORTFOLIO_HEAT_PCT: ${{ vars.MAX_PORTFOLIO_HEAT_PCT || '0' }}
@@ -74,6 +75,7 @@ jobs:
           TURBO_MAX_LEVERAGE: ${{ vars.TURBO_MAX_LEVERAGE || '3.5' }}
           TURBO_MAX_SLOT_PCT: ${{ vars.TURBO_MAX_SLOT_PCT || '0.35' }}
           BOT_PAUSED_TURBO: ${{ vars.BOT_PAUSED_TURBO || 'false' }}
+          EVENT_SHOCK_OVERRIDES: ${{ vars.EVENT_SHOCK_OVERRIDES || '' }}
           MAX_DAILY_LOSS_PCT: ${{ vars.MAX_DAILY_LOSS_PCT || '0' }}
           MAX_OPEN_POSITIONS: ${{ vars.MAX_OPEN_POSITIONS || '0' }}
           MAX_PORTFOLIO_HEAT_PCT: ${{ vars.MAX_PORTFOLIO_HEAT_PCT || '0' }}
