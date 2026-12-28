@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +86,130 @@ def kalman_filter_logit(
     return out
 
 
+def load_event_shock_overrides() -> dict[str, float]:
+    """
+    Load optional manual event-shock overrides from `EVENT_SHOCK_OVERRIDES` env var.
+    Example JSON: {"NVDA": -0.80, "TSLA": -0.50}
+    Values are clamped to [-1.0, 1.0]. Returns {} on empty or invalid JSON.
+    """
+    raw = os.getenv("EVENT_SHOCK_OVERRIDES", "").strip()
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except (ValueError, TypeError):
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    out: dict[str, float] = {}
+    for key, val in parsed.items():
+        sym = str(key or "").strip().upper()
+        if not sym:
+            continue
+        try:
+            num = float(val)
+        except (ValueError, TypeError):
+            continue
+        if math.isfinite(num):
+            out[sym] = round(_clamp(num, -1.0, 1.0), 4)
+    return out
+
+
+def compute_event_shock(
+    close_series: pd.Series | list[float] | np.ndarray,
+    volume_series: pd.Series | list[float] | np.ndarray | None = None,
+    *,
+    symbol: str = "",
+    manual_shock: float | None = None,
+    jump_z_threshold: float = 2.5,
+) -> dict[str, Any]:
+    """
+    Quantify unpredictable / idiosyncratic event-shock risk ("black swan / scandal shock"):
+    - Detects sudden price-return jumps (|ret_z| >= jump_z_threshold) weighted by relative volume.
+    - Measures historical jump frequency and excess kurtosis over the last 60 returns
+      to penalize repeat-crash / fat-tail tickers.
+    - Supports manual news/scandal overrides via `manual_shock` or `EVENT_SHOCK_OVERRIDES`.
+    """
+    closes = pd.to_numeric(pd.Series(close_series), errors="coerce").dropna().reset_index(drop=True)
+    rets = closes.pct_change().dropna()
+
+    latest_ret_z = 0.0
+    jump_freq = 0.0
+    excess_kurtosis = 0.0
+    rvol = 1.0
+    bar_shock = 0.0
+
+    if len(rets) >= 20:
+        recent_20 = rets.tail(20)
+        std_20 = float(recent_20.std(ddof=0) or 0.0)
+        if std_20 > 1e-8:
+            latest_ret_z = float(rets.iloc[-1]) / std_20
+
+        # Rolling jump z-scores over trailing 60 returns
+        tail_rets = rets.tail(60)
+        roll_std = rets.rolling(20).std(ddof=0).shift(1).reindex(tail_rets.index)
+        fallback_std = float(tail_rets.std(ddof=0) or 0.0)
+        eff_std = roll_std.fillna(fallback_std)
+        eff_std = eff_std.where(eff_std > 1e-8)
+        z_series = (tail_rets / eff_std).replace([np.inf, -np.inf], np.nan).dropna()
+        if len(z_series) > 0:
+            jump_freq = float((z_series.abs() >= float(jump_z_threshold)).mean())
+            if len(tail_rets) >= 10 and fallback_std > 1e-8:
+                m4 = float(((tail_rets - float(tail_rets.mean())) ** 4).mean())
+                kurt = (m4 / (fallback_std ** 4)) - 3.0
+                if math.isfinite(kurt):
+                    excess_kurtosis = _clamp(kurt, 0.0, 12.0)
+
+    if volume_series is not None:
+        vols = pd.to_numeric(pd.Series(volume_series), errors="coerce").dropna().reset_index(drop=True)
+        if len(vols) >= 20:
+            vol_mean = float(vols.iloc[-21:-1].mean() if len(vols) >= 21 else vols.tail(20).mean())
+            last_vol = float(vols.iloc[-1])
+            if vol_mean > 0.0 and math.isfinite(last_vol):
+                rvol = _clamp(last_vol / vol_mean, 0.0, 20.0)
+
+    if abs(latest_ret_z) >= float(jump_z_threshold):
+        vol_boost = min(1.5, math.sqrt(max(rvol, 1.0)))
+        bar_shock = _clamp((latest_ret_z / 5.0) * vol_boost, -1.0, 1.0)
+
+    resolved_manual: float | None = None
+    if manual_shock is not None and math.isfinite(float(manual_shock)):
+        resolved_manual = _clamp(float(manual_shock), -1.0, 1.0)
+    elif symbol:
+        overrides = load_event_shock_overrides()
+        sym_key = str(symbol).strip().upper()
+        if sym_key in overrides:
+            resolved_manual = overrides[sym_key]
+
+    if resolved_manual is not None:
+        event_shock = _clamp(resolved_manual + 0.25 * bar_shock, -1.0, 1.0)
+    else:
+        event_shock = bar_shock
+
+    unpredictability_score = _clamp(
+        0.45 * min(1.0, jump_freq * 8.0)
+        + 0.25 * min(1.0, excess_kurtosis / 8.0)
+        + 0.30 * abs(event_shock),
+        0.0,
+        1.0,
+    )
+    tail_risk_mult = round(1.0 + 0.75 * unpredictability_score, 4)
+    shock_size_scale = round(max(0.35, 1.0 - 0.55 * unpredictability_score), 4)
+
+    return {
+        "event_shock": round(event_shock, 4),
+        "bar_shock": round(bar_shock, 4),
+        "manual_shock": round(resolved_manual, 4) if resolved_manual is not None else None,
+        "latest_ret_z": round(latest_ret_z, 3),
+        "rvol": round(rvol, 3),
+        "jump_freq": round(jump_freq, 4),
+        "excess_kurtosis": round(excess_kurtosis, 3),
+        "unpredictability_score": round(unpredictability_score, 4),
+        "tail_risk_mult": tail_risk_mult,
+        "shock_size_scale": shock_size_scale,
+    }
+
+
 def compute_factor_ensemble(
     *,
     ref_distance_pct: float = 0.0,
@@ -93,6 +218,8 @@ def compute_factor_ensemble(
     ibs: float | None = None,
     atr_pct: float = 2.0,
     vix_level: float | None = None,
+    event_shock: float = 0.0,
+    unpredictability_score: float = 0.0,
     mode: str = "trend",
     eta: float = 0.22,
 ) -> dict[str, Any]:
@@ -152,6 +279,12 @@ def compute_factor_ensemble(
         {"name": "Volatility (ATR%)", "raw": round(f_vol, 3), "weight": 0.75},
         {"name": "Macro / VIX", "raw": round(f_macro, 3), "weight": 0.65},
     ]
+    shock_val = _clamp(event_shock, -1.0, 1.0)
+    unpred_val = _clamp(unpredictability_score, 0.0, 1.0)
+    if abs(shock_val) > 1e-9:
+        weighted_factors.append(
+            {"name": "Event / Shock", "raw": round(_clamp(shock_val * 2.0, -2.0, 2.0), 3), "weight": 1.25}
+        )
 
     total_contrib = 0.0
     votes_up = 0
@@ -194,6 +327,8 @@ def compute_factor_ensemble(
         "votes_down": votes_down,
         "total_votes": total_votes,
         "consensus_pct": round(p_up * 100.0, 1),
+        "event_shock": round(shock_val, 4),
+        "unpredictability_score": round(unpred_val, 4),
         "factors": factors_out,
     }
 
@@ -227,13 +362,15 @@ def compute_turnover_score(
     sigma_trade: float | None = None,
     sample_n: int | None = None,
     confidence_z: float = 1.28,
+    unpredictability_score: float = 0.0,
 ) -> dict[str, Any]:
     """
     Cost- & Confidence-Aware Capital-Turnover Ranker:
         total_cost = fee + slippage + spread / 2
-        EV = p * TP - (1 - p) * SL - total_cost
+        tail_mult = 1 + 0.5 * unpredictability_score
+        EV = p * TP - (1 - p) * (SL * tail_mult) - total_cost
         p_low = p - z * sqrt(p * (1 - p) / n)
-        EV_lcb = p_low * TP - (1 - p_low) * SL - total_cost
+        EV_lcb = p_low * TP - (1 - p_low) * (SL * tail_mult) - total_cost
         Score = EV / hold_hours  (and risk-adjusted bps/(hr * sigma))
 
     Skips trades whenever EV <= 0 or lower-confidence EV <= 0.
@@ -244,6 +381,9 @@ def compute_turnover_score(
     fee = max(float(fee_pct), 0.0)
     spread = max(float(spread_pct), 0.0)
     tau = max(float(hold_hours), 0.25)
+    unpred = _clamp(unpredictability_score, 0.0, 1.0)
+    tail_mult = 1.0 + 0.5 * unpred
+    sl_eff = sl * tail_mult
 
     if slippage_pct is not None:
         slip = max(float(slippage_pct), 0.0)
@@ -252,14 +392,14 @@ def compute_turnover_score(
         slip = estimate_sqrt_slippage(sig_d, order_notional, adv_dollars, impact_c=impact_c)
 
     total_cost = fee + slip + (spread * 0.5)
-    expected_edge = (p * tp) - ((1.0 - p) * sl) - total_cost
+    expected_edge = (p * tp) - ((1.0 - p) * sl_eff) - total_cost
 
     if sample_n is not None and int(sample_n) > 0:
         se = math.sqrt(p * (1.0 - p) / float(sample_n))
         p_low = _clamp(p - max(0.0, float(confidence_z)) * se, 0.01, p)
     else:
         p_low = p
-    expected_edge_lcb = (p_low * tp) - ((1.0 - p_low) * sl) - total_cost
+    expected_edge_lcb = (p_low * tp) - ((1.0 - p_low) * sl_eff) - total_cost
 
     score = expected_edge / tau
     score_bps_hr = score * 10_000.0
@@ -276,6 +416,8 @@ def compute_turnover_score(
         "slippage_pct": round(slip * 100.0, 3),
         "total_cost_pct": round(total_cost * 100.0, 3),
         "hold_hours": round(tau, 2),
+        "unpredictability_score": round(unpred, 4),
+        "tail_risk_mult": round(tail_mult, 4),
         "expected_edge_pct": round(expected_edge * 100.0, 3),
         "expected_edge_lcb_pct": round(expected_edge_lcb * 100.0, 3),
         "score": round(score, 8),
@@ -581,12 +723,13 @@ def atr_position_size(
     fractional: bool = False,
     drawdown_scale: float = 1.0,
     regime_scale: float = 1.0,
+    shock_scale: float = 1.0,
     kelly_cap_pct: float | None = None,
 ) -> dict[str, Any]:
     """
     ATR risk-based position sizing:
-        shares = (Equity * risk_per_trade * drawdown_scale * regime_scale) / (k * ATR)
-    Capped by `max_slot_dollars` (and optional `kelly_cap_pct * Equity`).
+        shares = (Equity * risk_per_trade * drawdown_scale * regime_scale * shock_scale) / (k * ATR)
+    Capped by `max_slot_dollars * shock_scale` (and optional `kelly_cap_pct * Equity`).
     """
     safe_eq = max(0.0, float(equity or 0.0))
     safe_close = max(0.0, float(close or 0.0))
@@ -604,7 +747,8 @@ def atr_position_size(
 
     dd_s = _clamp(drawdown_scale, 0.0, 2.0)
     reg_s = _clamp(regime_scale, 0.0, 2.0)
-    target_risk = safe_eq * (max(0.0, float(risk_per_trade_pct)) / 100.0) * dd_s * reg_s
+    shk_s = _clamp(shock_scale, 0.0, 1.5)
+    target_risk = safe_eq * (max(0.0, float(risk_per_trade_pct)) / 100.0) * dd_s * reg_s * shk_s
     k_mult = max(0.1, float(sl_atr_mult))
     stop_dist = max(k_mult * safe_atr, safe_close * 0.002)
 
@@ -612,7 +756,7 @@ def atr_position_size(
     capped_by = "atr_risk"
 
     if max_slot_dollars is not None:
-        slot_cap = max(0.0, float(max_slot_dollars))
+        slot_cap = max(0.0, float(max_slot_dollars)) * shk_s
         slot_shares = slot_cap / safe_close
         if slot_shares < raw_shares:
             raw_shares = slot_shares
