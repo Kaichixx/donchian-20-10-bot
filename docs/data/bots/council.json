@@ -3,9 +3,9 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-29T00:17:48Z",
-  "status": "dry_run",
-  "dry_run": true,
+  "updated_at": "2026-12-29T01:10:37Z",
+  "status": "ok",
+  "dry_run": false,
   "asset_scope": "both",
   "provider": "gemini",
   "models": {
@@ -69,45 +69,35 @@
     }
   ],
   "summary": {
-    "proposals_count": 0,
+    "proposals_count": 1,
     "approved_count": 0,
     "executed_count": 0,
-    "regime": "NEUTRAL",
+    "regime": "UNKNOWN",
     "portfolio_stance": "HOLD_CASH",
     "market_open": false,
     "allowed_symbols_count": 6
   },
   "research_brief": {
-    "model": "gemini-3.5-flash-lite",
-    "status": "ok",
-    "regime": "NEUTRAL",
-    "summary": "Market conditions reflect a calm volatility backdrop (VIX at 14.82) alongside holiday-thinned liquidity and mixed equity breadth (58.8% above 200 SMA). Major indices drift with slight downward pressure while crypto assets remain extended with high RSI levels, prompting cautious consolidation.",
-    "key_themes": [
-      "Low implied volatility and holiday-thinned liquidity",
-      "Divergent breadth in equity markets with selective leadership",
-      "Overbought crypto indicators suggesting a need for near-term consolidation"
-    ],
-    "top_opportunities": [
-      "AMZN",
-      "META",
-      "SOL/USD"
-    ],
+    "model": "gemini-4-neon",
+    "status": "error",
+    "regime": "UNKNOWN",
+    "summary": "Research agent error: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest feature",
+    "key_themes": [],
+    "top_opportunities": [],
     "key_risks": [
-      "Potential macroeconomic headwinds and lingering S&P 500 correction warnings",
-      "Overextended short-term RSI levels in crypto assets indicating pullback vulnerability",
-      "Low trading volume leading to potential whipsaw price action"
+      "Research stage failed; Judge must apply extra caution."
     ],
-    "crypto_outlook": "Crypto markets are showing signs of exhaustion following recent gains, with high RSI readings across major pairs like BTC/USD and ETH/USD, suggesting a cautious stance and potential consolidation before the next directio",
-    "equity_outlook": "Equities remain relatively resilient under a calm volatility regime, though selective momentum and breadth constraints point toward a range-bound environment heading into the year-end holiday period."
+    "crypto_outlook": "",
+    "equity_outlook": ""
   },
   "agent_reports": [
     {
       "id": "trend_hunter",
       "name": "Trend & Breakout Hunter",
-      "model": "gemini-3.5-flash-lite",
-      "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "Crypto momentum shows extreme short-term exhaustion with overextended RSI levels and low RVOL across most altcoins, advising caution.",
+      "model": "gemini-4-neon",
+      "status": "error",
+      "stance": "ERROR",
+      "note": "Agent failed: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your cod",
       "proposals": []
     },
     {
@@ -115,44 +105,78 @@
       "name": "Mean-Reversion Sniper",
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Crypto assets exhibit extremely high overbought RSI(2) levels above 95, but lack clean mean-reversion short triggers inside structural macro uptrends across the allowed basket.",
+      "stance": "DEFENSIVE",
+      "note": "Crypto assets are extremely overbought with RSI(2) readings well above 80 across the board, leaving no clean oversold mean-reversion setups within allowed symbols.",
       "proposals": []
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Crypto pairs are overextended with extreme RSI2 readings (88-98) and negative 1-day returns amid holiday-thinned liquidity, warranting patience rather than adding to existing 60% crypto exposure.",
+      "stance": "DEFENSIVE",
+      "note": "Crypto assets show overextended short-term momentum with very high RSI values, warranting a cautious defensive stance.",
       "proposals": []
     },
     {
       "id": "macro_catalyst",
       "name": "Macro & Catalyst Strategist",
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "VIX is calm at 14.82 with mixed equity breadth (58.8% above 200 SMA) in holiday-thinned liquidity, while allowed crypto assets show overextended RSI2 levels (88-98) and near-term pullback risk, leaving no clean macro edg",
+      "note": "VIX remains low and supportive of trend continuation, but mixed short-term crypto momentum suggests cautious consolidation.",
       "proposals": []
     },
     {
       "id": "contrarian_skeptic",
       "name": "Contrarian / Red-Team Skeptic",
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Crypto assets are severely overbought on RSI2 (88-98) with negative 1-day returns and holiday-thinned liquidity, leaving no clean long edge while equity hedges are unavailable in allowed_symbols.",
-      "proposals": []
+      "note": "Extreme overbought conditions across major equity indices with RSI(2) readings above 90 and complacent low volatility warn of a severe mean-reversion risk.",
+      "proposals": [
+        {
+          "agent_id": "contrarian_skeptic",
+          "symbol": "SPY",
+          "side": "short",
+          "conviction": "MEDIUM",
+          "confidence_pct": 65.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.5,
+          "thesis": "SPY exhibits an unsustainable short-term melt-up with RSI(2) touching 92.9 amidst overextended year-end sentiment and fragile breadth below the 200 SMA.",
+          "risk_note": "Extended holiday rallies can push overbought markets higher temporarily before a sharp liquidity pullback occurs."
+        }
+      ]
     }
   ],
   "judge_verdict": {
-    "model": "gemini-4-carbon",
+    "model": "gemini-3.5-flash-lite",
     "status": "ok",
     "portfolio_stance": "HOLD_CASH",
-    "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
-    "decisions": []
+    "verdict_summary": "Research brief indicates an error and all active agents suggest defensive or cautious postures due to overbought conditions. The sole proposal is for SPY, which is outside the allowed symbols. Furthermore, shorting crypto is disallowed and no valid buy proposals were generated.",
+    "decisions": [
+      {
+        "symbol": "SPY",
+        "side": "short",
+        "verdict": "REJECT",
+        "confidence_pct": 65.0,
+        "stop_atr_mult": 2.0,
+        "tp_atr_mult": 3.5,
+        "rationale": "Asset SPY is outside the allowed symbols list [BTC/USD, ETH/USD, SOL/USD, LINK/USD, AVAX/USD, DOGE/USD].",
+        "proposed_by": [
+          "contrarian_skeptic"
+        ]
+      }
+    ]
   },
-  "execution_results": []
+  "execution_results": [
+    {
+      "symbol": "SPY",
+      "side": "short",
+      "verdict": "REJECT",
+      "execution_status": "REJECTED_BY_JUDGE",
+      "note": "Asset SPY is outside the allowed symbols list [BTC/USD, ETH/USD, SOL/USD, LINK/USD, AVAX/USD, DOGE/USD].",
+      "planned_notional_pct": 0.0
+    }
+  ]
 }
