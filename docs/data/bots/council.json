@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-29T02:56:37Z",
+  "updated_at": "2026-12-29T21:34:27Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,83 +69,71 @@
     }
   ],
   "summary": {
-    "proposals_count": 1,
+    "proposals_count": 0,
     "approved_count": 0,
     "executed_count": 0,
     "regime": "NEUTRAL",
-    "portfolio_stance": "SELECTIVE",
+    "portfolio_stance": "HOLD_CASH",
     "market_open": false,
     "allowed_symbols_count": 6
   },
   "research_brief": {
-    "model": "gemini-3.5-flash-lite",
+    "model": "gemini-3.8-flash",
     "status": "ok",
     "regime": "NEUTRAL",
-    "summary": "Market conditions reflect a calm volatility backdrop (VIX at 14.82) with mixed breadth (58.8% above SMA200) ahead of the holiday period. Traditional equities remain resilient near highs, though caution persists around historical pullback warnings. Crypto assets maintain positive medium-term momentum, though active council positions show minor drawdowns in secondary holdings.",
+    "summary": "Macro environment shows low implied volatility with VIX at 14.82, but underlying market breadth remains mediocre (58.8% above SMA200) alongside holiday-thinned liquidity. Crypto markets face broad medium-term technical pressure below their 50 EMAs and 200 SMAs, while equity indices display mixed dispersion led by mega-cap divergence.",
     "key_themes": [
-      "Low implied volatility supporting asset consolidation",
-      "Mixed large-cap tech divergence with selective strength in high-momentum names",
-      "Selective crypto resilience amid subdued holiday volume"
+      "Holiday volume dry-up across risk assets leading to muted directional conviction",
+      "Semiconductor and crypto underperformance relative to core broad-market equities",
+      "Technical deterioration in digital assets with all major crypto pairs beneath 50 EMA and 200 SMA"
     ],
     "top_opportunities": [
       "BTC/USD",
       "ETH/USD"
     ],
     "key_risks": [
-      "Potential macroeconomic headwind warnings and equity valuation pullbacks",
-      "Low holiday liquidity risking sudden slippage or flash moves in crypto",
-      "Underperformance in secondary altcoin holdings"
+      "Holiday liquidity vacuums exacerbating downside slippage",
+      "Breakdown continuation across crypto positions below long-term moving averages",
+      "Semiconductor leadership erosion dragging broader equity indices lower"
     ],
-    "crypto_outlook": "Constructive medium-term trend structure with BTC and ETH holding above key long-term moving averages, though short-term consolidation and choppy volume are expected during holiday trading.",
-    "equity_outlook": "Range-bound to slightly positive tone with low volatility, though selective weakness in major index components and stretched short-term indicators suggest caution on new long setups."
+    "crypto_outlook": "Bearish-to-neutral structure as BTC, ETH, and major alts trade below both 50 EMA and 200 SMA. Volume profiles are suppressed, leaving current long positions vulnerable to continued bleed or sudden liquidation sweeps.",
+    "equity_outlook": "Consolidation regime. SPY and core mega-caps (AAPL, AMZN, MSFT) maintain baseline technical integrity, but weakness in SMH and NVDA suggests near-term upside will remain capped into the year-end close."
   },
   "agent_reports": [
     {
       "id": "trend_hunter",
       "name": "Trend & Breakout Hunter",
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-3.8-flash",
       "status": "ok",
-      "stance": "BULLISH",
-      "note": "Calm VIX (14.82) and selective crypto strength support trend continuation in ETH/USD, which shows strong multi-horizon momentum, high RVOL, and full moving-average alignment.",
-      "proposals": [
-        {
-          "agent_id": "trend_hunter",
-          "symbol": "ETH/USD",
-          "side": "buy",
-          "conviction": "HIGH",
-          "confidence_pct": 74.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "ETH/USD exhibits strong multi-horizon momentum (+0.85% 1d, +2.44% 5d, +11.1% 20d) backed by exceptional volume (RVOL 4.06) while trading above both its 200 SMA and 50 EMA.",
-          "risk_note": "Low holiday liquidity could trigger sharp intraday whipsaws; portfolio already holds a 20.2% long ETHUSD position."
-        }
-      ]
+      "stance": "DEFENSIVE",
+      "note": "All tradable allowed crypto symbols are pinned below both the 50 EMA and 200 SMA with negative momentum, offering zero valid bullish trend continuation or breakout setups.",
+      "proposals": []
     },
     {
       "id": "mean_reversion",
       "name": "Mean-Reversion Sniper",
-      "model": "gemini-3.5-flash-lite",
+      "model": "gemini-3.8-flash",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Low holiday liquidity and lack of extreme RSI(2) or IBS setups among allowed symbols warrant standing aside.",
+      "stance": "DEFENSIVE",
+      "note": "Crypto assets remain in structural downtrends below key moving averages without reaching sufficient short-term oversold extremes to justify mean-reversion longs.",
       "proposals": []
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-3.5-flash-lite",
+      "model": "gemini-3.8-flash",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Crypto market maintains constructive medium-term momentum above key supports, but holiday conditions and subdued volume dictate patience.",
+      "stance": "DEFENSIVE",
+      "note": "Crypto assets remain pinned below both 50 EMA and 200 SMA amidst holiday liquidity thinning and broad momentum deterioration, offering no favorable risk-reward long setups.",
       "proposals": []
     },
     {
       "id": "macro_catalyst",
       "name": "Macro & Catalyst Strategist",
-      "model": "gemini-3.5-flash-lite",
+      "model": "gemini-3.8-flash",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Low volatility backdrop supports selective crypto consolidation, but low holiday volume counsels caution on initiating new aggressive directional bets.",
+      "stance": "DEFENSIVE",
+      "note": "Low holiday liquidity paired with broad macro degradation below 50 EMAs across allowed crypto instruments warrants defensive posture with no new macro risk additions.",
       "proposals": []
     },
     {
@@ -154,38 +142,16 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Low liquidity and overextended short-term equity indicators (such as AMZN RSI2 at 89.6 and SPY RSI2 at 72.2) favor caution, though no direct equity short setup meets our strict parameters given holiday market closures.",
+      "note": "Strict mandate prohibits shorting crypto, and no clean equity shorts are proposed due to strict symbol allowlists, leading to a defensive stance focusing on risk mitigation.",
       "proposals": []
     }
   ],
   "judge_verdict": {
-    "model": "gemini-3.5-flash-lite",
+    "model": "gemini-4-carbon",
     "status": "ok",
-    "portfolio_stance": "SELECTIVE",
-    "verdict_summary": "Market regime is neutral with low volatility and holiday thin liquidity. Portfolio already holds substantial crypto exposure including a 20.2% long position in ETH/USD, creating crowding risk. Rejecting the single proposal from Trend Hunter to prevent over-concentration.",
-    "decisions": [
-      {
-        "symbol": "ETH/USD",
-        "side": "buy",
-        "verdict": "REJECT",
-        "confidence_pct": 74.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.5,
-        "rationale": "Portfolio already holds a 20.2% long position in ETH/USD. Adding more during low holiday liquidity conditions increases portfolio crowding and concentration risk.",
-        "proposed_by": [
-          "trend_hunter"
-        ]
-      }
-    ]
+    "portfolio_stance": "HOLD_CASH",
+    "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
+    "decisions": []
   },
-  "execution_results": [
-    {
-      "symbol": "ETH/USD",
-      "side": "buy",
-      "verdict": "REJECT",
-      "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Portfolio already holds a 20.2% long position in ETH/USD. Adding more during low holiday liquidity conditions increases portfolio crowding and concentration risk.",
-      "planned_notional_pct": 0.0
-    }
-  ]
+  "execution_results": []
 }
