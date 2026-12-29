@@ -24,7 +24,7 @@ jobs:
           python-version: '3.12'
 
       - name: Install Python dependencies
-        run: pip install -r requirements.txt pytest ruff
+        run: pip install -r requirements.txt pytest ruff pyyaml
 
       - name: Lint with ruff
         run: ruff check bot/ tests/
