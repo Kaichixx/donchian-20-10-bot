@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-30T20:53:37Z",
+  "updated_at": "2026-12-30T22:51:12Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,201 +69,153 @@
     }
   ],
   "summary": {
-    "proposals_count": 4,
-    "approved_count": 2,
-    "executed_count": 1,
+    "proposals_count": 2,
+    "approved_count": 0,
+    "executed_count": 0,
     "regime": "NEUTRAL",
     "portfolio_stance": "SELECTIVE",
-    "market_open": true,
-    "allowed_symbols_count": 20
+    "market_open": false,
+    "allowed_symbols_count": 6
   },
   "research_brief": {
     "model": "gemini-3.5-flash-lite",
     "status": "ok",
     "regime": "NEUTRAL",
-    "summary": "Market conditions reflect a quiet, holiday-thinned environment with low implied volatility (VIX at 14.82) despite a cautious macro backdrop. Breadth is mixed with 58.8% above their 200-day SMA, but major indices like SPY and QQQ sit below their key moving averages accompanied by oversold short-term RSI readings. Crypto assets are consolidating with subdued volume outside of isolated spikes, while institutional portfolios maintain core long exposure in major digital assets.",
+    "summary": "Market conditions reflect a divergence between equities experiencing subdued technical exhaustion (oversold RSI levels near 10-15 across indices) and a surging crypto complex exhibiting high relative volume and strong short-term momentum. VIX remains low at 14.82, keeping macro implied volatility calm.",
     "key_themes": [
-      "Holiday-thinned volume and low volatility backdrop",
-      "Short-term oversold conditions across major equities and crypto assets",
-      "Macro divergence between ongoing strategist caution and year-end seasonal strength hopes"
+      "Equities short-term oversold with extremely low RSI readings heading into post-holiday setups",
+      "Crypto complex showing significant volume expansion and strong upside momentum",
+      "Low implied volatility backdrop (VIX 14.82) supporting constructive trend opportunities"
     ],
     "top_opportunities": [
-      "PLTR",
-      "MSFT",
-      "BTC/USD"
+      "BTC/USD",
+      "ETH/USD"
     ],
     "key_risks": [
-      "Broader indices failing to hold key technical moving averages",
-      "Low liquidity amplifying potential year-end or post-holiday volatility spikes",
-      "Persistent downside momentum in select high-beta tech and proxy crypto equities like COIN and MSTR"
+      "Broader equity market weakness with major indices trading below 200-day SMAs",
+      "Overextended short-term RSI readings in crypto pointing to potential local consolidation",
+      "Macro bearish strategist warnings regarding potential S&P 500 pullbacks"
     ],
-    "crypto_outlook": "Crypto markets remain range-bound with depressed short-term RSI values indicating oversold conditions, though high-volume participation is currently muted. Assets like BTC and ETH are stabilizing near local supports, off",
-    "equity_outlook": "Equities are drifting in low-volume holiday trade with major benchmarks (SPY, QQQ) pressing beneath short-term moving averages while showing deeply oversold RSI readings. Select structural winners like PLTR continue to e"
+    "crypto_outlook": "Bullish short-term momentum with elevated relative volume and robust price action across majors like BTC and ETH, supporting existing long allocations.",
+    "equity_outlook": "Cautious to neutral. Major equity benchmarks and key technology leaders are exhibiting deeply oversold short-term conditions (RSI2 < 15), suggesting potential mean reversion or lingering downward pressure."
   },
   "agent_reports": [
     {
       "id": "trend_hunter",
       "name": "Trend & Breakout Hunter",
-      "model": "gemini-3.5-flash-lite",
-      "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Market environment is holiday-thinned with low volume and most assets trading below key moving averages, restricting high-conviction trend breakouts.",
-      "proposals": []
-    },
-    {
-      "id": "mean_reversion",
-      "name": "Mean-Reversion Sniper",
-      "model": "gemini-3.5-flash-lite",
+      "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "BULLISH",
-      "note": "Extreme short-term oversold conditions across equities and crypto offer prime rubber-band snapback opportunities.",
+      "note": "Crypto majors BTC/USD and ETH/USD exhibit strong trend alignment above both 200 SMA and 50 EMA with surging relative volume.",
       "proposals": [
         {
-          "agent_id": "mean_reversion",
-          "symbol": "AMD",
+          "agent_id": "trend_hunter",
+          "symbol": "BTC/USD",
           "side": "buy",
           "conviction": "HIGH",
           "confidence_pct": 72.0,
           "stop_atr_mult": 2.0,
           "tp_atr_mult": 3.5,
-          "thesis": "AMD shows strong structural trend context (above SMA200) coupled with a severe short-term stretch: RSI(2) at 17.1 and IBS at 0.23, making it primed for a sharp mean-reversion snapback.",
-          "risk_note": "Holiday thin liquidity could delay immediate follow-through; strict adherence to the ATR stop is required."
+          "thesis": "Price is trading above both the 200 SMA and 50 EMA with 4.48x RVOL, +3.25% 1d momentum, and a strong 0.86 IBS close.",
+          "risk_note": "Short-term RSI2 at 96.0 signals overbought conditions that could trigger a brief consolidation, and portfolio already holds a 21.1% BTCUSD weight."
         },
         {
-          "agent_id": "mean_reversion",
-          "symbol": "GLD",
+          "agent_id": "trend_hunter",
+          "symbol": "ETH/USD",
           "side": "buy",
           "conviction": "MEDIUM",
-          "confidence_pct": 65.0,
-          "stop_atr_mult": 1.5,
-          "tp_atr_mult": 3.0,
-          "thesis": "GLD has stretched heavily to the downside with an extreme RSI(2) of 4.8 and a compressed IBS of 0.19, providing an asymmetric risk-reward window for a tactical relief bounce.",
-          "risk_note": "Precious metals can experience prolonged drift during low-volume periods if macro hedging demand stays muted."
+          "confidence_pct": 66.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.5,
+          "thesis": "Trading above both 200 SMA and 50 EMA with 4.05x RVOL, +3.0% 1d return, and leading +9.29% 20d momentum.",
+          "risk_note": "RSI2 at 94.4 indicates short-term extension, and existing 20.4% ETHUSD portfolio exposure warrants disciplined position sizing."
         }
       ]
+    },
+    {
+      "id": "mean_reversion",
+      "name": "Mean-Reversion Sniper",
+      "model": "gemini-4-neon",
+      "status": "error",
+      "stance": "ERROR",
+      "note": "Agent failed: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your cod",
+      "proposals": []
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-3.5-flash-lite",
-      "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Crypto markets are range-bound with depressed RSI values, offering selective accumulation opportunities near local supports.",
-      "proposals": [
-        {
-          "agent_id": "crypto_momentum",
-          "symbol": "BTC/USD",
-          "side": "buy",
-          "conviction": "MEDIUM",
-          "confidence_pct": 65.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "Bitcoin is consolidating near local support with oversold short-term RSI and elevated relative volume, setting up for a potential mean reversion bounce.",
-          "risk_note": "Broader crypto consolidation could extend if holiday-thinned liquidity causes unexpected downside wicks."
-        }
-      ]
+      "model": "gemini-4-neon",
+      "status": "error",
+      "stance": "ERROR",
+      "note": "Agent failed: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your cod",
+      "proposals": []
     },
     {
       "id": "macro_catalyst",
       "name": "Macro & Catalyst Strategist",
-      "model": "gemini-3.5-flash-lite",
+      "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "Low-volume holiday conditions persist alongside oversold equities and crypto assets sitting beneath key moving averages, warranting caution.",
+      "stance": "NEUTRAL",
+      "note": "VIX at 14.82 supports risk-on crypto momentum, but with equities closed, existing heavy BTC/ETH long allocations, and crypto RSI2 readings above 90, no fresh macro edge exists to add exposure.",
       "proposals": []
     },
     {
       "id": "contrarian_skeptic",
       "name": "Contrarian / Red-Team Skeptic",
-      "model": "gemini-3.5-flash-lite",
-      "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "Extreme overextensions in momentum darlings like PLTR (RSI 93.6) combined with broad indices beneath their 200-day SMAs create a prime environment to fade frothy positioning.",
-      "proposals": [
-        {
-          "agent_id": "contrarian_skeptic",
-          "symbol": "PLTR",
-          "side": "short",
-          "conviction": "HIGH",
-          "confidence_pct": 75.0,
-          "stop_atr_mult": 1.5,
-          "tp_atr_mult": 3.0,
-          "thesis": "PLTR is exhibiting an unsustainable parabolic blow-off top with a 20-day return of +17.9% and an extreme RSI(2) of 93.6 in a holiday-thinned, low-liquidity market. This extreme crowding and overbought condition make it a high-probability ca",
-          "risk_note": "Strong structural momentum can persist longer than expected in low-volume holiday sessions; strict adherence to the stop-loss is mandatory."
-        }
-      ]
+      "model": "gemini-4-neon",
+      "status": "error",
+      "stance": "ERROR",
+      "note": "Agent failed: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your cod",
+      "proposals": []
     }
   ],
   "judge_verdict": {
-    "model": "gemini-3.5-flash-lite",
+    "model": "gemini-4-hydrogen",
     "status": "ok",
     "portfolio_stance": "SELECTIVE",
-    "verdict_summary": "We maintain a selective stance given holiday-thinned liquidity and mixed market breadth. AMD is approved for its mean-reversion setup from allowed symbols, and BTC/USD is approved to capture local support bounce aligning with current portfolio crypto exposure. PLTR short is rejected as shorting momentum darlings in the research brief's top opportunities goes against rules or creates unnecessary ri",
+    "verdict_summary": "Rejected both BTC/USD and ETH/USD buy proposals due to extreme short-term overbought conditions (RSI2 > 94) and heavy existing portfolio concentration in crypto (21.1% BTC, 20.4% ETH, 18.6% LINK). Maintaining current allocations without adding crowded, extended exposure.",
     "decisions": [
-      {
-        "symbol": "AMD",
-        "side": "buy",
-        "verdict": "APPROVE",
-        "confidence_pct": 72.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.5,
-        "rationale": "Strong structural context above SMA200 combined with severe short-term oversold conditions (RSI(2) at 17.1) presents a high-edge mean-reversion opportunity within allowed equities.",
-        "proposed_by": [
-          "mean_reversion"
-        ]
-      },
       {
         "symbol": "BTC/USD",
         "side": "buy",
-        "verdict": "APPROVE",
-        "confidence_pct": 65.0,
+        "verdict": "REJECT",
+        "confidence_pct": 72.0,
         "stop_atr_mult": 2.0,
         "tp_atr_mult": 3.5,
-        "rationale": "Consolidating near local support with depressed short-term RSI. Aligns with ongoing institutional core long exposure noted in the research brief.",
+        "rationale": "Portfolio already holds a 21.1% weight in BTCUSD, and short-term RSI2 at 96.0 signals overbought conditions prone to local consolidation.",
         "proposed_by": [
-          "crypto_momentum"
+          "trend_hunter"
         ]
       },
       {
-        "symbol": "PLTR",
-        "side": "short",
+        "symbol": "ETH/USD",
+        "side": "buy",
         "verdict": "REJECT",
-        "confidence_pct": 75.0,
-        "stop_atr_mult": 1.5,
-        "tp_atr_mult": 3.0,
-        "rationale": "Although overbought, PLTR is highlighted as a top opportunity in the research brief; shorting structural market winners during holiday conditions carries excessive trend-continuation risk.",
+        "confidence_pct": 66.0,
+        "stop_atr_mult": 2.0,
+        "tp_atr_mult": 3.5,
+        "rationale": "Portfolio already holds a 20.4% weight in ETHUSD (with total crypto exposure exceeding 60%), and RSI2 at 94.4 indicates short-term extension.",
         "proposed_by": [
-          "contrarian_skeptic"
+          "trend_hunter"
         ]
       }
     ]
   },
   "execution_results": [
     {
-      "symbol": "AMD",
-      "side": "buy",
-      "verdict": "APPROVE",
-      "execution_status": "SUBMITTED",
-      "note": "Entry sent; stop placement warning: Alpaca POST /v2/orders failed (403): {\"code\":40310000,\"existing_order_id\":\"49a0b3de-0f72-4570-991c-7cff440360c3\",\"messag",
-      "planned_notional_pct": 7.88,
-      "stop_atr_mult": 2.0,
-      "tp_atr_mult": 3.5,
-      "client_order_id": "council_buy_AMD_20261230205722_dc3c"
-    },
-    {
       "symbol": "BTC/USD",
       "side": "buy",
-      "verdict": "APPROVE",
-      "execution_status": "BLOCKED_CRYPTO_HOLD",
-      "note": "HOLD_CRYPTO_TRADES is active; holding existing crypto positions and blocking crypto trades.",
+      "verdict": "REJECT",
+      "execution_status": "REJECTED_BY_JUDGE",
+      "note": "Portfolio already holds a 21.1% weight in BTCUSD, and short-term RSI2 at 96.0 signals overbought conditions prone to local consolidation.",
       "planned_notional_pct": 0.0
     },
     {
-      "symbol": "PLTR",
-      "side": "short",
+      "symbol": "ETH/USD",
+      "side": "buy",
       "verdict": "REJECT",
       "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Although overbought, PLTR is highlighted as a top opportunity in the research brief; shorting structural market winners during holiday conditions carries excessive trend-continuation risk.",
+      "note": "Portfolio already holds a 20.4% weight in ETHUSD (with total crypto exposure exceeding 60%), and RSI2 at 94.4 indicates short-term extension.",
       "planned_notional_pct": 0.0
     }
   ]
