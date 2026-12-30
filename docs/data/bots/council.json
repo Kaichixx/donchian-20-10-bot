@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-29T22:45:54Z",
+  "updated_at": "2026-12-30T01:19:24Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,44 +69,45 @@
     }
   ],
   "summary": {
-    "proposals_count": 2,
+    "proposals_count": 0,
     "approved_count": 0,
     "executed_count": 0,
     "regime": "NEUTRAL",
-    "portfolio_stance": "DEFENSIVE",
+    "portfolio_stance": "HOLD_CASH",
     "market_open": false,
     "allowed_symbols_count": 6
   },
   "research_brief": {
-    "model": "gemini-3.5-flash-lite",
+    "model": "gemini-4-hydrogen",
     "status": "ok",
     "regime": "NEUTRAL",
-    "summary": "Market regime is characterized by subdued volatility (VIX at 14.82) alongside mixed equity breadth (58.8% above SMA200) and holiday-thinned liquidity. Cryptocurrencies remain under pressure, trading below their 200-day SMAs despite elevated short-term RSI metrics. Equities show divergence with mega-cap tech holding relative strength while semiconductors face near-term weakness.",
+    "summary": "Equities are closed for the Christmas holiday with a calm VIX (14.82, -5.48%) and moderate breadth (58.8% above SMA200), while crypto markets are actively trading lower across the board under thin holiday liquidity and weak technical structure.",
     "key_themes": [
-      "Low implied volatility environment amid holiday-thinned volume",
-      "Crypto assets trading below key long-term moving averages with high short-term momentum",
-      "Semiconductor and tech sector pullbacks contrasting with resilient broad index levels"
+      "Low implied volatility (VIX 14.82) and constructive equity breadth (58.8%) contrast with broad crypto weakness",
+      "All major crypto assets are trading below both their 50-day EMA and 200-day SMA",
+      "Elevated relative volume on BTC/USD (3.06x) during a -1.97% selloff signals active holiday distribution",
+      "Equity leadership remains bifurcated with mega-cap tech (META, AMZN, PLTR) outperforming while semiconductors (NVDA, SMH"
     ],
     "top_opportunities": [
-      "PLTR",
-      "AMZN"
+      "ETH/USD",
+      "AVAX/USD"
     ],
     "key_risks": [
-      "Macro strategists warning of potential 15% downside correction in major equity indices",
-      "Extended weakness in crypto assets trading below their 200-day SMAs",
-      "Low relative volume across both asset classes leading to potential liquidity gaps"
+      "Thin holiday liquidity exacerbating downside moves in crypto, particularly in LINK/USD (0.09x RVOL)",
+      "Continued technical breakdown in crypto dragging on existing long portfolio exposure (LINKUSD -7.81%, ETHUSD -2.49%)",
+      "Macro headwinds and bearish sentiment headlines warning of potential S&P 500 drawdowns"
     ],
-    "crypto_outlook": "Bearish structural trend with prices residing below the 200-day moving average, though short-term oversold bounces are possible given elevated RSI readings.",
-    "equity_outlook": "Cautious consolidation. While major indices like SPY hover near highs, sector rotations out of semis (SMH) and tech pullbacks suggest caution against aggressive long exposure."
+    "crypto_outlook": "Bearish to neutral; all tracked tokens are below key moving averages (SMA200/EMA50) with negative 1d and 5d returns. ETH/USD shows relative resilience (+1.75% 20d), while AVAX/USD (RSI2 27.0) is approaching short-term ov",
+    "equity_outlook": "Constructive but mixed; markets are closed today, with SPY holding above both SMA200 and EMA50 while QQQ and SMH remain below their 200-day SMAs."
   },
   "agent_reports": [
     {
       "id": "trend_hunter",
       "name": "Trend & Breakout Hunter",
-      "model": "gemini-3.5-flash-lite",
+      "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "BEARISH",
-      "note": "All allowed crypto assets are trading below their 200-day SMAs and 50 EMAs, making them weak candidates for trend continuation longs.",
+      "stance": "DEFENSIVE",
+      "note": "All allowed crypto symbols are trading below both their 200-day SMA and 50-day EMA with negative short-term momentum, offering no clean trend continuation or breakout setups.",
       "proposals": []
     },
     {
@@ -114,109 +115,44 @@
       "name": "Mean-Reversion Sniper",
       "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "BEARISH",
-      "note": "Crypto assets remain structurally bearish below their 200-day SMAs with no clean IBS (<0.25 or >0.80) extremes to justify a mean-reversion entry.",
+      "stance": "DEFENSIVE",
+      "note": "No clean mean-reversion edge exists in allowed crypto symbols as all trade below SMA200/EMA50 without RSI(2) or IBS extremes under thin holiday liquidity.",
       "proposals": []
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-4-neon",
-      "status": "error",
-      "stance": "ERROR",
-      "note": "Agent failed: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your cod",
+      "model": "gemini-4-hydrogen",
+      "status": "ok",
+      "stance": "DEFENSIVE",
+      "note": "All tracked crypto assets are trading below their 50-day EMA and 200-day SMA with negative short-term momentum and holiday distribution in BTC/USD, leaving no clean long edge.",
       "proposals": []
     },
     {
       "id": "macro_catalyst",
       "name": "Macro & Catalyst Strategist",
-      "model": "gemini-3.5-flash-lite",
+      "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Crypto assets remain in a structural downtrend below their 200-day SMAs with elevated short-term momentum, warranting a defensive stance without new long proposals.",
+      "note": "Equities are closed with a calm VIX (14.82) and constructive breadth (58.8%), while crypto faces broad holiday distribution below key moving averages, warranting no new directional risk.",
       "proposals": []
     },
     {
       "id": "contrarian_skeptic",
       "name": "Contrarian / Red-Team Skeptic",
-      "model": "gemini-3.5-flash-lite",
+      "model": "gemini-4-hydrogen",
       "status": "ok",
-      "stance": "BEARISH",
-      "note": "Extended rallies on overbought momentum like AMZN (RSI2: 84.9) and PLTR (RSI2: 76.1) amidst low volume and weak breadth offer prime short fade opportunities.",
-      "proposals": [
-        {
-          "agent_id": "contrarian_skeptic",
-          "symbol": "AMZN",
-          "side": "short",
-          "conviction": "HIGH",
-          "confidence_pct": 75.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "AMZN is severely overbought with an RSI2 of 84.9 into holiday-thinned liquidity and a fragile broader market context.",
-          "risk_note": "Mega-cap momentum can occasionally remain irrational longer than expected under low volume."
-        },
-        {
-          "agent_id": "contrarian_skeptic",
-          "symbol": "PLTR",
-          "side": "short",
-          "conviction": "MEDIUM",
-          "confidence_pct": 68.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.0,
-          "thesis": "PLTR has experienced an unsustainable 23.8% rally over 20 days with an RSI2 at 76.1, leaving it highly vulnerable to mean-reversion pullbacks.",
-          "risk_note": "Strong retail sentiment and trend persistence could delay the correction."
-        }
-      ]
+      "stance": "DEFENSIVE",
+      "note": "All allowed crypto symbols are trading below their 50-day EMA and 200-day SMA amid active holiday distribution in BTC/USD (3.06x RVOL), making dip-buying premature while equity hedges are unavailable.",
+      "proposals": []
     }
   ],
   "judge_verdict": {
-    "model": "gemini-4-hydrogen",
+    "model": "gemini-4-carbon",
     "status": "ok",
-    "portfolio_stance": "DEFENSIVE",
-    "verdict_summary": "All proposed trades (AMZN and PLTR shorts) are outside the allowed_symbols list and must be rejected. With crypto assets trading below their 200-day SMAs and existing long exposure in BTCUSD, ETHUSD, and LINKUSD, a defensive stance with no new entries is warranted.",
-    "decisions": [
-      {
-        "symbol": "AMZN",
-        "side": "short",
-        "verdict": "REJECT",
-        "confidence_pct": 75.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.5,
-        "rationale": "Symbol AMZN is not in allowed_symbols.",
-        "proposed_by": [
-          "contrarian_skeptic"
-        ]
-      },
-      {
-        "symbol": "PLTR",
-        "side": "short",
-        "verdict": "REJECT",
-        "confidence_pct": 68.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.0,
-        "rationale": "Symbol PLTR is not in allowed_symbols.",
-        "proposed_by": [
-          "contrarian_skeptic"
-        ]
-      }
-    ]
+    "portfolio_stance": "HOLD_CASH",
+    "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
+    "decisions": []
   },
-  "execution_results": [
-    {
-      "symbol": "AMZN",
-      "side": "short",
-      "verdict": "REJECT",
-      "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Symbol AMZN is not in allowed_symbols.",
-      "planned_notional_pct": 0.0
-    },
-    {
-      "symbol": "PLTR",
-      "side": "short",
-      "verdict": "REJECT",
-      "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Symbol PLTR is not in allowed_symbols.",
-      "planned_notional_pct": 0.0
-    }
-  ]
+  "execution_results": []
 }
