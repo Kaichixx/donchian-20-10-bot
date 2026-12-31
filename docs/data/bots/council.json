@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-30T22:51:12Z",
+  "updated_at": "2026-12-31T01:00:41Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,154 +69,90 @@
     }
   ],
   "summary": {
-    "proposals_count": 2,
+    "proposals_count": 0,
     "approved_count": 0,
     "executed_count": 0,
-    "regime": "NEUTRAL",
-    "portfolio_stance": "SELECTIVE",
+    "regime": "RISK_ON",
+    "portfolio_stance": "HOLD_CASH",
     "market_open": false,
     "allowed_symbols_count": 6
   },
   "research_brief": {
     "model": "gemini-3.5-flash-lite",
     "status": "ok",
-    "regime": "NEUTRAL",
-    "summary": "Market conditions reflect a divergence between equities experiencing subdued technical exhaustion (oversold RSI levels near 10-15 across indices) and a surging crypto complex exhibiting high relative volume and strong short-term momentum. VIX remains low at 14.82, keeping macro implied volatility calm.",
+    "regime": "RISK_ON",
+    "summary": "The broader market reflects calm volatility conditions (VIX at 14.82) with equity indices drifting slightly ahead of the holiday period, while crypto assets exhibit a powerful risk-on momentum push. Crypto majors and altcoins are posting strong 1-day rebounds, confirming constructive institutional interest despite mixed equity breadth and headwinds in select large-cap tech.",
     "key_themes": [
-      "Equities short-term oversold with extremely low RSI readings heading into post-holiday setups",
-      "Crypto complex showing significant volume expansion and strong upside momentum",
-      "Low implied volatility backdrop (VIX 14.82) supporting constructive trend opportunities"
+      "Low implied equity volatility supporting constructive backdrop",
+      "Crypto market short-term momentum surge across major tokens",
+      "Divergence between resilient broad indices and lagging semiconductor/hardware names"
     ],
     "top_opportunities": [
       "BTC/USD",
-      "ETH/USD"
+      "ETH/USD",
+      "SOL/USD"
     ],
     "key_risks": [
-      "Broader equity market weakness with major indices trading below 200-day SMAs",
-      "Overextended short-term RSI readings in crypto pointing to potential local consolidation",
-      "Macro bearish strategist warnings regarding potential S&P 500 pullbacks"
+      "Overbought short-term conditions in crypto assets following rapid 1-day gains",
+      "Weak market breadth with only 58.8% of stocks above their 200-day moving average",
+      "Macro strategists warning of potential downside corrections in equities"
     ],
-    "crypto_outlook": "Bullish short-term momentum with elevated relative volume and robust price action across majors like BTC and ETH, supporting existing long allocations.",
-    "equity_outlook": "Cautious to neutral. Major equity benchmarks and key technology leaders are exhibiting deeply oversold short-term conditions (RSI2 < 15), suggesting potential mean reversion or lingering downward pressure."
+    "crypto_outlook": "Extremely bullish in the short term, characterized by high momentum, strong 1-day returns across all major pairs, and robust trend structure above key moving averages.",
+    "equity_outlook": "Cautiously neutral to constructive. Low VIX points to stability, but mixed technicals in semiconductors and tech components require selective exposure."
   },
   "agent_reports": [
     {
       "id": "trend_hunter",
       "name": "Trend & Breakout Hunter",
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "BULLISH",
-      "note": "Crypto majors BTC/USD and ETH/USD exhibit strong trend alignment above both 200 SMA and 50 EMA with surging relative volume.",
-      "proposals": [
-        {
-          "agent_id": "trend_hunter",
-          "symbol": "BTC/USD",
-          "side": "buy",
-          "conviction": "HIGH",
-          "confidence_pct": 72.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "Price is trading above both the 200 SMA and 50 EMA with 4.48x RVOL, +3.25% 1d momentum, and a strong 0.86 IBS close.",
-          "risk_note": "Short-term RSI2 at 96.0 signals overbought conditions that could trigger a brief consolidation, and portfolio already holds a 21.1% BTCUSD weight."
-        },
-        {
-          "agent_id": "trend_hunter",
-          "symbol": "ETH/USD",
-          "side": "buy",
-          "conviction": "MEDIUM",
-          "confidence_pct": 66.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.5,
-          "thesis": "Trading above both 200 SMA and 50 EMA with 4.05x RVOL, +3.0% 1d return, and leading +9.29% 20d momentum.",
-          "risk_note": "RSI2 at 94.4 indicates short-term extension, and existing 20.4% ETHUSD portfolio exposure warrants disciplined position sizing."
-        }
-      ]
+      "note": "Crypto assets show strong momentum and are trading above key moving averages, supporting continued trend continuation.",
+      "proposals": []
     },
     {
       "id": "mean_reversion",
       "name": "Mean-Reversion Sniper",
-      "model": "gemini-4-neon",
-      "status": "error",
-      "stance": "ERROR",
-      "note": "Agent failed: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your cod",
+      "model": "gemini-3.5-flash-lite",
+      "status": "ok",
+      "stance": "DEFENSIVE",
+      "note": "Crypto assets are extremely overbought with RSI(2) readings near 100, offering no clean mean-reversion edge from the allowed list.",
       "proposals": []
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-4-neon",
-      "status": "error",
-      "stance": "ERROR",
-      "note": "Agent failed: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your cod",
+      "model": "gemini-3.5-flash-lite",
+      "status": "ok",
+      "stance": "BULLISH",
+      "note": "Crypto markets exhibit powerful short-term risk-on momentum and strong structural trend continuation.",
       "proposals": []
     },
     {
       "id": "macro_catalyst",
       "name": "Macro & Catalyst Strategist",
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "VIX at 14.82 supports risk-on crypto momentum, but with equities closed, existing heavy BTC/ETH long allocations, and crypto RSI2 readings above 90, no fresh macro edge exists to add exposure.",
+      "stance": "BULLISH",
+      "note": "Crypto assets exhibit strong short-term momentum and institutional interest amid low equity volatility.",
       "proposals": []
     },
     {
       "id": "contrarian_skeptic",
       "name": "Contrarian / Red-Team Skeptic",
-      "model": "gemini-4-neon",
-      "status": "error",
-      "stance": "ERROR",
-      "note": "Agent failed: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your cod",
+      "model": "gemini-3.5-flash-lite",
+      "status": "ok",
+      "stance": "DEFENSIVE",
+      "note": "Consensus optimism ignores weak breadth and extreme overbought crypto conditions, warranting an empty equity short list due to market closure rules.",
       "proposals": []
     }
   ],
   "judge_verdict": {
-    "model": "gemini-4-hydrogen",
+    "model": "gemini-4-carbon",
     "status": "ok",
-    "portfolio_stance": "SELECTIVE",
-    "verdict_summary": "Rejected both BTC/USD and ETH/USD buy proposals due to extreme short-term overbought conditions (RSI2 > 94) and heavy existing portfolio concentration in crypto (21.1% BTC, 20.4% ETH, 18.6% LINK). Maintaining current allocations without adding crowded, extended exposure.",
-    "decisions": [
-      {
-        "symbol": "BTC/USD",
-        "side": "buy",
-        "verdict": "REJECT",
-        "confidence_pct": 72.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.5,
-        "rationale": "Portfolio already holds a 21.1% weight in BTCUSD, and short-term RSI2 at 96.0 signals overbought conditions prone to local consolidation.",
-        "proposed_by": [
-          "trend_hunter"
-        ]
-      },
-      {
-        "symbol": "ETH/USD",
-        "side": "buy",
-        "verdict": "REJECT",
-        "confidence_pct": 66.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.5,
-        "rationale": "Portfolio already holds a 20.4% weight in ETHUSD (with total crypto exposure exceeding 60%), and RSI2 at 94.4 indicates short-term extension.",
-        "proposed_by": [
-          "trend_hunter"
-        ]
-      }
-    ]
+    "portfolio_stance": "HOLD_CASH",
+    "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
+    "decisions": []
   },
-  "execution_results": [
-    {
-      "symbol": "BTC/USD",
-      "side": "buy",
-      "verdict": "REJECT",
-      "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Portfolio already holds a 21.1% weight in BTCUSD, and short-term RSI2 at 96.0 signals overbought conditions prone to local consolidation.",
-      "planned_notional_pct": 0.0
-    },
-    {
-      "symbol": "ETH/USD",
-      "side": "buy",
-      "verdict": "REJECT",
-      "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Portfolio already holds a 20.4% weight in ETHUSD (with total crypto exposure exceeding 60%), and RSI2 at 94.4 indicates short-term extension.",
-      "planned_notional_pct": 0.0
-    }
-  ]
+  "execution_results": []
 }
