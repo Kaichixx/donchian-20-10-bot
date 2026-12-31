@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "updated_at": "2026-12-31T15:22:50Z",
+  "updated_at": "2026-12-31T20:32:18Z",
   "formula": {
     "ensemble": "ln(p_Up / p_Down) = F_0 + eta * sum(w_i * f_i(x))",
     "turnover": "Score = (p * TP% - (1 - p) * SL% - fee%) / hold_hours",
@@ -22,14 +22,14 @@
       "bot": "turbo_margin",
       "symbol": "SOXL",
       "side": "SHORT",
-      "close": 35.37,
-      "p_raw": 0.3881,
-      "p_kalman": 0.3667,
-      "tp_pct": 2.35,
-      "sl_pct": 1.18,
+      "close": 33.58,
+      "p_raw": 0.3868,
+      "p_kalman": 0.4229,
+      "tp_pct": 2.24,
+      "sl_pct": 1.12,
       "hold_hours": 1.5,
-      "expected_edge_pct": 0.9,
-      "score_bps_per_hr": 60.02,
+      "expected_edge_pct": 0.674,
+      "score_bps_per_hr": 44.97,
       "positive_edge": true,
       "signal": "SHORT_ENTRY",
       "rank": 1,
@@ -37,67 +37,67 @@
     },
     {
       "bot": "turbo_margin",
-      "symbol": "NVDL",
-      "side": "SHORT",
-      "close": 10.52,
-      "p_raw": 0.497,
-      "p_kalman": 0.4324,
-      "tp_pct": 1.54,
-      "sl_pct": 0.77,
+      "symbol": "TSLA",
+      "side": "LONG",
+      "close": 392.85,
+      "p_raw": 0.7065,
+      "p_kalman": 0.6848,
+      "tp_pct": 0.86,
+      "sl_pct": 0.43,
       "hold_hours": 1.5,
-      "expected_edge_pct": 0.407,
-      "score_bps_per_hr": 27.12,
+      "expected_edge_pct": 0.365,
+      "score_bps_per_hr": 24.35,
       "positive_edge": true,
-      "signal": "SHORT_ENTRY",
+      "signal": "BUY_LONG",
       "rank": 2,
-      "rank_status": "POSITIVE_EDGE"
-    },
-    {
-      "bot": "turbo_margin",
-      "symbol": "TQQQ",
-      "side": "SHORT",
-      "close": 51.76,
-      "p_raw": 0.4832,
-      "p_kalman": 0.4559,
-      "tp_pct": 1.4,
-      "sl_pct": 0.7,
-      "hold_hours": 1.5,
-      "expected_edge_pct": 0.341,
-      "score_bps_per_hr": 22.73,
-      "positive_edge": true,
-      "signal": "SHORT_ENTRY",
-      "rank": 3,
       "rank_status": "POSITIVE_EDGE"
     },
     {
       "bot": "turbo_margin",
       "symbol": "MSTR",
       "side": "SHORT",
-      "close": 62.43,
-      "p_raw": 0.3991,
-      "p_kalman": 0.4454,
-      "tp_pct": 1.22,
-      "sl_pct": 0.61,
+      "close": 64.14,
+      "p_raw": 0.3166,
+      "p_kalman": 0.4075,
+      "tp_pct": 1.26,
+      "sl_pct": 0.63,
       "hold_hours": 1.5,
-      "expected_edge_pct": 0.272,
-      "score_bps_per_hr": 18.11,
+      "expected_edge_pct": 0.352,
+      "score_bps_per_hr": 23.44,
       "positive_edge": true,
-      "signal": "SHORT_ENTRY",
+      "signal": "WATCH_SHORT",
+      "rank": 3,
+      "rank_status": "POSITIVE_EDGE"
+    },
+    {
+      "bot": "turbo_margin",
+      "symbol": "TQQQ",
+      "side": "LONG",
+      "close": 50.13,
+      "p_raw": 0.5637,
+      "p_kalman": 0.5434,
+      "tp_pct": 1.33,
+      "sl_pct": 0.67,
+      "hold_hours": 1.5,
+      "expected_edge_pct": 0.309,
+      "score_bps_per_hr": 20.63,
+      "positive_edge": true,
+      "signal": "WATCH_LONG",
       "rank": 4,
       "rank_status": "POSITIVE_EDGE"
     },
     {
       "bot": "turbo_margin",
-      "symbol": "COIN",
+      "symbol": "NVDL",
       "side": "SHORT",
-      "close": 93.3,
-      "p_raw": 0.4561,
-      "p_kalman": 0.4254,
-      "tp_pct": 0.9,
-      "sl_pct": 0.45,
+      "close": 10.23,
+      "p_raw": 0.3771,
+      "p_kalman": 0.4347,
+      "tp_pct": 1.22,
+      "sl_pct": 0.61,
       "hold_hours": 1.5,
-      "expected_edge_pct": 0.232,
-      "score_bps_per_hr": 15.48,
+      "expected_edge_pct": 0.304,
+      "score_bps_per_hr": 20.27,
       "positive_edge": true,
       "signal": "SHORT_ENTRY",
       "rank": 5,
@@ -106,52 +106,69 @@
     {
       "bot": "turbo_margin",
       "symbol": "UPRO",
-      "side": "SHORT",
-      "close": 121.35,
-      "p_raw": 0.4627,
-      "p_kalman": 0.4498,
-      "tp_pct": 0.9,
-      "sl_pct": 0.45,
+      "side": "LONG",
+      "close": 118.02,
+      "p_raw": 0.5278,
+      "p_kalman": 0.5275,
+      "tp_pct": 0.95,
+      "sl_pct": 0.48,
       "hold_hours": 1.5,
-      "expected_edge_pct": 0.206,
-      "score_bps_per_hr": 13.72,
+      "expected_edge_pct": 0.176,
+      "score_bps_per_hr": 11.76,
       "positive_edge": true,
-      "signal": "SHORT_ENTRY",
+      "signal": "WATCH_LONG",
       "rank": 6,
       "rank_status": "POSITIVE_EDGE"
     },
     {
       "bot": "turbo_margin",
-      "symbol": "TSLA",
-      "side": "LONG",
-      "close": 387.41,
-      "p_raw": 0.6009,
-      "p_kalman": 0.5681,
-      "tp_pct": 0.73,
-      "sl_pct": 0.36,
+      "symbol": "COIN",
+      "side": "SHORT",
+      "close": 94.5,
+      "p_raw": 0.3776,
+      "p_kalman": 0.4489,
+      "tp_pct": 0.79,
+      "sl_pct": 0.39,
       "hold_hours": 1.5,
-      "expected_edge_pct": 0.167,
-      "score_bps_per_hr": 11.16,
+      "expected_edge_pct": 0.142,
+      "score_bps_per_hr": 9.48,
       "positive_edge": true,
-      "signal": "BUY_LONG",
+      "signal": "WATCH_SHORT",
       "rank": 7,
       "rank_status": "POSITIVE_EDGE"
     },
     {
       "bot": "turbo_margin",
-      "symbol": "NVDA",
-      "side": "SHORT",
-      "close": 136.57,
-      "p_raw": 0.4681,
-      "p_kalman": 0.457,
-      "tp_pct": 0.72,
-      "sl_pct": 0.36,
+      "symbol": "QQQ",
+      "side": "LONG",
+      "close": 662.67,
+      "p_raw": 0.5567,
+      "p_kalman": 0.5602,
+      "tp_pct": 0.6,
+      "sl_pct": 0.3,
       "hold_hours": 1.5,
-      "expected_edge_pct": 0.118,
-      "score_bps_per_hr": 7.89,
+      "expected_edge_pct": 0.117,
+      "score_bps_per_hr": 7.81,
       "positive_edge": true,
-      "signal": "SHORT_ENTRY",
+      "signal": "WATCH_LONG",
       "rank": 8,
+      "rank_status": "POSITIVE_EDGE"
+    },
+    {
+      "bot": "turbo_margin",
+      "symbol": "SPY",
+      "side": "LONG",
+      "close": 723.17,
+      "p_raw": 0.5272,
+      "p_kalman": 0.5479,
+      "tp_pct": 0.6,
+      "sl_pct": 0.3,
+      "hold_hours": 1.5,
+      "expected_edge_pct": 0.107,
+      "score_bps_per_hr": 7.11,
+      "positive_edge": true,
+      "signal": "WATCH_LONG",
+      "rank": 9,
       "rank_status": "POSITIVE_EDGE"
     },
     {
@@ -168,23 +185,6 @@
       "score_bps_per_hr": 6.54,
       "positive_edge": true,
       "signal": "BUY",
-      "rank": 9,
-      "rank_status": "POSITIVE_EDGE"
-    },
-    {
-      "bot": "turbo_margin",
-      "symbol": "SPY",
-      "side": "SHORT",
-      "close": 729.58,
-      "p_raw": 0.4756,
-      "p_kalman": 0.4874,
-      "tp_pct": 0.6,
-      "sl_pct": 0.3,
-      "hold_hours": 1.5,
-      "expected_edge_pct": 0.079,
-      "score_bps_per_hr": 5.25,
-      "positive_edge": true,
-      "signal": "WATCH_SHORT",
       "rank": 10,
       "rank_status": "POSITIVE_EDGE"
     },
@@ -207,18 +207,18 @@
     },
     {
       "bot": "turbo_margin",
-      "symbol": "QQQ",
-      "side": "LONG",
-      "close": 669.55,
-      "p_raw": 0.5171,
-      "p_kalman": 0.5088,
+      "symbol": "NVDA",
+      "side": "SHORT",
+      "close": 134.88,
+      "p_raw": 0.4042,
+      "p_kalman": 0.4658,
       "tp_pct": 0.6,
       "sl_pct": 0.3,
       "hold_hours": 1.5,
-      "expected_edge_pct": 0.074,
-      "score_bps_per_hr": 4.91,
+      "expected_edge_pct": 0.073,
+      "score_bps_per_hr": 4.89,
       "positive_edge": true,
-      "signal": "WATCH_LONG",
+      "signal": "WATCH_SHORT",
       "rank": 12,
       "rank_status": "POSITIVE_EDGE"
     },
@@ -1072,124 +1072,124 @@
     ],
     "turbo_margin": [
       {
-        "t": "2026-12-30T15:00:00Z",
-        "raw_p": 0.2747,
-        "kalman_p": 0.2747
+        "t": "2026-12-31T14:45:00Z",
+        "raw_p": 0.3438,
+        "kalman_p": 0.3438
       },
       {
-        "t": "2026-12-30T15:15:00Z",
-        "raw_p": 0.2622,
-        "kalman_p": 0.268
+        "t": "2026-12-31T15:00:00Z",
+        "raw_p": 0.3239,
+        "kalman_p": 0.3332
       },
       {
-        "t": "2026-12-30T15:30:00Z",
-        "raw_p": 0.1927,
-        "kalman_p": 0.2312
+        "t": "2026-12-31T15:15:00Z",
+        "raw_p": 0.2025,
+        "kalman_p": 0.2679
       },
       {
-        "t": "2026-12-30T15:45:00Z",
-        "raw_p": 0.2331,
-        "kalman_p": 0.232
+        "t": "2026-12-31T15:30:00Z",
+        "raw_p": 0.2337,
+        "kalman_p": 0.2526
       },
       {
-        "t": "2026-12-30T16:00:00Z",
-        "raw_p": 0.173,
-        "kalman_p": 0.205
+        "t": "2026-12-31T15:45:00Z",
+        "raw_p": 0.2134,
+        "kalman_p": 0.2351
       },
       {
-        "t": "2026-12-30T16:15:00Z",
-        "raw_p": 0.2232,
-        "kalman_p": 0.2127
+        "t": "2026-12-31T16:00:00Z",
+        "raw_p": 0.1737,
+        "kalman_p": 0.2071
       },
       {
-        "t": "2026-12-30T16:30:00Z",
-        "raw_p": 0.2119,
-        "kalman_p": 0.2123
+        "t": "2026-12-31T16:15:00Z",
+        "raw_p": 0.1597,
+        "kalman_p": 0.1856
       },
       {
-        "t": "2026-12-30T16:45:00Z",
-        "raw_p": 0.3336,
-        "kalman_p": 0.26
+        "t": "2026-12-31T16:30:00Z",
+        "raw_p": 0.1767,
+        "kalman_p": 0.1818
       },
       {
-        "t": "2026-12-30T17:00:00Z",
-        "raw_p": 0.2989,
-        "kalman_p": 0.2762
+        "t": "2026-12-31T16:45:00Z",
+        "raw_p": 0.2023,
+        "kalman_p": 0.1903
       },
       {
-        "t": "2026-12-30T17:15:00Z",
-        "raw_p": 0.3104,
-        "kalman_p": 0.2906
+        "t": "2026-12-31T17:00:00Z",
+        "raw_p": 0.1583,
+        "kalman_p": 0.1761
       },
       {
-        "t": "2026-12-30T17:30:00Z",
-        "raw_p": 0.1938,
-        "kalman_p": 0.2459
+        "t": "2026-12-31T17:15:00Z",
+        "raw_p": 0.2497,
+        "kalman_p": 0.2053
       },
       {
-        "t": "2026-12-30T17:45:00Z",
-        "raw_p": 0.2027,
-        "kalman_p": 0.2267
+        "t": "2026-12-31T17:30:00Z",
+        "raw_p": 0.1489,
+        "kalman_p": 0.1794
       },
       {
-        "t": "2026-12-30T18:00:00Z",
-        "raw_p": 0.1813,
-        "kalman_p": 0.2063
+        "t": "2026-12-31T17:45:00Z",
+        "raw_p": 0.3661,
+        "kalman_p": 0.2489
       },
       {
-        "t": "2026-12-30T18:15:00Z",
-        "raw_p": 0.3251,
-        "kalman_p": 0.2529
+        "t": "2026-12-31T18:00:00Z",
+        "raw_p": 0.1933,
+        "kalman_p": 0.2239
       },
       {
-        "t": "2026-12-30T18:30:00Z",
-        "raw_p": 0.2866,
-        "kalman_p": 0.267
+        "t": "2026-12-31T18:15:00Z",
+        "raw_p": 0.3013,
+        "kalman_p": 0.2552
       },
       {
-        "t": "2026-12-30T18:45:00Z",
-        "raw_p": 0.2866,
-        "kalman_p": 0.2753
+        "t": "2026-12-31T18:30:00Z",
+        "raw_p": 0.2949,
+        "kalman_p": 0.2717
       },
       {
-        "t": "2026-12-30T19:00:00Z",
-        "raw_p": 0.2219,
-        "kalman_p": 0.2515
+        "t": "2026-12-31T18:45:00Z",
+        "raw_p": 0.1919,
+        "kalman_p": 0.2352
       },
       {
-        "t": "2026-12-30T19:15:00Z",
-        "raw_p": 0.1842,
-        "kalman_p": 0.2208
+        "t": "2026-12-31T19:00:00Z",
+        "raw_p": 0.2263,
+        "kalman_p": 0.2314
       },
       {
-        "t": "2026-12-30T19:30:00Z",
-        "raw_p": 0.3128,
-        "kalman_p": 0.2577
+        "t": "2026-12-31T19:15:00Z",
+        "raw_p": 0.3431,
+        "kalman_p": 0.2759
       },
       {
-        "t": "2026-12-30T19:45:00Z",
-        "raw_p": 0.3594,
-        "kalman_p": 0.2989
+        "t": "2026-12-31T19:30:00Z",
+        "raw_p": 0.2929,
+        "kalman_p": 0.2831
       },
       {
-        "t": "2026-12-30T20:00:00Z",
-        "raw_p": 0.2484,
-        "kalman_p": 0.2766
+        "t": "2026-12-31T19:45:00Z",
+        "raw_p": 0.4194,
+        "kalman_p": 0.3383
       },
       {
-        "t": "2026-12-30T20:15:00Z",
-        "raw_p": 0.4453,
-        "kalman_p": 0.3443
+        "t": "2026-12-31T20:00:00Z",
+        "raw_p": 0.4819,
+        "kalman_p": 0.3978
       },
       {
-        "t": "2026-12-30T20:30:00Z",
-        "raw_p": 0.3601,
-        "kalman_p": 0.351
+        "t": "2026-12-31T20:15:00Z",
+        "raw_p": 0.5223,
+        "kalman_p": 0.4504
       },
       {
-        "t": "2026-12-30T20:45:00Z",
-        "raw_p": 0.3881,
-        "kalman_p": 0.3667
+        "t": "2026-12-31T20:30:00Z",
+        "raw_p": 0.3868,
+        "kalman_p": 0.4229
       }
     ]
   },
@@ -1373,45 +1373,45 @@
     "turbo_margin": {
       "symbol": "SOXL",
       "bot": "turbo_margin",
-      "p_kalman": 0.3667,
+      "p_kalman": 0.4229,
       "mode": "crypto",
       "eta": 0.22,
-      "raw_logit": -0.4555,
-      "p_up": 0.3881,
-      "p_down": 0.6119,
+      "raw_logit": -0.4607,
+      "p_up": 0.3868,
+      "p_down": 0.6132,
       "votes_up": 2,
       "votes_down": 3,
       "total_votes": 6,
-      "consensus_pct": 38.8,
+      "consensus_pct": 38.7,
       "event_shock": 0.0,
-      "unpredictability_score": 0.4083,
+      "unpredictability_score": 0.3127,
       "factors": [
         {
           "name": "Ref Level \u0394",
-          "value": -1.543,
+          "value": -1.102,
           "weight": 1.35,
-          "contribution": -0.4583,
+          "contribution": -0.3273,
           "vote": "DOWN"
         },
         {
           "name": "Trend Regime",
-          "value": -0.568,
+          "value": -0.38,
           "weight": 1.45,
-          "contribution": -0.1812,
+          "contribution": -0.1212,
           "vote": "DOWN"
         },
         {
           "name": "Momentum / RSI(2)",
-          "value": 1.19,
+          "value": 0.333,
           "weight": 1.05,
-          "contribution": 0.2749,
+          "contribution": 0.0769,
           "vote": "UP"
         },
         {
           "name": "Bar State (IBS)",
-          "value": -0.834,
+          "value": -0.825,
           "weight": 0.9,
-          "contribution": -0.1651,
+          "contribution": -0.1633,
           "vote": "DOWN"
         },
         {
