@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-31T21:03:33Z",
+  "updated_at": "2026-12-31T22:44:52Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -78,71 +78,72 @@
     "allowed_symbols_count": 6
   },
   "research_brief": {
-    "model": "gemini-3.8-flash",
+    "model": "gemini-3.5-flash-lite",
     "status": "ok",
     "regime": "NEUTRAL",
-    "summary": "Markets reflect low implied volatility (VIX at 14.82) alongside holiday liquidity conditions and mixed technicals. While US equities are closed with SPY and QQQ slipping below their 200-day SMAs, short-term oscillators (RSI2 < 10 across major mega-caps) signal deep oversold mean-reversion setups. In crypto, majors (BTC, ETH) maintain structure above SMA200s, but altcoins lag amid extremely thin holiday volume.",
+    "summary": "Market conditions reflect a divergence between traditional equities facing oversold near-term pressures with low volatility (VIX at 14.82) and constructive crypto assets displaying robust multi-week momentum. Breadth remains moderate with 58.8% of assets above their 200-day SMA, while short-term RSI metrics in major equities signal extreme oversold readings ahead of potential holiday relief patterns.",
     "key_themes": [
-      "Holiday liquidity drain suppressing intraday volume across crypto and equities",
-      "Deep short-term equity oversold conditions (RSI2 < 10 in SPY, QQQ, AAPL, NVDA, META, AMZN)",
-      "Macro divergence: BTC and ETH resilient above SMA200 while altcoins remain structurally weak"
+      "Equities short-term oversold with extremely low RSI readings across SPY and QQQ",
+      "Crypto assets showing relative strength and positive 20-day returns with elevated RSI",
+      "Low implied volatility backdrop (VIX 14.82) supporting orderly positioning rather than panic selling"
     ],
     "top_opportunities": [
       "BTC/USD",
-      "ETH/USD"
+      "ETH/USD",
+      "AMD"
     ],
     "key_risks": [
-      "Illiquidity traps in crypto altcoins resulting in slippage and erratic wicks",
-      "Broader equity market weakness persisting if SPY/QQQ fail to reclaim SMA200",
-      "Drawdown continuation in high-beta holdings like LINK/USD"
+      "Macro strategist warnings of potential S&P 500 pullbacks toward prior lows",
+      "High short-term RSI levels in crypto assets increasing the likelihood of local consolidation",
+      "Existing unrealized drawdowns in active portfolio positions such as LINK/USD"
     ],
-    "crypto_outlook": "Consolidation with positive bias on majors. BTC/USD ($49.2k) and ETH/USD ($1.58k) hold firm above their 200-day moving averages despite very low festive-period volume. Altcoins (LINK, AVAX, DOGE) remain trapped below maj",
-    "equity_outlook": "Closed for holiday. Headline index structure is challenged with SPY and QQQ beneath SMA200, but extreme single-digit 2-period RSI readings across high-quality mega-caps (META, AMZN, AAPL) point toward a high-probability "
+    "crypto_outlook": "Constructive medium-term trend structure with solid 20-day gains, though extreme short-term RSI levels (above 90) suggest potential for minor consolidation before resuming upward trajectories.",
+    "equity_outlook": "Cautious near-term posture as indices test lower bounds with deeply oversold short-term oscillators, balanced against a calm volatility environment and historical post-Christmas seasonality patterns."
   },
   "agent_reports": [
     {
       "id": "trend_hunter",
       "name": "Trend & Breakout Hunter",
-      "model": "gemini-3.8-flash",
-      "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Crypto markets are trapped in extremely low holiday volume with no active breakout candidates above both SMA200 and EMA50.",
+      "model": "gemini-4-neon",
+      "status": "error",
+      "stance": "ERROR",
+      "note": "Agent failed: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your cod",
       "proposals": []
     },
     {
       "id": "mean_reversion",
       "name": "Mean-Reversion Sniper",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "Crypto universe exhibits thin holiday volume with no high-probability mean-reversion setups inside sound structural trends among allowed symbols.",
+      "note": "Crypto assets exhibit extremely overbought short-term conditions (RSI > 89, IBS > 0.70) while allowed symbols lack oversold snapback setups.",
       "proposals": []
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Crypto volumes are severely depleted by holiday trading and altcoins remain structurally beneath their moving averages, warranting patience.",
+      "stance": "DEFENSIVE",
+      "note": "Crypto assets show extreme short-term RSI levels above 90, signaling high local consolidation risk despite constructive medium-term momentum.",
       "proposals": []
     },
     {
       "id": "macro_catalyst",
       "name": "Macro & Catalyst Strategist",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "Holiday liquidity is severely drained across tradable crypto assets, and US equity markets are closed, warranting macro patience without forcing illiquid altcoin setups.",
+      "note": "Crypto assets exhibit strong medium-term momentum despite extreme short-term RSI levels, while equity indices remain deeply oversold under a calm volatility regime.",
       "proposals": []
     },
     {
       "id": "contrarian_skeptic",
       "name": "Contrarian / Red-Team Skeptic",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Crypto markets are plagued by dangerously thin holiday volume and equities remain closed, leaving no clean edge for fresh exposure under our mandate.",
+      "note": "Extreme overbought conditions in crypto assets coupled with broken equity trends demand caution and risk reduction.",
       "proposals": []
     }
   ],
