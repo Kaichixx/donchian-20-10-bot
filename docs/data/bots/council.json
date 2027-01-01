@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2026-12-31T22:44:52Z",
+  "updated_at": "2027-01-01T01:22:45Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,11 +69,11 @@
     }
   ],
   "summary": {
-    "proposals_count": 0,
-    "approved_count": 0,
+    "proposals_count": 4,
+    "approved_count": 1,
     "executed_count": 0,
     "regime": "NEUTRAL",
-    "portfolio_stance": "HOLD_CASH",
+    "portfolio_stance": "SELECTIVE",
     "market_open": false,
     "allowed_symbols_count": 6
   },
@@ -81,33 +81,33 @@
     "model": "gemini-3.5-flash-lite",
     "status": "ok",
     "regime": "NEUTRAL",
-    "summary": "Market conditions reflect a divergence between traditional equities facing oversold near-term pressures with low volatility (VIX at 14.82) and constructive crypto assets displaying robust multi-week momentum. Breadth remains moderate with 58.8% of assets above their 200-day SMA, while short-term RSI metrics in major equities signal extreme oversold readings ahead of potential holiday relief patterns.",
+    "summary": "Market conditions reflect a low-volatility environment with the VIX subdued at 14.82, yet short-term breadth and technicals show severe oversold conditions (RSI2 values under 15 across major equity indices and crypto assets). Despite holiday-thinned liquidity and cautionary strategist warnings of potential pullbacks, underlying asset structures are testing key supports with heavy downside momentum in the very short term.",
     "key_themes": [
-      "Equities short-term oversold with extremely low RSI readings across SPY and QQQ",
-      "Crypto assets showing relative strength and positive 20-day returns with elevated RSI",
-      "Low implied volatility backdrop (VIX 14.82) supporting orderly positioning rather than panic selling"
+      "Extreme short-term oversold conditions (RSI2 < 15 in SPY, QQQ, NVDA, BTC, LINK)",
+      "Subdued volatility (VIX at 14.82, CALM regime) supporting constructive medium-term trends",
+      "Divergence between defensive savings yields and historical year-end equity seasonality"
     ],
     "top_opportunities": [
-      "BTC/USD",
-      "ETH/USD",
-      "AMD"
+      "PLTR",
+      "MSFT",
+      "BTC/USD"
     ],
     "key_risks": [
-      "Macro strategist warnings of potential S&P 500 pullbacks toward prior lows",
-      "High short-term RSI levels in crypto assets increasing the likelihood of local consolidation",
-      "Existing unrealized drawdowns in active portfolio positions such as LINK/USD"
+      "Potential 15% S&P 500 drawdown highlighted by macro strategists",
+      "Extended losses and high volatility in crypto proxy stocks like COIN and MSTR",
+      "Breakdown below major moving averages on benchmark indexes (SPY, QQQ, SMH below SMA200)"
     ],
-    "crypto_outlook": "Constructive medium-term trend structure with solid 20-day gains, though extreme short-term RSI levels (above 90) suggest potential for minor consolidation before resuming upward trajectories.",
-    "equity_outlook": "Cautious near-term posture as indices test lower bounds with deeply oversold short-term oscillators, balanced against a calm volatility environment and historical post-Christmas seasonality patterns."
+    "crypto_outlook": "Crypto assets are pulling back short-term (BTC/USD down 3.33% today, LINK/USD down 5.67%) with severely compressed RSI2 readings. While structural supports are being tested, the broader medium-term trend for core assets ",
+    "equity_outlook": "Equities are exhibiting classic year-end lethargy paired with sharp oversold dips. While indices like SPY and QQQ sit below their 200-day SMAs with deeply depressed short-term RSI values, low implied volatility (VIX 14.8"
   },
   "agent_reports": [
     {
       "id": "trend_hunter",
       "name": "Trend & Breakout Hunter",
-      "model": "gemini-4-neon",
-      "status": "error",
-      "stance": "ERROR",
-      "note": "Agent failed: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your cod",
+      "model": "gemini-3.5-flash-lite",
+      "status": "ok",
+      "stance": "DEFENSIVE",
+      "note": "Allowed crypto assets fail to meet strict Donchian breakout and 200 SMA/50 EMA trend alignment criteria amid holiday-thinned liquidity and short-term downside pressure.",
       "proposals": []
     },
     {
@@ -115,18 +115,53 @@
       "name": "Mean-Reversion Sniper",
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
-      "stance": "NEUTRAL",
-      "note": "Crypto assets exhibit extremely overbought short-term conditions (RSI > 89, IBS > 0.70) while allowed symbols lack oversold snapback setups.",
-      "proposals": []
+      "stance": "BULLISH",
+      "note": "Crypto assets show extreme short-term oversold conditions with compressed RSI2 readings within structural medium-term bull trends, presenting clear mean-reversion snapback opportunities.",
+      "proposals": [
+        {
+          "agent_id": "mean_reversion",
+          "symbol": "BTC/USD",
+          "side": "buy",
+          "conviction": "HIGH",
+          "confidence_pct": 72.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.5,
+          "thesis": "BTC/USD is resting above its 200-day SMA with an oversold RSI(2) of 16.5 following a sharp 1-day pullback, providing a classic rubber-band stretch setup for a mean-reversion bounce.",
+          "risk_note": "Risk of broader holiday-thinned liquidity driving temporary sweep of local lows before continuation."
+        },
+        {
+          "agent_id": "mean_reversion",
+          "symbol": "LINK/USD",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 65.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.0,
+          "thesis": "LINK/USD exhibits severe short-term exhaustion with a 5.67% drop and an RSI(2) of 15.8, offering an asymmetric reward-to-risk snapback opportunity.",
+          "risk_note": "Below SMA200, so strict stop-loss discipline is required to guard against extended downward continuation."
+        }
+      ]
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "Crypto assets show extreme short-term RSI levels above 90, signaling high local consolidation risk despite constructive medium-term momentum.",
-      "proposals": []
+      "stance": "NEUTRAL",
+      "note": "Crypto assets are pulling back sharply with compressed short-term RSI values, presenting selective mean-reversion setups on major supports.",
+      "proposals": [
+        {
+          "agent_id": "crypto_momentum",
+          "symbol": "BTC/USD",
+          "side": "buy",
+          "conviction": "MEDIUM",
+          "confidence_pct": 65.0,
+          "stop_atr_mult": 2.0,
+          "tp_atr_mult": 3.0,
+          "thesis": "BTC/USD is pulling back within a broader medium-term constructive trend, offering an oversold entry above the 200-day SMA.",
+          "risk_note": "Holiday liquidity is thin and broader market pullback risks remain active."
+        }
+      ]
     },
     {
       "id": "macro_catalyst",
@@ -134,7 +169,7 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "NEUTRAL",
-      "note": "Crypto assets exhibit strong medium-term momentum despite extreme short-term RSI levels, while equity indices remain deeply oversold under a calm volatility regime.",
+      "note": "Subdued volatility and short-term oversold conditions suggest patience while structural supports are tested across crypto assets.",
       "proposals": []
     },
     {
@@ -142,17 +177,92 @@
       "name": "Contrarian / Red-Team Skeptic",
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "Extreme overbought conditions in crypto assets coupled with broken equity trends demand caution and risk reduction.",
-      "proposals": []
+      "stance": "BEARISH",
+      "note": "PLTR is exhibiting an extreme overbought condition with an RSI2 of 93.7 amidst a broader market trading below key 200-day moving averages, offering a prime equity fade opportunity.",
+      "proposals": [
+        {
+          "agent_id": "contrarian_skeptic",
+          "symbol": "PLTR",
+          "side": "short",
+          "conviction": "HIGH",
+          "confidence_pct": 72.0,
+          "stop_atr_mult": 1.5,
+          "tp_atr_mult": 3.0,
+          "thesis": "PLTR is heavily overextended with a 20-day return of nearly 18% and an unsustainable RSI2 of 93.7, while major indices like SPY and QQQ sit below their 200-day SMAs. This makes it an ideal candidate to fade irrational exuberance.",
+          "risk_note": "Momentum in high-flying AI names can remain irrational longer than solvency permits; strict adherence to the stop-loss is mandatory."
+        }
+      ]
     }
   ],
   "judge_verdict": {
-    "model": "gemini-4-carbon",
+    "model": "gemini-3.5-flash-lite",
     "status": "ok",
-    "portfolio_stance": "HOLD_CASH",
-    "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
-    "decisions": []
+    "portfolio_stance": "SELECTIVE",
+    "verdict_summary": "We maintain a selective stance under a calm but oversold market regime. BTC/USD is approved for a mean-reversion bounce given its solid structural support and alignment with existing holdings. PLTR short is rejected as it violates allowed symbols constraints. LINK/USD is rejected to avoid over-concentration in the existing losing LINK position.",
+    "decisions": [
+      {
+        "symbol": "BTC/USD",
+        "side": "buy",
+        "verdict": "APPROVE",
+        "confidence_pct": 72.0,
+        "stop_atr_mult": 2.0,
+        "tp_atr_mult": 3.5,
+        "rationale": "Extreme short-term oversold conditions with RSI2 < 15/16 near key medium-term support above the 200 SMA present a high-probability snapback opportunity.",
+        "proposed_by": [
+          "mean_reversion",
+          "crypto_momentum"
+        ]
+      },
+      {
+        "symbol": "LINK/USD",
+        "side": "buy",
+        "verdict": "REJECT",
+        "confidence_pct": 65.0,
+        "stop_atr_mult": 2.0,
+        "tp_atr_mult": 3.0,
+        "rationale": "Rejected due to crowding risk, as the portfolio already holds a significant and currently underwater position in LINKUSD.",
+        "proposed_by": [
+          "mean_reversion"
+        ]
+      },
+      {
+        "symbol": "PLTR",
+        "side": "short",
+        "verdict": "REJECT",
+        "confidence_pct": 72.0,
+        "stop_atr_mult": 1.5,
+        "tp_atr_mult": 3.0,
+        "rationale": "Rejected because PLTR is outside the allowed symbols list, and the mandate explicitly forbids equities/crypto shorts outside permitted parameters.",
+        "proposed_by": [
+          "contrarian_skeptic"
+        ]
+      }
+    ]
   },
-  "execution_results": []
+  "execution_results": [
+    {
+      "symbol": "BTC/USD",
+      "side": "buy",
+      "verdict": "APPROVE",
+      "execution_status": "SKIPPED_GUARDRAIL",
+      "note": "Daily Loss Circuit Breaker tripped (-2.76% <= -2.50%)",
+      "planned_notional_pct": 0.0
+    },
+    {
+      "symbol": "LINK/USD",
+      "side": "buy",
+      "verdict": "REJECT",
+      "execution_status": "REJECTED_BY_JUDGE",
+      "note": "Rejected due to crowding risk, as the portfolio already holds a significant and currently underwater position in LINKUSD.",
+      "planned_notional_pct": 0.0
+    },
+    {
+      "symbol": "PLTR",
+      "side": "short",
+      "verdict": "REJECT",
+      "execution_status": "REJECTED_BY_JUDGE",
+      "note": "Rejected because PLTR is outside the allowed symbols list, and the mandate explicitly forbids equities/crypto shorts outside permitted parameters.",
+      "planned_notional_pct": 0.0
+    }
+  ]
 }
