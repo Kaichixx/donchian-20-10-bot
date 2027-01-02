@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2027-01-02T01:12:43Z",
+  "updated_at": "2027-01-02T20:36:45Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -72,33 +72,23 @@
     "proposals_count": 0,
     "approved_count": 0,
     "executed_count": 0,
-    "regime": "RISK_OFF",
+    "regime": "UNKNOWN",
     "portfolio_stance": "HOLD_CASH",
     "market_open": false,
     "allowed_symbols_count": 6
   },
   "research_brief": {
-    "model": "gemini-3.5-flash-lite",
-    "status": "ok",
-    "regime": "RISK_OFF",
-    "summary": "Markets exhibit strong defensive characteristics with major equity indices (SPY, QQQ) and crypto assets under pressure, trading below their 200-day SMAs. Extremely oversold RSI2 readings across major equities and digital assets suggest a potential exhaustion of near-term selling, though macro crosscurrents and holiday-thinned liquidity favor caution.",
-    "key_themes": [
-      "Broad equity weakness with indices failing key moving averages",
-      "Extreme short-term oversold conditions (RSI2 under 10 for multiple tech and index assets)",
-      "Crypto market contraction led by heavy downside in BTC and altcoins"
-    ],
-    "top_opportunities": [
-      "META",
-      "AMZN",
-      "TSLA"
-    ],
+    "model": "gemini-4-neon",
+    "status": "error",
+    "regime": "UNKNOWN",
+    "summary": "Research agent error: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite for the latest feature",
+    "key_themes": [],
+    "top_opportunities": [],
     "key_risks": [
-      "Sustained breach of crucial technical supports leading to deeper institutional liquidation",
-      "Low holiday liquidity exacerbating intraday volatility spikes",
-      "Unfavorable macro headwinds weighing on growth and risk assets"
+      "Research stage failed; Judge must apply extra caution."
     ],
-    "crypto_outlook": "Bearish near-term structure as Bitcoin and leading altcoins trade below the 200-day SMA with increased relative volume on sell-offs, though deeply oversold RSI levels hint at potential mean-reversion bounces.",
-    "equity_outlook": "Defensive and fragile. Broad market breadth is weak with fewer than 60% of stocks above their 200-day SMA, and major benchmarks flashing oversold signals while failing to hold critical trend filters."
+    "crypto_outlook": "",
+    "equity_outlook": ""
   },
   "agent_reports": [
     {
@@ -107,7 +97,7 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "All allowed crypto assets are trading below their 200 SMAs and 50 EMAs with weak relative volume, offering no clean trend-continuation or breakout setups.",
+      "note": "No allowed crypto assets meet the strict trend criteria of being above the 200 SMA and 50 EMA, so no new breakout trades are proposed.",
       "proposals": []
     },
     {
@@ -116,16 +106,16 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "No compelling high-conviction mean-reversion signals meeting strict IBS extremes in the allowed crypto universe.",
+      "note": "No allowed crypto instruments meet the extreme RSI/IBS rubber-band threshold for mean-reversion entries.",
       "proposals": []
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-4-hydrogen",
-      "status": "ok",
-      "stance": "DEFENSIVE",
-      "note": "Crypto assets are in a clear RISK_OFF downtrend below their 50-day EMAs and 200-day SMAs with heavy BTC selling volume, and the portfolio already carries ~59% crypto exposure.",
+      "model": "gemini-4-neon",
+      "status": "error",
+      "stance": "ERROR",
+      "note": "Agent failed: LLM API error (gemini HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your cod",
       "proposals": []
     },
     {
@@ -134,16 +124,16 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Macro environment shows broad risk-off pressure with crypto assets trading below their 200-day SMAs, dictating a cautious stance and no new clean edges in allowed crypto symbols.",
+      "note": "Crypto markets are showing elevated selling pressure with negative momentum, requiring risk reduction despite calm macro VIX levels.",
       "proposals": []
     },
     {
       "id": "contrarian_skeptic",
       "name": "Contrarian / Red-Team Skeptic",
-      "model": "gemini-3.5-flash-lite",
+      "model": "gemini-3.8-flash",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Equities and crypto are showing severe structural breakdown below major moving averages, requiring strict risk mitigation and zero equity short exposure since requested symbols are strictly restricted to crypto.",
+      "note": "Equities are closed, allowed symbols are strictly crypto where shorting is prohibited, and the portfolio is overexposed to a broad crypto drawdown below long-term moving averages.",
       "proposals": []
     }
   ],
