@@ -3,7 +3,7 @@
   "bot_id": "council",
   "name": "7-Agent AI Council",
   "type": "agent_council",
-  "updated_at": "2027-01-01T22:49:29Z",
+  "updated_at": "2027-01-02T01:12:43Z",
   "status": "ok",
   "dry_run": false,
   "asset_scope": "both",
@@ -69,64 +69,63 @@
     }
   ],
   "summary": {
-    "proposals_count": 1,
+    "proposals_count": 0,
     "approved_count": 0,
     "executed_count": 0,
-    "regime": "NEUTRAL",
-    "portfolio_stance": "DEFENSIVE",
+    "regime": "RISK_OFF",
+    "portfolio_stance": "HOLD_CASH",
     "market_open": false,
     "allowed_symbols_count": 6
   },
   "research_brief": {
-    "model": "gemini-3.8-flash",
+    "model": "gemini-3.5-flash-lite",
     "status": "ok",
-    "regime": "NEUTRAL",
-    "summary": "Markets reflect low implied volatility (VIX at 14.82) alongside holiday liquidity, but short-term technicals show severe multi-asset oversold exhaustion. While equities are closed, crypto is open and exhibiting extreme 2-period RSI washouts on elevated relative volume (RVOL > 3-4x) below major moving averages, signaling an imminent mean-reversion setup against structural medium-term downtrends.",
+    "regime": "RISK_OFF",
+    "summary": "Markets exhibit strong defensive characteristics with major equity indices (SPY, QQQ) and crypto assets under pressure, trading below their 200-day SMAs. Extremely oversold RSI2 readings across major equities and digital assets suggest a potential exhaustion of near-term selling, though macro crosscurrents and holiday-thinned liquidity favor caution.",
     "key_themes": [
-      "Severe short-term oversold readings across crypto assets (RSI2 < 2)",
-      "Subdued equity volatility regime with VIX compressed to 14.82 amid holiday thin trading",
-      "High relative crypto volume signaling potential capitulation and washouts",
-      "Divergence between resilient mega-cap equities and structurally damaged crypto assets"
+      "Broad equity weakness with indices failing key moving averages",
+      "Extreme short-term oversold conditions (RSI2 under 10 for multiple tech and index assets)",
+      "Crypto market contraction led by heavy downside in BTC and altcoins"
     ],
     "top_opportunities": [
-      "BTC/USD",
-      "ETH/USD",
-      "SOL/USD"
+      "META",
+      "AMZN",
+      "TSLA"
     ],
     "key_risks": [
-      "Holiday thin liquidity amplifying downward slippage and structural breakdown",
-      "All tradable crypto instruments currently trading below 50 EMA and 200 SMA",
-      "Overexposure to crypto mean-reversion in portfolio while trend continuation risks remain elevated"
+      "Sustained breach of crucial technical supports leading to deeper institutional liquidation",
+      "Low holiday liquidity exacerbating intraday volatility spikes",
+      "Unfavorable macro headwinds weighing on growth and risk assets"
     ],
-    "crypto_outlook": "Bearish structural trend but extremely primed for a violent mean-reversion bounce; 2-period RSI across BTC, ETH, and SOL is under 2.5 with heavy RVOL capitulation, warranting tight tactical risk management.",
-    "equity_outlook": "Neutral to mildly positive consolidation; index benchmarks (SPY, QQQ) pulled back to oversold short-term levels within a low-volatility backdrop, favoring post-holiday stabilization."
+    "crypto_outlook": "Bearish near-term structure as Bitcoin and leading altcoins trade below the 200-day SMA with increased relative volume on sell-offs, though deeply oversold RSI levels hint at potential mean-reversion bounces.",
+    "equity_outlook": "Defensive and fragile. Broad market breadth is weak with fewer than 60% of stocks above their 200-day SMA, and major benchmarks flashing oversold signals while failing to hold critical trend filters."
   },
   "agent_reports": [
     {
       "id": "trend_hunter",
       "name": "Trend & Breakout Hunter",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "All tradable crypto assets are trapped beneath their 200 SMA and 50 EMA with severe downside breakdown momentum, offering zero valid bullish breakout or trend continuation setups.",
+      "note": "All allowed crypto assets are trading below their 200 SMAs and 50 EMAs with weak relative volume, offering no clean trend-continuation or breakout setups.",
       "proposals": []
     },
     {
       "id": "mean_reversion",
       "name": "Mean-Reversion Sniper",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Crypto assets exhibit extreme oversold washout conditions (RSI2 < 1), but the portfolio is already heavily saturated with existing crypto long exposure and high drawdown risk.",
+      "note": "No compelling high-conviction mean-reversion signals meeting strict IBS extremes in the allowed crypto universe.",
       "proposals": []
     },
     {
       "id": "crypto_momentum",
       "name": "24/7 Crypto Momentum",
-      "model": "gemini-3.8-flash",
+      "model": "gemini-4-hydrogen",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Crypto assets exhibit extreme oversold washout conditions, but existing portfolio exposure is already heavily saturated across BTC, ETH, and LINK amidst broader structural downtrends.",
+      "note": "Crypto assets are in a clear RISK_OFF downtrend below their 50-day EMAs and 200-day SMAs with heavy BTC selling volume, and the portfolio already carries ~59% crypto exposure.",
       "proposals": []
     },
     {
@@ -135,20 +134,8 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Crypto assets exhibit extreme short-term oversold readings (RSI2 < 2) with high volume capitulation, presenting a tactical mean-reversion opportunity within a broader structural downtrend.",
-      "proposals": [
-        {
-          "agent_id": "macro_catalyst",
-          "symbol": "BTC/USD",
-          "side": "buy",
-          "conviction": "MEDIUM",
-          "confidence_pct": 65.0,
-          "stop_atr_mult": 2.0,
-          "tp_atr_mult": 3.0,
-          "thesis": "Extreme oversold exhaustion with RSI2 under 2 and high relative volume (RVOL ~4.94) signals capitulation and sets up an imminent mean-reversion bounce.",
-          "risk_note": "Trading below major moving averages with thin holiday liquidity increases the risk of downward continuation if support fails."
-        }
-      ]
+      "note": "Macro environment shows broad risk-off pressure with crypto assets trading below their 200-day SMAs, dictating a cautious stance and no new clean edges in allowed crypto symbols.",
+      "proposals": []
     },
     {
       "id": "contrarian_skeptic",
@@ -156,38 +143,16 @@
       "model": "gemini-3.5-flash-lite",
       "status": "ok",
       "stance": "DEFENSIVE",
-      "note": "Equities are closed while crypto sits below key moving averages with extreme washouts, requiring strict risk management and zero new equity short setups.",
+      "note": "Equities and crypto are showing severe structural breakdown below major moving averages, requiring strict risk mitigation and zero equity short exposure since requested symbols are strictly restricted to crypto.",
       "proposals": []
     }
   ],
   "judge_verdict": {
-    "model": "gemini-3.5-flash-lite",
+    "model": "gemini-4-carbon",
     "status": "ok",
-    "portfolio_stance": "DEFENSIVE",
-    "verdict_summary": "The portfolio is already heavily exposed to crypto long positions (BTC, ETH, LINK totaling nearly 60% allocation) and is sitting on unrealized losses, particularly in LINK. Despite extreme short-term oversold conditions (RSI2 < 2), adding further crypto risk violates exposure limits and crowding guidelines. Therefore, the single proposed trade is rejected.",
-    "decisions": [
-      {
-        "symbol": "BTC/USD",
-        "side": "buy",
-        "verdict": "REJECT",
-        "confidence_pct": 65.0,
-        "stop_atr_mult": 2.0,
-        "tp_atr_mult": 3.0,
-        "rationale": "Portfolio is already overexposed to crypto holdings (BTCUSD, ETHUSD, LINKUSD) with high concentration and drawdown risk. Adding more crypto exposure violates risk management policies against crowding.",
-        "proposed_by": [
-          "macro_catalyst"
-        ]
-      }
-    ]
+    "portfolio_stance": "HOLD_CASH",
+    "verdict_summary": "All 5 trade-suggestion agents passed with zero proposals; holding cash.",
+    "decisions": []
   },
-  "execution_results": [
-    {
-      "symbol": "BTC/USD",
-      "side": "buy",
-      "verdict": "REJECT",
-      "execution_status": "REJECTED_BY_JUDGE",
-      "note": "Portfolio is already overexposed to crypto holdings (BTCUSD, ETHUSD, LINKUSD) with high concentration and drawdown risk. Adding more crypto exposure violates risk management policies against crowding.",
-      "planned_notional_pct": 0.0
-    }
-  ]
+  "execution_results": []
 }
